@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Commonplace: Maplewood (vertical slice)</title>
+<meta name="description" content="A playable vertical slice of Commonplace: a living town of 50+ autonomous people, drawn as an inked graphic novel.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv" aria-label="Maplewood town view"></canvas>
+
+  <header id="logo" aria-label="Commonplace, a living world simulation">
+    <span class="logo-sun"></span>
+    <svg viewBox="0 0 330 74" class="logo-svg" role="img" aria-label="Commonplace">
+      <text x="6" y="46" class="lg-ink">COMMONPLACE</text><text x="6" y="46" class="lg-fill">COMMONPLACE</text>
+      <path d="M24 62 Q 160 54 318 60" class="lg-rule"/>
+      <text x="28" y="72" class="lg-sub">A LIVING WORLD SIMULATION</text>
+    </svg>
+  </header>
+
+  <section id="where" class="plate small" aria-live="polite"></section>
+  <section id="clock" class="plate small">
+    <div class="clock-row"><span id="sun" class="sun-ico"></span><b id="dt">Tue, Oct 14 4:27 PM</b></div>
+    <div class="speeds" role="group" aria-label="Game speed">
+      <button data-speed="0" title="Pause (Space)" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+      <button data-speed="1" title="Normal (1)" aria-label="Normal speed"><svg viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z"/></svg></button>
+      <button data-speed="2" title="Fast (2)" aria-label="Fast"><svg viewBox="0 0 16 16"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z"/></svg></button>
+      <button data-speed="3" title="Fastest (3)" aria-label="Fastest"><svg viewBox="0 0 16 16"><path d="M1 3l5 5-5 5zM6 3l5 5-5 5zM11 3l4 5-4 5z"/></svg></button>
+    </div>
+  </section>
+
+  <aside id="left">
+    <div id="card" class="plate">
+      <div class="who"><canvas id="portrait" width="96" height="96" aria-hidden="true"></canvas>
+        <div><b id="pname">Evelyn Carter</b><small id="prole">Journalist · Lv. 4</small><small id="pmoney" class="money">$640</small></div></div>
+      <div id="needs" class="needs"></div>
+    </div>
+    <div id="actions" class="plate"></div>
+  </aside>
+
+  <section id="panel" class="plate hidden" role="dialog" aria-label="Panel"></section>
+  <div id="feed" aria-live="polite"></div>
+  <section id="dialog" class="plate hidden" role="dialog"></section>
+  <section id="modal" class="hidden" role="alertdialog"><div class="plate"></div></section>
+
+  <nav id="tabs" aria-label="Menu"></nav>
+
+  <section id="title">
+    <div class="menu plate-menu">
+      <button data-title="play" class="on"><svg viewBox="0 0 16 16"><path d="M4 3l9 5-9 5z"/></svg>PLAY</button>
+      <button data-title="new">NEW WORLD</button>
+      <button data-title="load">LOAD</button>
+      <button data-title="mods" disabled title="Lua modding is on the roadmap (design doc §20)">MODS</button>
+      <button data-title="about">ABOUT</button>
+    </div>
+    <div id="town-card" class="plate small"><b>Maplewood</b><small>Small Town · Pop. <span id="tpop">0</span></small></div>
+    <p class="tip">Click a person to act. Click the ground to walk. Click a building to go in. Drag to pan, wheel to zoom.</p>
+  </section>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

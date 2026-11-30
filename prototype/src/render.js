@@ -1,0 +1,140 @@
+import { C, mix, hash, darkness, skyAt } from './theme.js';
+import { View, poly } from './iso.js';
+import { W, H, T } from './world.js';
+import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawFountain, drawCar, trafficAt } from './draw_world.js';
+import { drawPerson, drawBubble, drawChip } from './draw_people.js';
+import { drawInterior } from './draw_interior.js';
+import { IW, IH } from './interiors.js';
+import { hourOf } from './state.js';
+
+export class Renderer {
+  constructor(canvas, sim) {
+    this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
+    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true;
+    const [px, py] = this.view.p(sim.player.x, sim.player.y); this.cam.x = px; this.cam.y = py;
+    this.cam.z = 1.25; this.cam.tz = 1.25; this.resize();
+  }
+  resize() {
+    const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); this.cw = this.cv.width; this.ch = this.cv.height;
+  }
+  setSim(sim) { this.sim = sim; }
+  frame(now, alpha, ui) {
+    const sim = this.sim, ctx = this.ctx, v = this.view, p = sim.player, h = hourOf(sim.t + alpha);
+    const dk = darkness(h);
+    const env = { cw: this.cw, ch: this.ch, h, t: now, alpha, dark: dk, glows: [], beacons: [], people: [], occ: new Map(), open: new Map(), sky: skyAt(h) };
+    for (const n of sim.npcs) if (n.in != null) env.occ.set(n.in, (env.occ.get(n.in) || 0) + 1);
+    for (const b of sim.world.bldgs) { const k = sim.kinds[b.kind]; env.open.set(b.id, !!k.hours && (k.hours[1] > 24 ? (h >= k.hours[0] || h < k.hours[1] - 24) : h >= k.hours[0] && h < k.hours[1])); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.people = env.people;
+    if (p.in != null && !ui.title) return this.interior(ctx, env, ui, now);
+    // camera
+    const c = this.cam; c.z += (c.tz - c.z) * 0.12;
+    v.dpr = this.dpr; v.zoom = c.z * this.dpr; v.cx = this.cw / 2; v.cy = this.ch / 2;
+    if ((this.follow || ui.followNow) && !ui.title) { const [px, py] = this.playerScreen(alpha); c.x += (px - c.x) * 0.09; c.y += (py - 20 - c.y) * 0.09; }
+    v.camX = c.x; v.camY = c.y;
+    drawSky(ctx, this.cw, this.ch, h, v, now);
+    const cull = (a, b, c2, d) => Math.max(a[0], b[0], c2[0], d[0]) < -40 || Math.min(a[0], b[0], c2[0], d[0]) > this.cw + 40 || Math.max(a[1], b[1], c2[1], d[1]) < -60 || Math.min(a[1], b[1], c2[1], d[1]) > this.ch + 140;
+    drawGround(ctx, v, sim, now, cull); drawShadows(ctx, v, sim);
+    // depth-sorted objects
+    const items = [];
+    for (const b of sim.world.bldgs) items.push({ k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => drawBuilding(ctx, v, sim, env, b) });
+    for (const t of sim.world.trees) items.push({ k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
+    for (const l of sim.world.lamps) items.push({ k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
+    for (const b of sim.world.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    items.push({ k: sim.world.fountain.x + sim.world.fountain.y + 1, f: () => drawFountain(ctx, v, sim.world.fountain, now) });
+    for (const car of trafficAt(sim, alpha)) items.push({ k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    for (const n of sim.npcs) {
+      if (n.in != null) continue;
+      const x = n.isPlayer ? n.px + (n.x - n.px) * alpha : n.px + (n.x - n.px) * alpha, y = n.py + (n.y - n.py) * alpha;
+      items.push({ k: x + y + 0.35, f: () => {
+        const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
+        const head = drawPerson(ctx, v, n, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
+        env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
+        if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);
+      } });
+    }
+    items.sort((a, b) => a.k - b.k);
+    for (const it of items) it.f();
+    this.lighting(ctx, env, dk, h);
+    this.leaves(ctx, v, now);
+    // chips
+    for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); } }
+    if (ui.hoverBld != null) { const b = sim.world.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, b.floors * 30 + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, 'Click to enter'); }
+    this.lastEnv = env;
+  }
+  playerScreen(alpha) { const p = this.sim.player; const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha; return [(x - y) * 32, (x + y) * 16]; }
+  lighting(ctx, env, dk, h) {
+    const v = this.view;
+    // dusk (warm) then night (plum): multiply the whole scene
+    const duskK = Math.max(0, 1 - Math.abs(h - 17.7) / 2.6);
+    let tint = mix('#ffffff', '#ffd2a0', Math.max(duskK * 0.8, h > 15 && h < 20 ? 0.25 : 0));
+    tint = mix(tint, '#6a5a9a', dk * 0.75);
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = tint; ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore();
+    // lit windows and signs punch through the tint
+    if (dk > 0.12) {
+      ctx.save(); ctx.lineJoin = 'round';
+      for (const q of env.glows) {
+        const cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2;
+        ctx.fillStyle = `rgba(255,170,70,${0.14 * Math.min(1, dk * 1.6)})`; ctx.beginPath(); q.forEach((pt, i) => { const px = cx + (pt[0] - cx) * 1.9, py = cy + (pt[1] - cy) * 1.9; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = `rgba(255,190,90,${0.25 * Math.min(1, dk * 1.6)})`; ctx.beginPath(); q.forEach((pt, i) => { const px = cx + (pt[0] - cx) * 1.35, py = cy + (pt[1] - cy) * 1.35; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffc45e'; ctx.beginPath(); q.forEach((pt, i) => (i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]))); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = v.ink * 0.7; ctx.stroke();
+      }
+      for (const bc of env.beacons) {
+        const g = bc.ground || bc.p;
+        ctx.fillStyle = 'rgba(255,200,110,0.1)'; for (const f of [1, 0.66, 0.36]) { ctx.beginPath(); ctx.ellipse(g[0], g[1], bc.r * f * 1.5, bc.r * f * 0.75, 0, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#ffe6a8'; ctx.beginPath(); ctx.arc(bc.p[0], bc.p[1], 3.6 * v.zoom, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    } else if (dk > 0.0 && env.beacons.length) { /* none by day */ }
+    // warm sun wash in the corner at golden hour
+    if (duskK > 0.1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(255,140,60,${0.35 * duskK})`; ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore(); }
+  }
+  leaves(ctx, v, t) {
+    const n = 26, z = v.dpr;
+    for (let i = 0; i < n; i++) {
+      const sp = 0.025 + hash(i, 1) * 0.03, x = ((hash(i, 2) * this.cw + t * sp * 6 + Math.sin(t * 0.001 + i) * 30) % (this.cw + 60)) - 30, y = ((hash(i, 3) * this.ch + t * sp * 11) % (this.ch + 40)) - 20, s = (3 + hash(i, 4) * 2.2) * z;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.002 * (1 + hash(i, 5)) + i); ctx.fillStyle = ['#e09e4d', '#bb4d24', '#d9a441', '#c9742e'][i % 4]; ctx.strokeStyle = C.ink; ctx.lineWidth = z * 0.9;
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.8, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.8, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
+  interior(ctx, env, ui, now) {
+    const v = this.iview, p = this.sim.player, b = this.sim.world.bldgs[p.in];
+    v.dpr = this.dpr; const fit = Math.min(this.cw / 600, this.ch / 470); v.zoom = fit * 1.0; v.cx = this.cw / 2 + 4 * fit; v.cy = this.ch / 2 + 6 * fit;
+    v.camX = 0; v.camY = (IW + IH) * 8 - 30;
+    drawInterior(ctx, v, this.sim, env, b, ui);
+    // the same warm lamp-and-window treatment
+    const glow = env.glows, beacons = env.beacons;
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = mix('#ffffff', '#ffc890', 0.35 + 0.2 * env.dark); ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore();
+    for (const q of glow) { ctx.fillStyle = '#ffc45e'; ctx.beginPath(); q.forEach((pt, i) => (i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = v.ink * 0.8; ctx.stroke(); }
+    for (const bc of beacons) { const g = bc.ground || bc.p; ctx.fillStyle = 'rgba(255,200,110,0.13)'; for (const f of [1, 0.66, 0.36]) { ctx.beginPath(); ctx.ellipse(g[0], g[1], bc.r * f * 2.6, bc.r * f * 1.3, 0, 0, 7); ctx.fill(); } }
+    for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || pr.id === p.id) { const n = this.sim.byId[pr.id]; drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 6 * v.zoom, n.isPlayer ? 'You' : n.role || ''); } }
+    this.lastEnv = env;
+  }
+  // ---- picking ----
+  pick(px, py) {
+    const sim = this.sim, p = sim.player;
+    const best = this.people.filter(q => q.id !== p.id || true).map(q => ({ q, d: Math.hypot(q.x - px, q.y - py) })).filter(o => o.d < 20 * (p.in != null ? this.iview.zoom : this.view.zoom) * 0.9 + 6).sort((a, b) => a.d - b.d)[0];
+    if (best && best.q.id !== p.id) return { type: 'npc', id: best.q.id };
+    if (best && best.q.id === p.id) return { type: 'self' };
+    if (p.in != null) {
+      const [x, y] = this.iview.inv(px, py);
+      if (y > IH - 1.1 && x > 3 && x < 6 && y < IH + 0.6) return { type: 'exit' };
+      if (x >= 0 && y >= 0 && x < IW && y < IH) return { type: 'floor', x, y };
+      return { type: 'none' };
+    }
+    const v = this.view, hit = (poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const order = sim.world.bldgs.slice().sort((a, b) => (b.x + b.y + b.w / 2 + b.h / 2) - (a.x + a.y + a.w / 2 + a.h / 2));
+    for (const b of order) {
+      if (b.kind === 'light') continue;
+      const Hh = (b.kind === 'diner' ? 40 : b.kind === 'market' ? 44 : 36 + (b.floors - 1) * 30);
+      const pp = (x, y, z) => v.p(x, y, z);
+      if (hit([pp(b.x, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)]) || hit([pp(b.x + b.w, b.y, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x + b.w, b.y, Hh)]) || hit([pp(b.x, b.y, Hh), pp(b.x + b.w, b.y, Hh), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)])) return { type: 'bld', id: b.id };
+    }
+    const [x, y] = v.inv(px, py);
+    return { type: 'ground', x, y };
+  }
+  zoomBy(f) { this.cam.tz = Math.max(0.55, Math.min(2.6, this.cam.tz * f)); }
+  pan(dx, dy) { this.follow = false; this.cam.x -= dx / (this.cam.z * this.dpr) * this.dpr; this.cam.y -= dy / (this.cam.z * this.dpr) * this.dpr; }
+}

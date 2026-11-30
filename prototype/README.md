@@ -1,0 +1,35 @@
+# Commonplace: Maplewood vertical slice
+
+One town, 58 people, one afternoon that turns into a story. Open **`dist/commonplace.html`** in any modern browser (double-click, no server). Or `python3 -m http.server` here and open `index.html`.
+
+You are Evelyn Carter, freelance journalist, in Riverside Apts #3B at 4:27 PM on Tuesday 14 October (the hour of the concept art). Your housemate Theo is home. The town outside is already living.
+
+## Play
+Click a person to see actions (Talk, Flirt, Hang Out, Discuss Work, Ask for Help, More). Click the ground to walk. Click a building to go in; click the EXIT mat to leave. Drag to pan, wheel to zoom, `Space` pause, `1 2 3` speed, `F` follow, `WASD` pan, `Esc` close.
+
+Tabs: **Life** (needs, actions), **People** (who you know, how it stands), **Career** (leads, pitch to editor Walt, publish on your own newsletter), **Property**, **Business** (town ledger and your newsletter), **City** (public facts only), **Journal** (what you saw and learned), **Settings** (save, load, camera, seed).
+
+Things worth trying: ask people about work; hear a rumour; ask a second person about it (reliability rises); pitch it to Walt. Or pocket a book at Riverbend Books and watch who saw you.
+
+## What is simulated (nothing is scripted)
+- **People**: 8 personality traits, 5 needs, a job with shifts, a home, 40 slots of memory, relationships with affinity, trust, attraction, familiarity and a state (family, housemate, friend, dating...).
+- **Decisions**: needs to goal to plan to execution to reflection each time a person is idle; plans are walks and visits with opening hours and money.
+- **Conversation**: small talk, work talk, gossip, flirting, arguments, asking for help. Each leaves a memory on both sides.
+- **Knowledge**: facts are learned by witnessing, being told or reading the morning Ledger. A rumour loses reliability each hop and may be *distorted into a new, false fact* (wrong culprit, higher severity).
+- **Crime and police**: shoplifting by people who are broke and careless; witnesses (some misidentify); a report; officers interview the people who were present; evidence adds up per suspect; repeat offenders are easier to convict; arrests, wrongful arrests and releases become news.
+- **Press**: the Ledger prints at 6 AM and spreads public facts. Your stories need sources, pay by reliability and severity, hurt the people they name, and a false one is libel.
+- **Economy**: wages, rent, shop revenue, a newsletter business.
+
+## Proofs (all run under Node, no browser)
+```
+node tools/headless.mjs 7      # determinism, liveness, balance, rumours, uneven knowledge
+node tools/scenario.mjs        # player journalism chain, player crime chain, emergence without input
+node tools/build.mjs           # rebuild dist/commonplace.html
+```
+Saving stores the seed plus your commands; loading replays them (the sim is deterministic).
+
+## Look
+[THEME.md](THEME.md) and [theme.json](theme.json) hold the rules (T1 to T9), the palette and the measured gap to the concept art. Screenshots are in [shots/](shots/). The theme tool is `gdada-find-gaming-theme` in the DADA repository.
+
+## Scope against the design docs
+Done: §25 first playable (50 to 100 autonomous people, the player verbs, emergent situations), §13 decision layers, memory, rumour, §21 determinism and fixed ticks, §10 interior view, §7 and §8 art direction at one neighbourhood-set scale. Not done: Godot/Rust/Lua/Prolog stack, procedural world sizes, editor, mods, weather, audio, character creation, career applications, property purchase. See [GDADA-LOG.md](GDADA-LOG.md).

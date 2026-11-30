@@ -1,0 +1,127 @@
+import { createSim, tick, snapshotHash } from './sim.js';
+import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, publish, launchDispatch } from './player.js';
+import { Renderer } from './render.js';
+import { UI } from './ui.js';
+import { hourOf } from './state.js';
+
+const MS = [0, 230, 110, 40];
+const SAVE_KEY = 'commonplace.vslice.v1';
+
+class Game {
+  constructor() {
+    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842;
+    this.cmds = []; this.speed = 2; this.prevSpeed = 1; this.acc = 0; this.playing = false;
+    this.cv = document.getElementById('cv');
+    this.boot(this.seed);
+    this.ui = new UI(this); this.ui.state.title = true;
+    this.bindInput();
+    this.ui.renderNeeds(); this.ui.update(true);
+    document.getElementById('tpop').textContent = this.sim.npcs.length;
+    this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
+    window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
+    if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
+  }
+  boot(seed, cmds = [], upto = null) {
+    this.seed = seed; this.sim = createSim(seed); this.cmds = [];
+    if (upto != null) this.replay(cmds, upto);
+    if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
+    this.sim.results.length = 0; this.sim.alerts.length = 0;
+    const r = this.renderer; r.sim = this.sim;
+    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(15, 13); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = 0.78; }
+    else { r.follow = true; r.cam.z = r.cam.tz = 1.3; }
+  }
+  // every player input goes through exec(), so a save is just (seed, commands) and loading replays it
+  exec(cmd) {
+    const sim = this.sim; cmd.t = sim.t; this.cmds.push(cmd);
+    if (this.speed === 0 && ['walk', 'enter', 'walkIn', 'act', 'exit'].includes(cmd.k)) this.setSpeed(1);
+    return this.apply(cmd);
+  }
+  apply(cmd) {
+    const sim = this.sim;
+    switch (cmd.k) {
+      case 'walk': return walkOutdoors(sim, cmd.x, cmd.y);
+      case 'enter': return enterBuilding(sim, cmd.bid);
+      case 'exit': return exitBuilding(sim);
+      case 'walkIn': return walkInside(sim, cmd.x, cmd.y);
+      case 'act': return act(sim, cmd.verb, cmd.tid, cmd.arg);
+      case 'here': return doHere(sim, cmd.what);
+      case 'publish': return publish(sim, cmd.fid, cmd.mode);
+      case 'launch': return launchDispatch(sim);
+    }
+  }
+  replay(cmds, upto) {
+    const sim = this.sim; let i = 0; const sorted = cmds.slice();
+    while (sim.t < upto) { while (i < sorted.length && sorted[i].t <= sim.t) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; } tick(sim); }
+    while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
+  }
+  hash() { return snapshotHash(this.sim); }
+  setSpeed(s) { this.speed = s; this.acc = 0; }
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
+  load() {
+    let s; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
+    if (!s) { this.ui.toast('No save found.'); return false; }
+    this.boot(s.seed, s.cmds, s.t); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
+  }
+  newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); document.getElementById('tpop').textContent = this.sim.npcs.length; }
+  titleAction(a) {
+    if (a === 'play') { this.playing = true; this.ui.state.title = false; document.body.classList.add('playing'); this.speed = 1; const r = this.renderer; r.follow = true; r.cam.tz = 1.3; this.ui.renderNeeds(); this.ui.update(true); }
+    else if (a === 'new') { const s = prompt('World seed (a number). Same seed, same town.', String(Math.floor(Math.random() * 9e5) + 100)); if (s) { this.newWorld(+s || 1); } }
+    else if (a === 'load') { if (this.load()) this.titleAction('play'); }
+    else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
+  }
+  focus(id) { const n = this.sim.byId[id]; if (!n) return; const r = this.renderer; r.follow = false; const x = n.x, y = n.y; r.cam.x = (x - y) * 32; r.cam.y = (x + y) * 16 - 20; }
+  setting(s) {
+    const r = this.renderer;
+    if (s === 'save') this.save(); else if (s === 'load') this.load(); else if (s === 'new') this.newWorld();
+    else if (s === 'cam-city') { r.cam.tz = 0.7; r.follow = false; const [x, y] = r.view.p(15, 13); r.cam.x = x; r.cam.y = y + 20; }
+    else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
+    else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }
+    else if (s === 'follow') r.follow = !r.follow;
+    this.ui.renderPanel();
+  }
+  loop(now) {
+    const dt = Math.min(250, now - this.last); this.last = now;
+    const ms = MS[this.speed]; let alpha = 1;
+    if (ms) { this.acc += dt; let n = 0; while (this.acc >= ms && n < 40) { this.acc -= ms; tick(this.sim); n++; } if (n >= 40) this.acc = 0; alpha = Math.min(1, this.acc / ms); }
+    this.renderer.frame(now, alpha, this.ui.state);
+    if (!this._u || now - this._u > 140) { this._u = now; this.ui.update(); }
+    requestAnimationFrame(t => this.loop(t));
+  }
+  bindInput() {
+    const cv = this.cv, r = this.renderer, ui = this.ui; let drag = null;
+    const pos = e => { const b = cv.getBoundingClientRect(), s = r.dpr; return [(e.clientX - b.left) * s, (e.clientY - b.top) * s]; };
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, btn: e.button }; });
+    cv.addEventListener('pointermove', e => {
+      if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
+      const [x, y] = pos(e), h = r.pick(x, y);
+      ui.state.hover = h.type === 'npc' ? h.id : null; ui.state.hoverBld = h.type === 'bld' && this.playing ? h.id : null; ui.state.hoverExit = h.type === 'exit';
+      cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
+    });
+    cv.addEventListener('pointerup', e => {
+      const d = drag; drag = null; if (!d || d.moved || !this.playing || d.btn > 0) return;
+      const [x, y] = pos(e), h = r.pick(x, y), p = this.sim.player;
+      if (h.type === 'npc') { ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
+      else if (h.type === 'self') { ui.state.selected = null; ui.renderActions(true); }
+      else if (h.type === 'bld') { r.follow = true; this.exec({ k: 'enter', bid: h.id }); ui.state.selected = null; }
+      else if (h.type === 'ground') { r.follow = true; this.exec({ k: 'walk', x: h.x, y: h.y }); ui.state.selected = null; }
+      else if (h.type === 'exit') this.exec({ k: 'exit' });
+      else if (h.type === 'floor') this.exec({ k: 'walkIn', x: h.x, y: h.y });
+    });
+    cv.addEventListener('wheel', e => { e.preventDefault(); r.zoomBy(e.deltaY < 0 ? 1.12 : 0.89); }, { passive: false });
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('resize', () => r.resize());
+    document.addEventListener('click', e => { const s = e.target.closest('[data-set]'); if (s) this.setting(s.dataset.set); });
+    addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.key;
+      if (k === ' ') { e.preventDefault(); this.setSpeed(this.speed ? 0 : 1); }
+      else if (k === '1' || k === '2' || k === '3') this.setSpeed(+k);
+      else if (k === '+' || k === '=') r.zoomBy(1.15); else if (k === '-') r.zoomBy(0.87);
+      else if (k === 'Escape') { ui.state.selected = null; ui.closePanel(); document.getElementById('dialog').classList.add('hidden'); ui.renderActions(true); }
+      else if (k === 'f' || k === 'F') r.follow = !r.follow;
+      else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
+    });
+    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
+  }
+}
+new Game();
