@@ -4,10 +4,12 @@ export class View {
   constructor() { this.camX = 0; this.camY = 0; this.zoom = 1; this.cx = 0; this.cy = 0; this.dpr = 1; }
   p(x, y, z = 0) { const sx = (x - y) * 32, sy = (x + y) * 16 - z; return [(sx - this.camX) * this.zoom + this.cx, (sy - this.camY) * this.zoom + this.cy]; }
   inv(px, py) { const sx = (px - this.cx) / this.zoom + this.camX, sy = (py - this.cy) / this.zoom + this.camY, a = sx / 32, b = sy / 16; return [(a + b) / 2, (b - a) / 2]; }
-  get ink() { return Math.max(1.4 * this.dpr, 2 * this.dpr * Math.min(1.35, Math.max(0.75, this.zoom / this.dpr))); }
+  get ink() { return Math.max(1.5 * this.dpr, 2.3 * this.dpr * Math.min(1.35, Math.max(0.75, this.zoom / this.dpr))); }
 }
 let HT = null;
+export const STYLE = { ht: 0.0 };
 export function halftone(ctx, alpha = 0.5, col = C.ink) {
+  alpha = alpha * STYLE.ht;
   const k = col + alpha;
   if (!HT || HT.k !== k) {
     const c = document.createElement('canvas'); c.width = c.height = 6; const g = c.getContext('2d');
@@ -31,7 +33,7 @@ export function box(ctx, view, x, y, w, d, h, z0, cols, o = {}) {
   const L = [p(x, y + d, 0), p(x + w, y + d, 0), p(x + w, y + d, h), p(x, y + d, h)];
   const R = [p(x + w, y, 0), p(x + w, y + d, 0), p(x + w, y + d, h), p(x + w, y, h)];
   const T = [p(x, y, h), p(x + w, y, h), p(x + w, y + d, h), p(x, y + d, h)];
-  poly(ctx, L, cols.l, view, { lw: o.lw }); poly(ctx, R, cols.r, view, { ht: o.ht ?? 0.42, lw: o.lw }); poly(ctx, T, cols.top, view, { lw: o.lw });
+  poly(ctx, L, cols.l, view, { lw: o.lw }); poly(ctx, R, cols.r, view, { lw: o.lw }); poly(ctx, T, cols.top, view, { lw: o.lw });
 }
 // Draw in face-local px (32 local px = 1 tile). side 'L' = plane y=const facing +y, 'R' = plane x=const facing +x.
 export function onFace(ctx, view, side, x, y, z, fn) {

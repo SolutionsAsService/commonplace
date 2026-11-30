@@ -5,8 +5,8 @@ import { drawPerson, drawBubble } from './draw_people.js';
 import { roomOf } from './state.js';
 
 const WH = 112; // wall height px
-const WALL = { home: '#8a5a7a', apts: '#8a5a7a', house: '#8a5a7a', diner: '#c0583a', books: '#7a5040', ledger: '#7a7a88', hall: '#9a4a5a', market: '#d3b3a6', bar: '#5a3048', police: '#6a7388', clinic: '#a9c3c0', school: '#d1a851', mill: '#77747f' };
-const FLOOR = { home: ['#b3723e', '#a56733'], apts: ['#b3723e', '#a56733'], house: ['#b3723e', '#a56733'], diner: ['#f1d9b7', '#bb4d24'], books: ['#6b3a46', '#5e323d'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], market: ['#e6d0b0', '#cdb492'], bar: ['#4a2a2a', '#3e2323'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
+const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
+const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
 const ITEM = {
   bed: ['#a88ab8', '#7a5a8a'], nightstand: ['#a9684a', '#8a4b3a'], shelf: ['#7a4a32', '#5a3426'], sofa: ['#d06238', '#a04526'], table: ['#b8794e', '#8a5a3a'], kitchen: ['#d8d0c0', '#a8a090'], stool: ['#bb4d24', '#8a3a1c'], plant: ['#7b5a3a', '#5a3a2a'],
   lamp: ['#e0b24a', '#a08030'], record: ['#c9c0bc', '#7a727a'], counter: ['#c78a52', '#8a5a34'], booth: ['#ab554c', '#7a3a38'], grill: ['#9a9aa8', '#6a6a78'], neon: ['#2a1626', '#2a1626'],
@@ -18,8 +18,8 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
   const ink = view.ink, kind = b.kind, L = layout(kind), p = (x, y, z) => view.p(x, y, z);
   const wall = WALL[kind] || '#8a5a7a', [f0, f1] = FLOOR[kind] || FLOOR.home;
   // backdrop: plum with halftone vignette
-  ctx.fillStyle = '#2a1626'; ctx.fillRect(0, 0, env.cw, env.ch);
-  ctx.fillStyle = halftone(ctx, 0.5, '#6b3a46'); ctx.fillRect(0, 0, env.cw, env.ch);
+  ctx.fillStyle = '#7ab85a'; ctx.fillRect(0, 0, env.cw, env.ch);
+  for (let i = 0; i < 18; i++) { const tx = hash(i, 4) * env.cw, ty = hash(i, 9) * env.ch, r = (40 + hash(i, 2) * 50) * view.zoom * 0.5; ctx.fillStyle = i % 3 ? '#5fa84e' : '#e8a24c'; ctx.beginPath(); ctx.arc(tx, ty, r, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = view.ink; ctx.stroke(); }
   // slab under the floor
   const sl = 16 * view.zoom;
   poly(ctx, [p(0, IH, 0), p(IW, IH, 0), [p(IW, IH, 0)[0], p(IW, IH, 0)[1] + sl], [p(0, IH, 0)[0], p(0, IH, 0)[1] + sl]], shade(f1, -0.45), view);
@@ -34,10 +34,10 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink; ctx.beginPath(); ctx.moveTo(...p(0, IH, 0)); ctx.lineTo(...p(IW, IH, 0)); ctx.lineTo(...p(IW, 0, 0)); ctx.stroke();
   // walls: x=0 (faces +x, in shade) and y=0 (faces +y, lit)
   const wA = [[0, 0, 0], [IW, 0, 0], [IW, 0, WH], [0, 0, WH]], wB = [[0, 0, 0], [0, IH, 0], [0, IH, WH], [0, 0, WH]];
-  wpoly(ctx, view, wA, wall, {}); wpoly(ctx, view, wB, shade(wall, -0.3), { ht: 0.35 });
+  wpoly(ctx, view, wA, wall, {}); wpoly(ctx, view, wB, shade(wall, -0.18), {});
   // wainscot and skirting
   wpoly(ctx, view, [[0, 0, 0], [IW, 0, 0], [IW, 0, 34], [0, 0, 34]], shade(wall, -0.18), { lw: 0.7 });
-  wpoly(ctx, view, [[0, 0, 0], [0, IH, 0], [0, IH, 34], [0, 0, 34]], shade(wall, -0.42), { lw: 0.7, ht: 0.3 });
+  wpoly(ctx, view, [[0, 0, 0], [0, IH, 0], [0, IH, 34], [0, 0, 34]], shade(wall, -0.3), { lw: 0.7 });
   wpoly(ctx, view, [[0, 0, 0], [IW, 0, 0], [IW, 0, 6], [0, 0, 6]], shade(wall, -0.5), { lw: 0.6 });
   // wall tops (thickness)
   wpoly(ctx, view, [[-0.3, -0.3, WH], [IW, -0.3, WH], [IW, 0, WH], [-0.3, 0, WH]], C.paper, { lw: 1.1 });

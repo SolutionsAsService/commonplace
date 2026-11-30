@@ -4,7 +4,7 @@ Mode: **Player-first** (an audience will play it; flow within seconds). Run type
 
 ## 1. Traversal Plan and Frontier
 Anchors in order: design docs read (both, in full) -> concept art opened and measured -> theme (T1 to T9) -> world -> people -> knowledge and crime -> renderer -> UI -> proofs -> critic -> fixes.
-Frontier at stop: **(F1)** edge density and warm/cool balance vs the art (0.103 vs 0.234; 0.677 vs 0.588) · **(F2)** spotted blacks and a 3 px silhouette line (critic M1) · **(F3)** interior props, 8 to 12 per room (critic M5) · **(F4)** neon hero storefront and a visible lighthouse at street zoom (critic M4, T5) · **(F5)** figures too alike at town zoom (T6) · **(F6)** character creation, applying for jobs, buying property, weather, audio · **(F7)** Godot/Rust port, world sizes, editor.
+Frontier at stop (v2 additions: sheet gaps in saturation, warmth and detail; World Sizes, World Themes, Building Styles, Interior Sets and Color Palettes pickers from the sheet are not built; the sheet's green plumbob is not adopted, T9 stands): **(F1)** edge density and warm/cool balance vs the art (0.103 vs 0.234; 0.677 vs 0.588) · **(F2)** spotted blacks and a 3 px silhouette line (critic M1) · **(F3)** interior props, 8 to 12 per room (critic M5) · **(F4)** neon hero storefront and a visible lighthouse at street zoom (critic M4, T5) · **(F5)** figures too alike at town zoom (T6) · **(F6)** character creation, applying for jobs, buying property, weather, audio · **(F7)** Godot/Rust port, world sizes, editor.
 
 ## 2. Decision Records
 | # | Move | Why (source) | Measured |
@@ -21,6 +21,9 @@ Frontier at stop: **(F1)** edge density and warm/cool balance vs the art (0.103 
 | D10 | Mobile: compact left column, 44 px targets | Mobile Floor | 0 targets under 44 px, 0 text under 12 px at 390 px |
 | D11 | Two bugs found by measurement, not by eye: `String.replace` swallowed `$$` in the bundler (money showed without `$`); needs balance (fun 16) | screenshot + headless | fixed; means 68 to 85 |
 
+| D12 | **Style change (owner, 30 Nov):** adopt the Style Guide sheet's bright storybook look: new palette, halftone off, chibi people, rounded panels, green interior backdrop | owner words "make art look more like this pic"; sheet added to `design/` | sheet ink 0.161 / warm 0.592 / L 0.655 / S 0.549 / edge 0.192; build 0.051 / 0.390 / 0.583 / 0.413 / 0.082: not a match yet |
+| D13 | **Next slice:** character customisation from the sheet (name, body, skin, hair, hair colour, eyes, facial hair, outfit, glasses, expression, world seed) as a `look` command so saves still replay | Style Guide "Character customization" panel | `check` replay unchanged; headless 7/7, scenarios 0 failures |
+
 ## 3. Panel Reports
 **R1 (one independent critic, comics/graphic-novel doctrine: Moebius, Mignola, Eisner).** Score 5/10 against the concept art. Mismatches: M1 no spotted blacks or line hierarchy; M2 dead plum roofs; M3 colour collapsed to brown; M4 night windows all equal, no hero storefront; M5 empty interiors. Rules broken: T1, T2 partly; T4/T5 sign size and lighthouse; T6 weak; T3, T7, T8, T9 hold. Kept: the cutaway, the plates. Full text: [panel/R1-art-critic.md](panel/R1-art-critic.md).
 Resolutions
@@ -31,6 +34,7 @@ Resolutions
 | Critic: M4 equal windows | ADAPT (lit share 0.35..0.85 down to 0.16..0.56); hero storefront DEFERRED |
 | Critic: M1 line hierarchy | DEFERRED (F2) |
 | Critic: M5 empty interiors | DEFERRED (F3) |
+Note: R1 judged the v1 dusk look; v2 has had no independent panel.
 Only one seat sat; the full DADA panel (one subagent per literary reference) was **not** convened. The run is not panel-compliant.
 
 ## 4. Anchor Ledger

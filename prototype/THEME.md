@@ -1,4 +1,21 @@
-# THEME: Maplewood Dusk (inked illustration, isometric)
+# THEME: Maplewood (v2: bright storybook cel, from the Style Guide sheet)
+
+> **v2, 30 Nov 2026. Owner direction:** "make art look more like this pic" (`design/Commonplace_ Style Guide.png`). v2 replaces the dusk graphic-novel grain of v1 with the sheet's look: bright, cream-and-orange, chibi people, clean dark outlines, flat two-tone shading, rounded cream panels with yellow active states, green world. Rules below marked **v2** supersede the v1 rule of the same number; v1 text is kept for the record.
+
+| # | v2 rule | Measure |
+|---|---|---|
+| T1 | One clean dark-navy outline (`#1a1420`) on every object, 2.3 px outer; a union is outlined once | outline continuity |
+| T2 | Daylight-leaning key light from the upper left; the start hour stays 4:27 PM but the tint is gentle; night remains the showpiece | tint strength; lit windows at night |
+| T3 | Flat two-tone cel shading (halftone off: `STYLE.ht = 0`); a shaded face is one darker flat colour | 0 dithered pixels |
+| T4 | Bright pastel facades, coloured roofs (red, blue, teal), one accent pair per neighbourhood | `ZONES` |
+| T6 | Chibi people: head 1.32x, big glossy eyes, short body, 9 hairs, beard, glasses, 5 expressions | customiser |
+| T7 | UI: cream rounded panels with a dark border, slate buttons, yellow active state | contrast gate |
+| T8 | Cutaway interiors on a green garden backdrop, peach walls, orange floors | room sets |
+
+**Sheet measured** (`art-measure-styleguide.json`): ink share 0.161, warm 0.592, mean lightness 0.655, saturation 0.549, edge density 0.192. **Build v2** (town + interior screenshots): ink 0.051, warm 0.390, lightness 0.583, saturation 0.413, edge density 0.082. Open: the build is calmer, less saturated and less warm than the sheet, and its dark share is low because the sheet has a large dark sidebar.
+
+---
+# v1: Maplewood Dusk (inked illustration, isometric)
 
 Produced with `gdada-find-gaming-theme` (steps F1 to F6). Data form: [theme.json](theme.json), gated by `check_theme.py` (exit 0).
 

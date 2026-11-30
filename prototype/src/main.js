@@ -1,5 +1,5 @@
 import { createSim, tick, snapshotHash } from './sim.js';
-import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, publish, launchDispatch } from './player.js';
+import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, publish, launchDispatch, setLook } from './player.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { hourOf } from './state.js';
@@ -47,6 +47,7 @@ class Game {
       case 'here': return doHere(sim, cmd.what);
       case 'publish': return publish(sim, cmd.fid, cmd.mode);
       case 'launch': return launchDispatch(sim);
+      case 'look': return setLook(sim, cmd.look, cmd.name, cmd.glasses);
     }
   }
   replay(cmds, upto) {
@@ -64,10 +65,17 @@ class Game {
   }
   newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); document.getElementById('tpop').textContent = this.sim.npcs.length; }
   titleAction(a) {
+    if (a === 'play' && !this.styled && !new URLSearchParams(location.search).has('play')) { this.ui.openCreator(); return; }
     if (a === 'play') { this.playing = true; this.ui.state.title = false; document.body.classList.add('playing'); this.speed = 1; const r = this.renderer; r.follow = true; r.cam.tz = 1.3; this.ui.renderNeeds(); this.ui.update(true); }
     else if (a === 'new') { const s = prompt('World seed (a number). Same seed, same town.', String(Math.floor(Math.random() * 9e5) + 100)); if (s) { this.newWorld(+s || 1); } }
     else if (a === 'load') { if (this.load()) this.titleAction('play'); }
     else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
+  }
+  startWithLook(cr) {
+    if (cr.seed && cr.seed !== this.seed) this.boot(cr.seed);
+    this.styled = true;
+    this.exec({ k: 'look', look: cr.look, name: cr.name, glasses: cr.glasses });
+    this.titleAction('play');
   }
   focus(id) { const n = this.sim.byId[id]; if (!n) return; const r = this.renderer; r.follow = false; const x = n.x, y = n.y; r.cam.x = (x - y) * 32; r.cam.y = (x + y) * 16 - 20; }
   setting(s) {

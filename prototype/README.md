@@ -2,7 +2,7 @@
 
 One town, 58 people, one afternoon that turns into a story. Open **`dist/commonplace.html`** in any modern browser (double-click, no server). Or `python3 -m http.server` here and open `index.html`.
 
-You are Evelyn Carter, freelance journalist, in Riverside Apts #3B at 4:27 PM on Tuesday 14 October (the hour of the concept art). Your housemate Theo is home. The town outside is already living.
+You choose your look (the customiser from the Style Guide sheet: body, skin, hair, hair colour, eyes, facial hair, outfit, glasses, expression, name, world seed); the default is Evelyn Carter, freelance journalist, in Riverside Apts #3B at 4:27 PM on Tuesday 14 October (the hour of the concept art). Your housemate Theo is home. The town outside is already living.
 
 ## Play
 Click a person to see actions (Talk, Flirt, Hang Out, Discuss Work, Ask for Help, More). Click the ground to walk. Click a building to go in; click the EXIT mat to leave. Drag to pan, wheel to zoom, `Space` pause, `1 2 3` speed, `F` follow, `WASD` pan, `Esc` close.
@@ -29,6 +29,7 @@ node tools/build.mjs           # rebuild dist/commonplace.html
 Saving stores the seed plus your commands; loading replays them (the sim is deterministic).
 
 ## Look
+v2 follows `design/Commonplace_ Style Guide.png`: bright, cream and orange, chibi people, flat cel shading, rounded panels.
 [THEME.md](THEME.md) and [theme.json](theme.json) hold the rules (T1 to T9), the palette and the measured gap to the concept art. Screenshots are in [shots/](shots/). The theme tool is `gdada-find-gaming-theme` in the DADA repository.
 
 ## Scope against the design docs

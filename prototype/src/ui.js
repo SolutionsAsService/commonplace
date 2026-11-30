@@ -4,6 +4,7 @@ import { drawPerson } from './draw_people.js';
 import { hourOf, dayOf, dowOf, rel, factText, clamp, bname, nm, first } from './state.js';
 import { isOpen } from './sim.js';
 import { storyValue } from './player.js';
+import { SKIN, HAIR, HAIR_COL, JACKET } from './data.js';
 
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
@@ -43,8 +44,10 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo]'); if (!t) return;
       const d = t.dataset;
+      if (d.cr) { this.crSet(d.cr); return; }
+      if (d.crgo) { this.crGo(d.crgo); return; }
       if (d.tab) this.openTab(d.tab);
       else if (d.speed !== undefined) this.g.setSpeed(+d.speed);
       else if (d.title) this.g.titleAction(d.title);
@@ -96,6 +99,54 @@ export class UI {
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
     if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal(a.kind === 'arrest' ? 'Taken in' : 'A word with the police', a.text); }
     if (!this.$('panel').classList.contains('hidden') && (t - this.lastPanel >= 20 || force)) this.renderPanel();
+  }
+  // ----- character customisation (Style Guide sheet) -----
+  openCreator() {
+    const p = this.sim.player;
+    this.cr = this.cr || { name: p.name, look: { ...p.look }, glasses: false, seed: this.g.seed };
+    this.$('creator').classList.remove('hidden'); this.renderCreator();
+  }
+  crSet(spec) {
+    const [k, v] = [spec.slice(0, spec.indexOf(':')), spec.slice(spec.indexOf(':') + 1)], L = this.cr.look;
+    if (k === 'skin') L.skin = v; else if (k === 'hair') L.hair = v; else if (k === 'hairCol') L.hairCol = v; else if (k === 'eyes') L.eyes = v;
+    else if (k === 'jacket') L.jacket = v; else if (k === 'mouth') L.mouth = v; else if (k === 'beard') L.beard = v === 'none' ? null : v;
+    else if (k === 'glasses') this.cr.glasses = v === '1';
+    else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
+    else if (k === 'dice') this.cr.seed = Math.floor(Math.random() * 90000) + 1000;
+    this.renderCreator(true);
+  }
+  crGo(w) {
+    if (w === 'cancel') { this.$('creator').classList.add('hidden'); return; }
+    const nm = this.$('crname'), sd = this.$('crseed'); if (nm) this.cr.name = nm.value; if (sd) this.cr.seed = Math.max(1, Math.floor(+sd.value) || this.g.seed);
+    this.$('creator').classList.add('hidden'); this.g.startWithLook(this.cr);
+  }
+  renderCreator(keepText) {
+    const c = this.cr, L = c.look, el = this.$('creator');
+    if (keepText) { const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
+    const sw = (k, val, label, bg, on) => `<button class="sw-b ${on ? 'on' : ''}" data-cr="${k}:${val}" aria-label="${k} ${label}" aria-pressed="${!!on}" ${bg ? `style="background:${bg}"` : ''}>${bg ? '' : label}</button>`;
+    const BODIES = [['0.94,0.9', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['0.88,1', 'Petite']];
+    const EYES = ['#6b3a1a', '#3f9a4a', '#3a78c8', '#8a3fb0'];
+    const HC = ['#4a2c1a', '#d9702a', '#f0c840', '#3a6fd0', '#7a4ad0', '#2a1a21', '#e8e4dc'];
+    const MOUTH = [['neutral', 'Neutral'], ['smile', 'Smile'], ['grin', 'Grin'], ['angry', 'Cross'], ['sleepy', 'Sleepy']];
+    el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas></div><div>
+      <div class="opt"><span>NAME</span><input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name"></div>
+      <div class="opt"><span>BODY</span><div class="sw-row">${BODIES.map(([v, l]) => sw('body', v, l, null, +v.split(',')[0] === L.h)).join('')}</div></div>
+      <div class="opt"><span>SKIN</span><div class="sw-row">${SKIN.map(s => sw('skin', s, s, s, L.skin === s)).join('')}</div></div>
+      <div class="opt"><span>HAIR</span><div class="sw-row">${HAIR.map(h => sw('hair', h, h, null, L.hair === h)).join('')}</div></div>
+      <div class="opt"><span>HAIR COLOR</span><div class="sw-row">${HC.map(s => sw('hairCol', s, s, s, L.hairCol === s)).join('')}</div></div>
+      <div class="opt"><span>EYES</span><div class="sw-row">${EYES.map(s => sw('eyes', s, s, s, L.eyes === s)).join('')}</div></div>
+      <div class="opt"><span>FACIAL HAIR</span><div class="sw-row">${['none', 'stache', 'beard'].map(b => sw('beard', b, b, null, (L.beard || 'none') === b)).join('')}</div></div>
+      <div class="opt"><span>OUTFIT</span><div class="sw-row">${JACKET.map(s => sw('jacket', s, s, s, L.jacket === s)).join('')}${sw('glasses', c.glasses ? '0' : '1', 'Glasses', null, c.glasses)}</div></div>
+      <div class="opt"><span>EXPRESSION</span><div class="sw-row">${MOUTH.map(([m, l]) => sw('mouth', m, l, null, (L.mouth || 'smile') === m)).join('')}</div></div>
+      <div class="opt"><span>WORLD SEED</span><div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div></div>
+      <div class="btns"><button class="btn" data-crgo="go">Start in Maplewood</button><button class="btn dim" data-crgo="cancel">Back</button></div></div></div>`;
+    this.drawCrPreview();
+  }
+  drawCrPreview() {
+    const cv = this.$('crprev'); if (!cv) return; const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(210, 500, 120, 22, 0, 0, 7); x.fill();
+    const n = { id: 1, face: 1, cast: true, glasses: this.cr.glasses, look: { ...this.cr.look, pants: this.sim.player.look.pants } };
+    drawPerson(x, { zoom: 8.2, dpr: 1.5, ink: 4.2 }, n, 210, 500, { t: 0 });
   }
   nearZone() { return null; }
   nearBuilding(p) { const sim = this.sim; for (const b of sim.world.bldgs) if (Math.abs(p.x - (b.x + b.w / 2)) < b.w / 2 + 2 && Math.abs(p.y - (b.y + b.h / 2)) < b.h / 2 + 1.6 && b.kind !== 'light') return `Outside ${b.name || b.title}`; return null; }

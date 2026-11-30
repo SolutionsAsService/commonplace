@@ -10,12 +10,12 @@ export const PANTS = ['#2a1a21','#392424','#4e3041','#2f3a48','#574d4b','#1f2a2e
 
 // Zones: each gets two accents the others lack (theme rule T4).
 export const ZONES = {
-  downtown:  { name: 'Downtown',        a: '#bb4d24', b: '#e09e4d', wall: ['#a9503a','#c46a3e','#8f4636','#b0623f'] },
-  founders:  { name: "Founders Square", a: '#944123', b: '#d0b2a8', wall: ['#9a4a35','#a85a3f','#874031'] },
-  riverside: { name: 'Riverside',       a: '#3d6b64', b: '#ab554c', wall: ['#7a5a6e','#6b5470','#8a6070','#9a6874'] },
-  millrace:  { name: 'Millrace',        a: '#5b6378', b: '#c9a14a', wall: ['#6a6a78','#7a6e68','#5f6370'] },
-  oldtown:   { name: 'Old Town',        a: '#4e3041', b: '#e0b24a', wall: ['#c98a5a','#b8794e','#d09a62','#a9684a','#c27b5a'] },
-  larkspur:  { name: 'Larkspur',        a: '#6b8a4e', b: '#d96b8a', wall: ['#cfa070','#c48a60','#d8b080'] },
+  downtown:  { name: 'Downtown',        a: '#d9402a', b: '#f6c91c', wall: ['#e98a5a','#f2b36a','#e56f5a','#f0c27a'] },
+  founders:  { name: "Founders Square", a: '#c0392b', b: '#fcf3df', wall: ['#e0a07a','#f0c9a0','#d98a6a'] },
+  riverside: { name: 'Riverside',       a: '#3a78c8', b: '#e8788a', wall: ['#8fb4e0','#b5a0d8','#e8a0b8','#7fc6c0'] },
+  millrace:  { name: 'Millrace',        a: '#5b6aa8', b: '#f0a030', wall: ['#9aa6c0','#b8a89a','#8fa0b8'] },
+  oldtown:   { name: 'Old Town',        a: '#e0525a', b: '#f6c91c', wall: ['#f2c48a','#f0a8a0','#a8cce8','#f4dc8a','#b8dca0'] },
+  larkspur:  { name: 'Larkspur',        a: '#3fa59a', b: '#e8788a', wall: ['#f6d49a','#cfe6a8','#f4b8b0'] },
 };
 
 // kind: title, hours [open, close] (24h), days (0=Sun..6=Sat), interior set, sign

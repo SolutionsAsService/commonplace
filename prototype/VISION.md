@@ -32,8 +32,10 @@ Walk, enter, talk, flirt, hang out, discuss work, ask for help, tell a lead, ask
 7. Look: ink line, halftone shade, dusk light, cream paper UI, cutaway interiors, lighthouse motif, no plumbob (THEME.md T1 to T9).
 8. Phone floor: no touch target under 44 px, no text under 12 px at 390 px wide.
 
+9. Character customisation as on the Style Guide sheet (`owner`, 30 Nov). Check: creator screenshot, `look` command in `main.js`.
+
 ## Will not do (in this slice)
-Godot, Rust, Lua, Prolog (the doc's stack): this slice is plain JavaScript so it opens anywhere; the sim is kept separate so it can be ported. World sizes and the editor (Milestones 4 and 6). Player character creation (the slice uses the concept art's Evelyn Carter). Weather beyond falling leaves and a day/night cycle. Audio.
+Godot, Rust, Lua, Prolog (the doc's stack): this slice is plain JavaScript so it opens anywhere; the sim is kept separate so it can be ported. World sizes and the editor (Milestones 4 and 6). Weather beyond falling leaves and a day/night cycle. Audio.
 
 ## Success tests
 `node prototype/tools/headless.mjs 7` and `node prototype/tools/scenario.mjs` exit 0; the screenshots in `shots/`; `python3 .../check_theme.py theme.json` exits 0.
@@ -46,3 +48,4 @@ Port target: Godot 4 + Rust per the docs? (owner, before Milestone 2). Is Evelyn
 
 ## Change log
 - 2026-11-30 created from the brief and the two design docs.
+- 2026-11-30 "Nice build next slice push main and make art look more like this pic, add this pic to design folder and use it" `owner`: Style Guide sheet added to `design/`; look moved to v2 (THEME.md); Must-have 9: a character customiser. Player character creation is no longer in "Will not do".

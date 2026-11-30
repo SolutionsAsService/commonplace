@@ -68,8 +68,8 @@ export class Renderer {
     const v = this.view;
     // dusk (warm) then night (plum): multiply the whole scene
     const duskK = Math.max(0, 1 - Math.abs(h - 17.7) / 2.6);
-    let tint = mix('#ffffff', '#ffd2a0', Math.max(duskK * 0.8, h > 15 && h < 20 ? 0.25 : 0));
-    tint = mix(tint, '#6a5a9a', dk * 0.75);
+    let tint = mix('#ffffff', '#ffe3c0', Math.max(duskK * 0.55, h > 15 && h < 20 ? 0.12 : 0));
+    tint = mix(tint, '#7a70b0', dk * 0.7);
     ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = tint; ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore();
     // lit windows and signs punch through the tint
     if (dk > 0.12) {
@@ -89,7 +89,7 @@ export class Renderer {
       ctx.restore();
     } else if (dk > 0.0 && env.beacons.length) { /* none by day */ }
     // warm sun wash in the corner at golden hour
-    if (duskK > 0.1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(255,140,60,${0.35 * duskK})`; ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore(); }
+    if (duskK > 0.1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(255,160,80,${0.2 * duskK})`; ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore(); }
   }
   leaves(ctx, v, t) {
     const n = 26, z = v.dpr;
@@ -106,7 +106,7 @@ export class Renderer {
     drawInterior(ctx, v, this.sim, env, b, ui);
     // the same warm lamp-and-window treatment
     const glow = env.glows, beacons = env.beacons;
-    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = mix('#ffffff', '#ffc890', 0.35 + 0.2 * env.dark); ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = mix('#ffffff', '#ffd8b0', 0.1 + 0.2 * env.dark); ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore();
     for (const q of glow) { ctx.fillStyle = '#ffc45e'; ctx.beginPath(); q.forEach((pt, i) => (i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]))); ctx.closePath(); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = v.ink * 0.8; ctx.stroke(); }
     for (const bc of beacons) { const g = bc.ground || bc.p; ctx.fillStyle = 'rgba(255,200,110,0.13)'; for (const f of [1, 0.66, 0.36]) { ctx.beginPath(); ctx.ellipse(g[0], g[1], bc.r * f * 2.6, bc.r * f * 1.3, 0, 0, 7); ctx.fill(); } }
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || pr.id === p.id) { const n = this.sim.byId[pr.id]; drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 6 * v.zoom, n.isPlayer ? 'You' : n.role || ''); } }

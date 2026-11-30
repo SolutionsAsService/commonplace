@@ -1,29 +1,66 @@
 {
-  "name": "Maplewood Dusk (inked illustration)",
-  "family": "I1 inked illustration, isometric",
-  "rival": "cel-shaded flat (the Borderlands default)",
+  "name": "Maplewood (bright storybook cel, v2)",
+  "family": "I2 bright storybook cel, isometric",
+  "rival": "dusk graphic-novel ink (v1)",
   "sources": [
     "design/world-design.md section 7 'Illustrated Reality'",
     "design/world-design.md section 8 (night 'particularly atmospheric')",
     "design/master-prompt.md section 14 (distinct neighbourhood palettes, illustrated UI)",
     "design/Commonplace_ A Living World Simulation.png",
-    "design/Commonplace_ Maplewood City Life.png"
+    "design/Commonplace_ Maplewood City Life.png",
+    "design/Commonplace_ Style Guide.png (owner: \"make art look more like this pic\")"
   ],
   "palette": {
-    "ink": "#120808", "paper": "#fbdcb2", "shade": "#4e3041", "light": "#e09e4d",
-    "accent": "#bb4d24", "zoneA": "#3d6b64", "zoneB": "#ab554c",
-    "plate": "#fbdcb2", "text": "#1a0d0d"
+    "ink": "#1a1420",
+    "paper": "#fcf3df",
+    "shade": "#7a5a8a",
+    "light": "#fbc76b",
+    "accent": "#fb9045",
+    "zoneA": "#3a78c8",
+    "zoneB": "#e8788a",
+    "plate": "#fcf3df",
+    "text": "#1c1420"
   },
-  "line": { "outer_px": 2, "inner_px": 1 },
-  "shade": { "steps": 2, "texture": "halftone" },
-  "light": { "direction_deg": 225, "time": "dusk" },
+  "line": {
+    "outer_px": 2,
+    "inner_px": 1
+  },
+  "shade": {
+    "steps": 2,
+    "texture": "flat"
+  },
+  "light": {
+    "direction_deg": 225,
+    "time": "dusk"
+  },
   "signature_devices": [
-    "halftone-dot shadows on every shaded face and cast shadow",
-    "amber window and neon glow punching through plum dusk (flat concentric shapes, never a fade)",
-    "chamfered cream paper plates with an ink frame for all UI",
-    "the lighthouse motif on posters and as the town landmark",
-    "speech-bubble icons as the only marker above a person (no plumbob)"
+    "chibi people with big glossy eyes and a customiser for body, skin, hair, eyes, beard, outfit, expression",
+    "rounded cream panels with a dark border and yellow active states",
+    "flat two-tone cel shading with a single dark-navy outline",
+    "bright pastel facades with coloured roofs, one accent pair per neighbourhood",
+    "cutaway interiors on a green garden backdrop"
   ],
-  "measured": { "ink_share": 0.306, "warm_share": 0.588, "edge_density": 0.234 },
-  "reject": ["photoreal lighting", "smooth gradients", "mobile-cartoon bubbles", "random outline weight", "a plumbob marker", "noise textures"]
+  "measured": {
+    "ink_share": 0.161,
+    "warm_share": 0.592,
+    "edge_density": 0.192
+  },
+  "reject": [
+    "photoreal lighting",
+    "smooth gradients",
+    "mobile-cartoon bubbles",
+    "random outline weight",
+    "a plumbob marker",
+    "noise textures"
+  ],
+  "text_pairs": [
+    [
+      "text",
+      "plate"
+    ],
+    [
+      "paper",
+      "ink"
+    ]
+  ]
 }

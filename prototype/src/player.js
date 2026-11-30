@@ -208,7 +208,7 @@ export function publish(sim, fid, mode) {
   if (f.truth) {
     const pay = mode === 'ledger' ? v.pay : Math.round(v.pay * 0.45);
     p.money += pay; p.cred = clamp(p.cred + 4 * f.sev * v.r + 2); out.pay = pay; out.text = `The story runs. ${factText(sim, f)}. +$${pay}, credibility up.`;
-    for (const id of f.subjects) { const s = sim.byId[id]; if (!s || s.isPlayer) continue; const r = rel(s, p); const dmg = f.kind === 'romance' ? 3 : 10 * f.sev; r.aff = clamp(r.aff - dmg, -100, 100); r.trust = clamp(r.trust - dmg); s.mem.push({ t: sim.t, kind: 'exposed', with: p.id, place: null, val: -0.7, sig: 0.9, text: 'Evelyn put it in print' }); }
+    for (const id of f.subjects) { const s = sim.byId[id]; if (!s || s.isPlayer) continue; const r = rel(s, p); const dmg = f.kind === 'romance' ? 3 : 10 * f.sev; r.aff = clamp(r.aff - dmg, -100, 100); r.trust = clamp(r.trust - dmg); s.mem.push({ t: sim.t, kind: 'exposed', with: p.id, place: null, val: -0.7, sig: 0.9, text: `${first(p.name)} put it in print` }); }
     if (f.kind === 'stake') sim.pending.push({ t: sim.t + 30 * 60, kind: 'follow', fact: f.id });
     if (mode === 'dispatch') p.subs += Math.round(8 * f.sev * v.r);
   } else {
@@ -222,5 +222,11 @@ export function publish(sim, fid, mode) {
   sim.stats.stories++;
   log(sim, 'story', out.text, f.subjects, true);
   return out;
+}
+export function setLook(sim, look, name, glasses) {
+  const p = PL(sim);
+  p.look = { ...p.look, ...look }; p.glasses = !!glasses;
+  if (name && name.trim()) p.name = name.trim().slice(0, 28);
+  return { ok: true };
 }
 export function launchDispatch(sim) { const p = PL(sim); if (p.dispatch) return { ok: false, text: 'Already running.' }; if (p.money < 150) return { ok: false, text: 'You need $150 for the hosting, a logo and a domain.' }; p.money -= 150; p.dispatch = true; p.subs = 12; log(sim, 'biz', 'You launch The Maple Dispatch, a newsletter with 12 subscribers (your mother, mostly).', [], true); return { ok: true, text: 'The Maple Dispatch is live with 12 subscribers.' }; }

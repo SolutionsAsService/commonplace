@@ -3,7 +3,7 @@ import { poly, wpoly, box, onFace, halftone, rr } from './iso.js';
 import { W, H, T } from './world.js';
 
 const FL = 30; // px per storey
-const TREE_COL = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e'];
+const TREE_COL = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
 
 // ---------- sky and backdrop ----------
 export function drawSky(ctx, cw, ch, h, view, t) {
@@ -20,7 +20,7 @@ export function drawSky(ctx, cw, ch, h, view, t) {
     }
   }
   const floorY = Math.max(hor, ch * 0.3);
-  ctx.fillStyle = mix(C.shade, '#2a1626', 0.35); ctx.fillRect(0, floorY, cw, ch - floorY);
+  ctx.fillStyle = '#7ab85a'; ctx.fillRect(0, floorY, cw, ch - floorY);
   // sun or moon
   const dayFrac = (h - 6) / 14; // 6..20
   const ink = view.ink;
@@ -42,7 +42,7 @@ export function drawSky(ctx, cw, ch, h, view, t) {
   for (let i = 0; i < 4; i++) { const x = ((hash(i, 9) * cw * 1.4 + t * 0.012 * (1 + i * 0.3)) % (cw * 1.4)) - cw * 0.2, y = floorY * (0.18 + hash(i, 5) * 0.4), s = (40 + hash(i, 3) * 40) * view.zoom * 0.8;
     ctx.beginPath(); ctx.ellipse(x, y, s, s * 0.28, 0, 0, 7); ctx.ellipse(x + s * 0.4, y - s * 0.18, s * 0.5, s * 0.22, 0, 0, 7); ctx.fill(); ctx.stroke(); }
   // mountains and skyline silhouettes
-  const mt = mix(C.shade, sky[1], 0.45), mt2 = mix(C.shade, '#2a1626', 0.25);
+  const mt = mix('#7a9cc6', sky[1], 0.35), mt2 = mix('#5f9a62', sky[1], 0.15);
   const z = Math.max(0.8, view.zoom);
   for (const [col, off, hh, sc] of [[mt, 0, 150, 1], [mt2, 90, 100, 1.4]]) {
     ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, floorY);
@@ -59,10 +59,10 @@ export function drawGround(ctx, view, sim, t, cull) {
   const w = sim.world, ink = view.ink;
   // earth slab (the "miniature" edge)
   const slab = 26 * view.zoom, sl = [view.p(0, H), view.p(W, H), [view.p(W, H)[0], view.p(W, H)[1] + slab], [view.p(0, H)[0], view.p(0, H)[1] + slab]];
-  poly(ctx, sl, mix(C.shade, '#2a1626', 0.15), view, { ht: 0.3 });
+  poly(ctx, sl, '#c98a56', view);
   const sr = [view.p(W, H), view.p(W, 0), [view.p(W, 0)[0], view.p(W, 0)[1] + slab], [view.p(W, H)[0], view.p(W, H)[1] + slab]];
-  poly(ctx, sr, mix(C.shade, '#2a1626', 0.45), view, { ht: 0.5 });
-  ctx.strokeStyle = mix(C.shade, '#000', 0.5); ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
+  poly(ctx, sr, '#a86e42', view);
+  ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const tt = w.tiles[y * W + x], a = view.p(x, y), b = view.p(x + 1, y), c = view.p(x + 1, y + 1), d = view.p(x, y + 1);
     if (cull(a, b, c, d)) continue;
@@ -119,9 +119,9 @@ export function drawGround(ctx, view, sim, t, cull) {
 export function drawShadows(ctx, view, sim) {
   for (const b of sim.world.bldgs) {
     const L = b.kind === 'light' ? 3.5 : b.floors * 0.55 + 0.3, x1 = b.x + b.w, y1 = b.y, y2 = b.y + b.h;
-    wpoly(ctx, view, [[x1, y1, 0], [x1 + L, y1 + L * 0.28, 0], [x1 + L, y2 + L * 0.28, 0], [x1, y2, 0]], 'rgba(40,18,40,0.34)', { ink: false, ht: 0.35 });
+    wpoly(ctx, view, [[x1, y1, 0], [x1 + L, y1 + L * 0.28, 0], [x1 + L, y2 + L * 0.28, 0], [x1, y2, 0]], 'rgba(60,40,80,0.22)', { ink: false });
   }
-  for (const tr of sim.world.trees) { const p = view.p(tr.x + 0.95, tr.y + 0.75), r = 14 * tr.r * view.zoom; ctx.fillStyle = 'rgba(40,18,40,0.3)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r, r * 0.45, 0, 0, 7); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = halftone(ctx, 0.4); ctx.fillRect(p[0] - r, p[1] - r, r * 2, r * 2); ctx.restore(); }
+  for (const tr of sim.world.trees) { const p = view.p(tr.x + 0.95, tr.y + 0.75), r = 14 * tr.r * view.zoom; ctx.fillStyle = 'rgba(60,40,80,0.2)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r, r * 0.45, 0, 0, 7); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = halftone(ctx, 0.4); ctx.fillRect(p[0] - r, p[1] - r, r * 2, r * 2); ctx.restore(); }
 }
 
 // ---------- buildings ----------
@@ -145,17 +145,17 @@ export function drawBuilding(ctx, view, sim, env, b) {
   const ink = view.ink, k = sim.kinds[b.kind], occ = env.occ.get(b.id) || 0, dk = env.dark;
   const G = b.kind === 'light' ? 0 : 36; // ground floor height
   const Hh = b.kind === 'light' ? 150 : b.kind === 'diner' ? 40 : b.kind === 'market' ? 44 : G + (b.floors - 1) * FL;
-  const wallL = b.wall, wallR = shade(b.wall, -0.3);
+  const wallL = b.wall, wallR = shade(b.wall, -0.22);
   if (b.kind === 'light') return drawLighthouse(ctx, view, sim, env, b);
   const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
   const p = (x, y, z) => view.p(x, y, z);
   // faces
   const Lq = [p(x0, y1, 0), p(x1, y1, 0), p(x1, y1, Hh), p(x0, y1, Hh)], Rq = [p(x1, y0, 0), p(x1, y1, 0), p(x1, y1, Hh), p(x1, y0, Hh)];
-  poly(ctx, Lq, wallL, view); poly(ctx, Rq, wallR, view, { ht: 0.4 });
+  poly(ctx, Lq, wallL, view); poly(ctx, Rq, wallR, view);
   // brick courses (flat marks, no noise)
-  ctx.lineWidth = ink * 0.45; ctx.strokeStyle = shade(wallL, -0.22);
+  ctx.lineWidth = ink * 0.4; ctx.strokeStyle = shade(wallL, -0.12);
   for (let v = 5; v < Hh - 2; v += 6) { const a = p(x0, y1, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
-  ctx.strokeStyle = shade(wallR, -0.2);
+  ctx.strokeStyle = shade(wallR, -0.12);
   for (let v = 5; v < Hh - 2; v += 6) { const a = p(x1, y0, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
   // base band
   poly(ctx, fq(view, b, 'L', 0, 0, b.w * 32, 4), shade(b.wall, -0.35), view, { lw: 0.6 }); poly(ctx, fq(view, b, 'R', 0, 0, b.h * 32, 4), shade(b.wall, -0.5), view, { lw: 0.6 });
@@ -225,7 +225,7 @@ function drawHallFront(ctx, view, env, b, Hh, Wl) {
 
 function drawRoof(ctx, view, sim, env, b, Hh) {
   const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h, p = (x, y, z) => view.p(x, y, z), ink = view.ink;
-  const roofCol = mix(b.accent, '#3a2030', 0.35);
+  const roofCol = mix(b.accent, '#8a2a2a', 0.45);
   if (b.roof === 'gable' && b.kind !== 'hall' && b.kind !== 'mill') {
     const rise = 24, ym = (y0 + y1) / 2;
     wpoly(ctx, view, [[x1, y0, Hh], [x1, y1, Hh], [x1, ym, Hh + rise]], shade(b.wall, -0.3), { ht: 0.4 });
@@ -239,8 +239,8 @@ function drawRoof(ctx, view, sim, env, b, Hh) {
   if (b.kind === 'mill') return drawMillRoof(ctx, view, sim, env, b, Hh);
   // flat roof with parapet
   wpoly(ctx, view, [[x0, y0, Hh], [x1, y0, Hh], [x1, y1, Hh], [x0, y1, Hh]], C.paper, { lw: 1.3 });
-  wpoly(ctx, view, [[x0 + .1, y0 + .1, Hh], [x1 - .1, y0 + .1, Hh], [x1 - .1, y1 - .1, Hh], [x0 + .1, y1 - .1, Hh]], mix('#4a5068', b.accent, 0.12), { lw: 0.6 });
-  ctx.strokeStyle = 'rgba(170,180,210,0.28)'; ctx.lineWidth = ink * 0.5; ctx.beginPath();
+  wpoly(ctx, view, [[x0 + .1, y0 + .1, Hh], [x1 - .1, y0 + .1, Hh], [x1 - .1, y1 - .1, Hh], [x0 + .1, y1 - .1, Hh]], mix('#9fb6d8', b.accent, 0.1), { lw: 0.6 });
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = ink * 0.5; ctx.beginPath();
   for (let xx = x0 + 0.3; xx < x1 - 0.1; xx += 0.25) { ctx.moveTo(...p(xx, y0 + .1, Hh)); ctx.lineTo(...p(xx, y1 - .1, Hh)); } ctx.stroke();
   const nUnits = 1 + Math.floor(hash(b.seed, 1) * 3);
   for (let i = 0; i < nUnits; i++) {
@@ -295,7 +295,7 @@ function drawLighthouse(ctx, view, sim, env, b) {
 
 // ---------- trees, lamps, props ----------
 export function drawTree(ctx, view, tr, env) {
-  const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, base = TREE_COL.includes(tr.hue) ? tr.hue : '#e09e4d';
+  const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, base = ['#6b8a4e', '#6b8a4e'].includes(tr.hue) ? '#5fb05a' : (((tr.x * 7 + tr.y * 3) % 3 === 0) ? '#7fc45a' : (TREE_COL.includes(tr.hue) ? tr.hue : '#e09e4d'));
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.1; ctx.fillStyle = '#5a3a2c';
   ctx.beginPath(); ctx.moveTo(p[0] - 3 * z, p[1]); ctx.lineTo(p[0] - 2 * z, p[1] - 24 * z); ctx.lineTo(p[0] + 2 * z, p[1] - 24 * z); ctx.lineTo(p[0] + 3 * z, p[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
   const cs = [[0, -38, 16], [-11, -30, 13], [11, -29, 13], [-3, -48, 12], [8, -42, 10]];
