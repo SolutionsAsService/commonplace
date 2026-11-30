@@ -1,0 +1,1709 @@
+# COMMONPLACE
+## A Living World Simulator
+### Master Game Design, Architecture & Development Specification
+
+**Project:** COMMONPLACE  
+**Genre:** Open-ended Life Simulation / Social Simulation / Emergent Sandbox / RPG  
+**Distribution:** Open Source / Community Driven  
+**Design Philosophy:** Simulate everything. Prescribe nothing.  
+**Primary Objective:** Create the most expansive, reactive, and believable life simulation game possible.
+
+---
+
+# 1. THE VISION
+
+COMMONPLACE is an expansive life simulation in which the player enters a living, persistent world populated by autonomous individuals, families, businesses, institutions, governments, and communities.
+
+The player is not following a predetermined storyline.
+
+There is no required career, no mandatory relationship, no central quest, and no predetermined ending.
+
+Instead, the player creates a character and enters a functioning society.
+
+They can pursue virtually any imaginable life.
+
+They might:
+- Become a doctor.
+- Start a technology company.
+- Become a politician.
+- Build a criminal empire.
+- Become a police detective.
+- Fall in love and start a family.
+- Become a professional musician.
+- Own an apartment complex.
+- Become a real estate developer.
+- Run a restaurant.
+- Become a journalist.
+- Join a religious organization.
+- Start a political movement.
+- Become a famous actor.
+- Live as a wandering traveler.
+- Become a wealthy investor.
+- Become homeless.
+- Become a criminal fugitive.
+- Become a serial killer and attract the attention of investigators.
+- Become a philanthropist.
+- Retire and spend their days gardening.
+
+The game should not judge the player's chosen direction through artificial morality systems.
+
+Instead, actions have consequences.
+
+A successful entrepreneur might become a local celebrity.
+
+A neglected child might develop complicated relationships with their parents.
+
+A criminal might attract police attention.
+
+A politician might become embroiled in scandal.
+
+A person who repeatedly mistreats others might find themselves isolated.
+
+A lonely individual might develop an unexpected friendship.
+
+A successful musician might eventually become famous.
+
+The world continues operating regardless of the player's actions.
+
+**The ultimate goal is to create a simulation in which every playthrough produces a different story.**
+
+# 2. CORE DESIGN PRINCIPLES
+
+## 2.1 Complete Player Freedom
+
+The game should avoid arbitrary restrictions on player behavior.
+
+If an action makes sense within the simulation, the player should be able to attempt it.
+
+The game should provide systems for:
+- Social interaction.
+- Romance.
+- Family formation.
+- Employment.
+- Entrepreneurship.
+- Education.
+- Crime.
+- Law enforcement.
+- Politics.
+- Economics.
+- Property ownership.
+- Transportation.
+- Entertainment.
+- Religion.
+- Health.
+- Education.
+- Personal development.
+- Criminal investigations.
+- Community development.
+
+These systems must interact with one another.
+
+For example, committing a crime should not simply trigger a scripted police encounter.
+
+It should potentially generate witnesses, evidence, rumors, investigations, media attention, legal consequences, and long-term social repercussions.
+
+## 2.2 Emergent Storytelling
+
+There should be no requirement for traditional quests.
+
+Stories should emerge naturally from the simulation.
+
+Examples:
+
+- Two childhood friends become business partners.
+- A married couple slowly grows apart.
+- A struggling musician becomes internationally famous.
+- A local politician gets caught in a scandal.
+- A detective becomes obsessed with an unsolved case.
+- A wealthy family loses its fortune.
+- A neighborhood becomes gentrified.
+- A child grows up to become a criminal.
+- A small business becomes a regional franchise.
+- Two rival families develop a generational feud.
+
+The game should generate interesting situations through interacting systems rather than relying on scripted scenarios.
+
+## 2.3 NPCs Are People
+
+NPCs must not exist simply to serve the player.
+
+Every significant NPC should have:
+- Personal identity.
+- Personality.
+- History.
+- Family.
+- Relationships.
+- Employment.
+- Financial situation.
+- Needs.
+- Desires.
+- Fears.
+- Beliefs.
+- Opinions.
+- Memories.
+- Habits.
+- Secrets.
+- Long-term ambitions.
+- Short-term goals.
+
+NPCs should have independent lives.
+
+They can:
+- Get married.
+- Have children.
+- Change jobs.
+- Move houses.
+- Start businesses.
+- Make friends.
+- Develop enemies.
+- Divorce.
+- Retire.
+- Become wealthy.
+- Become poor.
+- Commit crimes.
+- Experience personal tragedies.
+- Die.
+- Leave behind legacies.
+
+The player is one individual within a much larger society.
+
+# 3. THE WORLD
+
+## 3.1 Living Cities
+
+Create a procedurally generated world containing multiple neighborhoods, towns, and eventually cities.
+
+Each neighborhood should have a recognizable identity.
+
+Examples:
+
+**Old Town**
+- Historic buildings.
+- Older residents.
+- Family-owned businesses.
+- Local pubs.
+- Community institutions.
+
+**Downtown**
+- Corporate offices.
+- Apartments.
+- Restaurants.
+- Nightclubs.
+- Hotels.
+- Financial institutions.
+
+**Industrial District**
+- Warehouses.
+- Factories.
+- Distribution centers.
+- Repair businesses.
+- Industrial employment.
+
+**Suburbs**
+- Single-family homes.
+- Schools.
+- Parks.
+- Shopping centers.
+- Families.
+- Community organizations.
+
+**University District**
+- Universities.
+- Student housing.
+- Libraries.
+- Bars.
+- Research institutions.
+
+**Poorer Neighborhoods**
+- Affordable housing.
+- Local businesses.
+- Community organizations.
+- Economic challenges.
+- Strong neighborhood identities.
+
+**Wealthy District**
+- Mansions.
+- Luxury apartments.
+- Private clubs.
+- Expensive restaurants.
+- Exclusive institutions.
+
+Neighborhoods should evolve based on economics, population, politics, and player actions.
+
+## 3.2 Physical World Simulation
+
+The world should include:
+- Buildings.
+- Roads.
+- Sidewalks.
+- Vehicles.
+- Parks.
+- Shops.
+- Restaurants.
+- Schools.
+- Hospitals.
+- Police stations.
+- Government buildings.
+- Offices.
+- Factories.
+- Residential properties.
+- Public transportation.
+
+NPCs should physically navigate the world.
+
+A character going to work should leave their home, travel to their workplace, enter the building, and perform their job.
+
+The simulation should support both detailed local interactions and background simulation.
+
+## 3.3 Time and Seasons
+
+Implement:
+- Day/night cycle.
+- Weekly schedules.
+- Seasonal weather.
+- Holidays.
+- Birthdays.
+- School calendars.
+- Work schedules.
+- Retirement.
+- Aging.
+- Generational progression.
+
+The world should continue developing over decades.
+
+Allow players to experience entire lifetimes.
+
+# 4. CHARACTER CREATION AND LIFE SIMULATION
+
+Character creation should be extensive.
+
+## Physical Characteristics
+- Body type.
+- Height.
+- Facial structure.
+- Hair.
+- Skin appearance.
+- Clothing.
+- Voice.
+- Age.
+- Physical characteristics.
+
+## Personality
+
+Use a combination of established psychological models and custom personality dimensions.
+
+Potential characteristics:
+- Introversion.
+- Extraversion.
+- Openness.
+- Conscientiousness.
+- Agreeableness.
+- Emotional stability.
+- Ambition.
+- Empathy.
+- Impulsivity.
+- Assertiveness.
+- Curiosity.
+- Sociability.
+
+Personality should influence decisions rather than simply provide numerical bonuses.
+
+An introverted character might prefer smaller social gatherings.
+
+An ambitious character might prioritize career advancement.
+
+An impulsive character might make decisions they later regret.
+
+## Needs and Desires
+
+Implement a comprehensive needs system.
+
+Physical:
+- Hunger.
+- Thirst.
+- Sleep.
+- Hygiene.
+- Physical health.
+- Comfort.
+
+Psychological:
+- Social connection.
+- Belonging.
+- Autonomy.
+- Purpose.
+- Achievement.
+- Security.
+- Stimulation.
+
+Needs should influence autonomous behavior.
+
+## Life Stages
+
+- Infant.
+- Toddler.
+- Child.
+- Adolescent.
+- Young adult.
+- Adult.
+- Middle-aged adult.
+- Senior.
+- Elderly.
+
+Each stage should introduce different capabilities, relationships, responsibilities, and opportunities.
+
+# 5. SOCIAL SIMULATION AND RELATIONSHIPS
+
+This is one of the most important systems.
+
+Relationships should be multidimensional.
+
+Avoid using a single friendship or romance number.
+
+Track:
+- Trust.
+- Affection.
+- Attraction.
+- Respect.
+- Familiarity.
+- Compatibility.
+- Resentment.
+- Jealousy.
+- Dependability.
+- Shared experiences.
+- Conflicts.
+- Emotional intimacy.
+
+Two characters can love one another while having terrible compatibility.
+
+Two characters can dislike one another but respect each other's abilities.
+
+Two people can be attracted to each other without becoming romantically involved.
+
+## Social Interactions
+
+Implement:
+- Conversation.
+- Small talk.
+- Compliments.
+- Jokes.
+- Arguments.
+- Debates.
+- Gossip.
+- Confessions.
+- Flirting.
+- Apologies.
+- Invitations.
+- Requests.
+- Negotiations.
+- Threats.
+- Reconciliation.
+- Rejection.
+- Persuasion.
+
+Every interaction should be contextual.
+
+NPCs should consider:
+- Their relationship with the player.
+- Their current mood.
+- Their personality.
+- Their schedule.
+- Their social preferences.
+- Their past experiences.
+- Their current priorities.
+
+## Romance
+
+Romance should be difficult, organic, and believable.
+
+Do not make every NPC romantically available.
+
+Characters should have independent preferences and standards.
+
+Potential systems:
+- Attraction.
+- Romantic compatibility.
+- Dating.
+- Courtship.
+- Commitment.
+- Exclusivity.
+- Marriage.
+- Divorce.
+- Infidelity.
+- Reconciliation.
+- Breakups.
+- Unrequited love.
+- Rejection.
+- Long-distance relationships.
+
+NPCs should initiate romantic interactions themselves.
+
+A relationship should develop through meaningful interactions rather than simply filling a progress bar.
+
+Characters should remember romantic experiences.
+
+A person who has been repeatedly rejected or betrayed may behave differently in future relationships.
+
+## Family
+
+Implement:
+- Marriage.
+- Children.
+- Adoption.
+- Parenting.
+- Sibling relationships.
+- Grandparents.
+- Extended family.
+- Inheritance.
+- Family traditions.
+- Family conflicts.
+- Family reputations.
+
+Family relationships should persist across generations.
+
+Children should inherit some combination of physical characteristics, personality tendencies, resources, and family history.
+
+# 6. CAREERS AND PROFESSIONS
+
+Careers should be fully developed gameplay systems.
+
+Do not implement careers as simple progress bars.
+
+Every profession should have meaningful activities and progression.
+
+## Available Career Categories
+
+### Healthcare
+- Doctor.
+- Surgeon.
+- Nurse.
+- Pharmacist.
+- Medical researcher.
+- Hospital administrator.
+
+### Law Enforcement
+- Police officer.
+- Detective.
+- Forensic investigator.
+- FBI agent.
+- Security professional.
+
+### Business
+- Entrepreneur.
+- Executive.
+- Accountant.
+- Financial analyst.
+- Real estate developer.
+- Retail owner.
+
+### Government
+- Politician.
+- Mayor.
+- Civil servant.
+- Judge.
+- Attorney.
+- Public administrator.
+
+### Arts and Entertainment
+- Musician.
+- Actor.
+- Filmmaker.
+- Writer.
+- Painter.
+- Photographer.
+- Influencer.
+
+### Science and Technology
+- Software developer.
+- Engineer.
+- Scientist.
+- Professor.
+- Researcher.
+- Inventor.
+
+### Service Industries
+- Chef.
+- Bartender.
+- Mechanic.
+- Construction worker.
+- Teacher.
+- Retail employee.
+
+### Independent Careers
+- Freelancer.
+- Consultant.
+- Contractor.
+- Content creator.
+- Investor.
+- Landlord.
+
+Each profession should have:
+- Entry requirements.
+- Education requirements.
+- Skills.
+- Daily responsibilities.
+- Work schedules.
+- Compensation.
+- Career progression.
+- Workplace relationships.
+- Professional reputation.
+- Random opportunities.
+- Potential setbacks.
+
+# 7. BUSINESS AND ECONOMIC SIMULATION
+
+Create an interconnected economy.
+
+The player should be able to establish and operate businesses.
+
+Examples:
+- Restaurant.
+- Grocery store.
+- Clothing store.
+- Technology startup.
+- Construction company.
+- Hotel.
+- Nightclub.
+- Bar.
+- Manufacturing company.
+- Real estate agency.
+- Private security company.
+- Consulting firm.
+- Media company.
+
+Businesses need:
+- Employees.
+- Salaries.
+- Operating expenses.
+- Inventory.
+- Customers.
+- Revenue.
+- Taxes.
+- Competition.
+- Marketing.
+- Reputation.
+- Property.
+- Suppliers.
+
+Businesses should compete with each other.
+
+NPCs should be capable of starting businesses independently.
+
+## Economic Simulation
+
+Implement:
+- Local supply and demand.
+- Employment markets.
+- Wages.
+- Inflation.
+- Property prices.
+- Rent.
+- Mortgages.
+- Loans.
+- Taxes.
+- Consumer spending.
+- Business investment.
+- Bankruptcy.
+- Wealth accumulation.
+
+The economy should respond to changes in population, demand, and player activity.
+
+# 8. CRIME, LAW ENFORCEMENT AND INVESTIGATION
+
+This is an important component of the open-ended simulation.
+
+The game should allow morally unrestricted fictional character behavior while maintaining realistic consequences.
+
+Players can commit fictional crimes, become involved in criminal organizations, or pursue careers in law enforcement.
+
+Criminal behavior should be treated as a systemic simulation rather than a collection of scripted missions.
+
+## Criminal Activities
+
+Potential fictional activities:
+- Theft.
+- Burglary.
+- Fraud.
+- Extortion.
+- Vandalism.
+- Organized crime.
+- Smuggling.
+- Murder.
+- Serial murder.
+- Corruption.
+- Financial crime.
+
+These should be represented through abstract gameplay mechanics rather than real-world criminal instructions.
+
+## Law Enforcement Simulation
+
+Create a functioning criminal justice system.
+
+Components:
+- Local police.
+- Detectives.
+- Federal investigators.
+- Prosecutors.
+- Courts.
+- Defense attorneys.
+- Prisons.
+- Probation.
+- Parole.
+
+## Investigation System
+
+When crimes occur, the simulation can generate:
+- Witnesses.
+- Evidence.
+- Reports.
+- Suspects.
+- Leads.
+- Conflicting accounts.
+- Public rumors.
+- Investigative connections.
+
+Investigators should have their own personalities, priorities, workloads, and professional reputations.
+
+They should independently pursue cases.
+
+For particularly serious or interconnected fictional crimes, federal agencies may become involved.
+
+A serial killer operating within the fictional world might generate:
+- Multiple investigations.
+- Media coverage.
+- Public anxiety.
+- Community meetings.
+- Increased investigative attention.
+- Political pressure.
+- Federal involvement.
+
+Investigations should be persistent and intelligent.
+
+The player should be able to play on either side of the justice system.
+
+A player working as a detective might investigate a criminal NPC.
+
+A player committing crimes might become the subject of an investigation.
+
+The system should support uncertainty, incomplete evidence, mistaken suspicions, and changing investigative priorities.
+
+## Legal Consequences
+
+Implement:
+- Arrests.
+- Interrogations.
+- Bail.
+- Trials.
+- Convictions.
+- Sentencing.
+- Prison life.
+- Appeals.
+- Parole.
+- Criminal records.
+
+Legal outcomes should affect future employment, relationships, housing, and reputation.
+
+# 9. POLITICS AND GOVERNMENT
+
+The world should have functioning political institutions.
+
+Implement:
+- Elections.
+- Political parties.
+- Mayors.
+- City councils.
+- Local laws.
+- Taxes.
+- Public services.
+- Political campaigns.
+- Lobbying.
+- Public opinion.
+- Political scandals.
+- Corruption.
+- Protests.
+- Community movements.
+
+The player should be able to enter politics.
+
+They might start as a community organizer and eventually become mayor.
+
+Political decisions should affect neighborhoods and the economy.
+
+NPCs should have political opinions influenced by personal interests, experiences, and social environments.
+
+# 10. EDUCATION AND KNOWLEDGE
+
+Implement:
+- Elementary schools.
+- High schools.
+- Universities.
+- Community colleges.
+- Vocational schools.
+- Libraries.
+- Research institutions.
+
+Characters should develop knowledge and skills over time.
+
+Education should influence employment opportunities.
+
+Children should have their own school experiences, friendships, academic performance, and extracurricular activities.
+
+# 11. HEALTH AND PERSONAL DEVELOPMENT
+
+Implement:
+- Physical health.
+- Mental wellbeing.
+- Injuries.
+- Illnesses.
+- Medical treatment.
+- Aging.
+- Disabilities.
+- Fitness.
+- Nutrition.
+- Addiction.
+- Recovery.
+
+Health conditions should affect everyday activities.
+
+Characters should have medical histories.
+
+Hospitals should function as actual institutions rather than decorative buildings.
+
+# 12. ENTERTAINMENT AND CULTURE
+
+The world should have an independent cultural ecosystem.
+
+Implement:
+- Music.
+- Television.
+- Movies.
+- Radio.
+- Newspapers.
+- Social media.
+- Sports.
+- Nightclubs.
+- Restaurants.
+- Museums.
+- Art galleries.
+- Festivals.
+- Community events.
+
+NPCs should develop preferences.
+
+Artists should create work and build audiences.
+
+Celebrities should emerge organically.
+
+The player can become famous through their actions.
+
+# 13. NPC AUTONOMY AND ARTIFICIAL INTELLIGENCE
+
+This is the technological heart of COMMONPLACE.
+
+The simulation must not depend on the player initiating every interesting event.
+
+NPCs should independently decide what to do.
+
+## NPC Decision Architecture
+
+Each NPC should maintain:
+
+1. Identity.
+2. Personality.
+3. Needs.
+4. Goals.
+5. Memories.
+6. Relationships.
+7. Knowledge.
+8. Beliefs.
+9. Current plans.
+10. Emotional state.
+
+Use a hierarchical decision system.
+
+**Layer 1: Needs**
+
+What does the character need right now?
+
+**Layer 2: Goals**
+
+What is the character trying to accomplish?
+
+**Layer 3: Planning**
+
+What sequence of actions could achieve that goal?
+
+**Layer 4: Execution**
+
+Can the character perform the action given their current circumstances?
+
+**Layer 5: Reflection**
+
+Did the action succeed? Should the character change their plans?
+
+## Memory System
+
+NPCs should remember meaningful events.
+
+Examples:
+- Someone insulted them.
+- Someone helped them during a difficult time.
+- They were rejected romantically.
+- They witnessed a crime.
+- They lost their job.
+- They attended a wedding.
+- They experienced a family tragedy.
+
+Memories should have:
+- Event type.
+- Participants.
+- Location.
+- Timestamp.
+- Emotional significance.
+- Reliability.
+- Associated relationships.
+
+Memories should influence future decisions.
+
+## Rumors and Knowledge
+
+NPCs should not automatically know everything.
+
+Knowledge must propagate through social interactions.
+
+A character might know about a scandal because:
+- They witnessed it.
+- Someone told them.
+- They read about it.
+- They saw it on television.
+
+Rumors can become distorted as they spread.
+
+This is particularly important for mysteries, investigations, and social drama.
+
+## Emotional Simulation
+
+Characters should experience contextual emotions.
+
+Examples:
+- Happiness.
+- Anger.
+- Sadness.
+- Anxiety.
+- Jealousy.
+- Embarrassment.
+- Excitement.
+- Loneliness.
+- Gratitude.
+- Resentment.
+
+Emotions should be temporary but capable of influencing long-term personality development.
+
+# 14. THE SHADW DESIGN SYSTEM
+
+COMMONPLACE should use a distinctive visual identity built around the Shadw design philosophy.
+
+The game should look sophisticated, stylized, atmospheric, and highly readable.
+
+Avoid generic mobile-game aesthetics.
+
+## Visual Direction
+
+Recommended style:
+
+**Stylized 3D meets illustrated graphic design.**
+
+References:
+- The Sims for accessible life simulation.
+- Disco Elysium for character and environmental atmosphere.
+- Borderlands for expressive outlines and stylization.
+- Fable for whimsical worldbuilding.
+- The Wolf Among Us for graphic composition.
+- SimCity for readable simulation interfaces.
+
+Use:
+- Stylized geometry.
+- Strong silhouettes.
+- Carefully controlled outlines.
+- Expressive character animations.
+- Rich environmental detail.
+- Atmospheric lighting.
+- Distinct neighborhood palettes.
+- Illustrated UI elements.
+- Subtle textures.
+- Characterful architecture.
+
+The world should feel like an illustrated society rather than a photorealistic city.
+
+## Interface
+
+Design a comprehensive simulation interface.
+
+Primary interface:
+- Character information.
+- Needs.
+- Inventory.
+- Relationships.
+- Social network.
+- Career.
+- Finances.
+- Property.
+- Calendar.
+- Map.
+- Journal.
+- Notifications.
+
+Secondary interface:
+- Business management.
+- Family tree.
+- City statistics.
+- Political information.
+- Criminal investigations.
+- News.
+- Neighborhood information.
+
+The interface should remain accessible without overwhelming the player.
+
+Use contextual interaction menus.
+
+## Shadw Design System Components
+
+Build a reusable component library.
+
+- ShadwButton.
+- ShadwPanel.
+- ShadwCard.
+- ShadwModal.
+- ShadwTooltip.
+- ShadwNavigation.
+- ShadwTimeline.
+- ShadwRelationshipGraph.
+- ShadwCharacterSheet.
+- ShadwInventory.
+- ShadwWorldMap.
+- ShadwNotification.
+- ShadwDialogue.
+- ShadwInspector.
+
+All UI elements should share consistent spacing, typography, animation, and interaction rules.
+
+# 15. RECOMMENDED TECHNOLOGY STACK
+
+The game should be designed as a modular open-source project.
+
+Prioritize performance, extensibility, modding, and long-term community development.
+
+## Game Engine
+
+**Primary recommendation: Godot 4.x**
+
+Reasons:
+- Open source.
+- Excellent 2D and 3D capabilities.
+- Strong scripting support.
+- Community-friendly licensing.
+- Suitable for an open-source game.
+- Supports custom rendering pipelines.
+- Good tooling for independent developers.
+
+Use:
+- GDScript for rapid prototyping.
+- C# where useful.
+- GDExtension with Rust for performance-intensive systems.
+
+## Core Simulation
+
+**Rust**
+
+Rust should power the computationally expensive simulation systems.
+
+Potential modules:
+
+- world_simulation
+- npc_simulation
+- behavior_engine
+- relationship_engine
+- economy_engine
+- crime_simulation
+- investigation_engine
+- city_generation
+- population_simulation
+- memory_engine
+- event_system
+- time_engine
+
+Use an ECS architecture.
+
+Recommended libraries:
+- Bevy ECS components where appropriate.
+- Rapier for physics.
+- Serde for serialization.
+- Rayon for parallel simulation.
+- Petgraph for relationship and social graphs.
+
+Godot remains the primary presentation engine, with Rust providing computational support through carefully defined interfaces.
+
+## Game Scripting
+
+**Lua**
+
+Use Lua for:
+- Community mods.
+- Character events.
+- Custom interactions.
+- Careers.
+- Items.
+- Businesses.
+- Social events.
+- Scenario definitions.
+- Custom gameplay rules.
+
+Lua is lightweight and relatively accessible to modders.
+
+## Frontend and Web Infrastructure
+
+Use:
+- TypeScript.
+- React.
+- Next.js.
+- Tailwind CSS.
+- Shadcn-inspired components.
+
+These technologies should power the community website, mod browser, documentation, developer portal, and optional administrative tools.
+
+Do not use a web frontend for the core real-time game rendering.
+
+## Data Storage
+
+Use:
+- SQLite for local saves.
+- PostgreSQL for optional shared-world infrastructure.
+- JSON and YAML for mod definitions.
+- Binary serialization for performance-sensitive simulation snapshots.
+
+The game should support completely offline single-player gameplay.
+
+Online infrastructure should be optional.
+
+## AI Architecture
+
+Do not make every NPC dependent on an LLM.
+
+The core simulation must remain deterministic, efficient, and reproducible.
+
+Use traditional simulation algorithms for:
+- Needs.
+- Scheduling.
+- Planning.
+- Movement.
+- Social decisions.
+- Economic behavior.
+- Memory.
+- Relationships.
+
+Optional AI integrations may support:
+- Dynamic dialogue.
+- Procedural conversations.
+- Narrative generation.
+- Character backstories.
+- Contextual storytelling.
+
+LLMs should never be required to run the game.
+
+# 16. AN ESOTERIC LANGUAGE FOR THE SHADW ECOSYSTEM
+
+One interesting direction would be incorporating **Prolog** into the simulation architecture.
+
+Prolog is a logic programming language that is particularly interesting for representing relationships, facts, rules, and logical inference.
+
+It offers a different programming paradigm from conventional object-oriented and imperative languages.
+
+Use it selectively.
+
+## The COMMONPLACE Logic Engine
+
+Potential name: COMMONPLACE Logic.
+
+Use Prolog to experiment with declarative simulation rules.
+
+Examples of questions the engine could evaluate:
+
+- Who is related to this character?
+- Which NPCs have a reason to distrust another NPC?
+- Who knows about a particular event?
+- Which businesses are connected to a particular individual?
+- What conditions must be met for an NPC to accept a job?
+- Which characters have conflicting goals?
+- What information could an investigator reasonably know?
+
+Prolog should not replace the main simulation engine.
+
+Instead, build a small, isolated logic subsystem.
+
+Recommended implementation:
+
+- Rust for the main simulation.
+- Scryer Prolog for an experimental logic runtime.
+- Lua for community scripting.
+
+This creates an interesting three-language architecture:
+
+**Rust = Simulation**
+
+**Lua = Modding**
+
+**Prolog = Logic and Inference**
+
+Prolog could eventually become a distinctive part of the broader Shadw developer ecosystem.
+
+Keep the integration optional until benchmarks establish its value.
+
+# 17. WORLD EVENTS AND DYNAMIC STORY GENERATION
+
+Build a comprehensive event system.
+
+Events should originate from simulation activity.
+
+Examples:
+
+- A business closes.
+- A new restaurant opens.
+- A character gets married.
+- A celebrity visits town.
+- A major storm hits.
+- A politician resigns.
+- A criminal is arrested.
+- A company announces layoffs.
+- A neighborhood experiences unrest.
+- A family moves into the neighborhood.
+- A child is born.
+- A person disappears.
+- An investigation becomes public.
+
+Events can create additional events.
+
+For example:
+
+A factory closes.
+
+This causes:
+- Employees to lose jobs.
+- Families to experience financial difficulties.
+- Local businesses to lose customers.
+- Property values to change.
+- Political pressure to increase.
+- New businesses to potentially emerge.
+
+This is how the world becomes believable.
+
+# 18. NEWS AND MEDIA
+
+Implement a dynamic news ecosystem.
+
+Media organizations should independently report on important events.
+
+Potential outlets:
+- Local newspaper.
+- Television station.
+- Radio.
+- Independent journalists.
+- Online news.
+- Social media.
+
+The player should be able to become part of the news.
+
+NPCs should react to news based on their interests and relationships.
+
+A major crime might generate extensive coverage.
+
+A business success might generate positive publicity.
+
+A political scandal might damage someone's reputation.
+
+News should be generated from actual simulation events rather than arbitrary random headlines.
+
+# 19. PROPERTY AND CONSTRUCTION
+
+Players should be able to acquire and develop property.
+
+Implement:
+- Renting apartments.
+- Buying houses.
+- Selling properties.
+- Building houses.
+- Renovating.
+- Interior decoration.
+- Commercial property.
+- Real estate investment.
+- Land development.
+
+Allow extensive interior customization.
+
+Properties should have functional rooms and objects.
+
+Objects should support interactions.
+
+For example:
+- Kitchen appliances.
+- Beds.
+- Computers.
+- Televisions.
+- Musical instruments.
+- Exercise equipment.
+- Workstations.
+- Decorations.
+- Storage.
+
+# 20. MODDING AND OPEN-SOURCE COMMUNITY
+
+Community development should be central to the project.
+
+The game should be designed to encourage independent contributions.
+
+## Modding Architecture
+
+Allow community members to create:
+- Careers.
+- Businesses.
+- Neighborhoods.
+- Cities.
+- Characters.
+- Clothing.
+- Furniture.
+- Buildings.
+- Events.
+- Social interactions.
+- Personality traits.
+- Political systems.
+- Economic systems.
+- Scenarios.
+- Entire gameplay expansions.
+
+Use a modular package structure.
+
+Every mod should have:
+- Unique identifier.
+- Version.
+- Dependencies.
+- Author.
+- License.
+- Compatibility information.
+- Manifest.
+- Content files.
+
+## Community Mod Browser
+
+Create an optional mod browser.
+
+Features:
+- Search.
+- Categories.
+- Ratings.
+- Version compatibility.
+- Dependency management.
+- Screenshots.
+- Documentation.
+- Update notifications.
+
+## Open Development
+
+Host the project publicly on GitHub.
+
+Establish:
+- Contribution guidelines.
+- Development roadmap.
+- Issue templates.
+- Pull request templates.
+- Architecture documentation.
+- Modding documentation.
+- Public development discussions.
+
+The community should be able to contribute without needing to understand the entire codebase.
+
+# 21. PERFORMANCE AND SIMULATION SCALE
+
+A major challenge will be simulating hundreds or thousands of independent characters.
+
+Implement simulation tiers.
+
+## Tier 1: Active Simulation
+
+Characters near the player.
+
+Full:
+- Movement.
+- Animations.
+- Needs.
+- Interactions.
+- Navigation.
+- Decision-making.
+
+## Tier 2: Neighborhood Simulation
+
+Characters in nearby neighborhoods.
+
+Simulate:
+- Schedules.
+- Relationships.
+- Employment.
+- Social interactions.
+- Important events.
+
+Use simplified movement and behavior.
+
+## Tier 3: Background Simulation
+
+Characters elsewhere in the city.
+
+Use statistical and event-driven simulation.
+
+Simulate:
+- Employment.
+- Relationships.
+- Aging.
+- Finances.
+- Family changes.
+- Major events.
+
+Do not render individual characters.
+
+## Tier 4: Historical Simulation
+
+Characters and events from previous generations.
+
+Preserve:
+- Family trees.
+- Significant memories.
+- Historical relationships.
+- Important events.
+- Achievements.
+- Legacies.
+
+Use compressed historical records.
+
+## Performance Requirements
+
+- Deterministic simulation where practical.
+- Fixed simulation ticks.
+- Event-driven updates.
+- Multithreaded background processing.
+- Spatial partitioning.
+- Efficient serialization.
+- Configurable simulation speed.
+- Profiling tools.
+- Reproducible simulation tests.
+
+Avoid running expensive AI calculations for every NPC every frame.
+
+# 22. GAME MODES
+
+## Sandbox
+
+Unlimited money, configurable world settings, unrestricted character creation.
+
+## Standard Life
+
+Begin with an ordinary character and develop a life organically.
+
+## Generational
+
+Follow a family across multiple generations.
+
+## Rags to Riches
+
+Begin with minimal resources and build wealth.
+
+## Criminal Underworld
+
+Experience the fictional criminal ecosystem and its consequences.
+
+## Law and Order
+
+Play as a police officer, detective, attorney, or investigator.
+
+## Business Tycoon
+
+Build an interconnected business empire.
+
+## Political Life
+
+Enter local politics and eventually pursue higher office.
+
+## Community Builder
+
+Develop neighborhoods and improve the lives of residents.
+
+All modes should use the same underlying simulation systems.
+
+# 23. DEVELOPMENT ROADMAP
+
+Do not attempt to build everything simultaneously.
+
+Develop a small, fully functioning simulation first.
+
+## Phase 1: Simulation Foundation
+
+Build:
+- Character creation.
+- Basic world.
+- Time system.
+- Needs.
+- Character movement.
+- Basic NPC autonomy.
+- Daily schedules.
+- Save/load.
+
+Deliverable: A small town with autonomous characters living independently.
+
+## Phase 2: Social Simulation
+
+Build:
+- Conversations.
+- Personality.
+- Memories.
+- Relationships.
+- Friendships.
+- Romance.
+- Family.
+- Social events.
+
+Deliverable: NPCs develop independent relationships and social histories.
+
+## Phase 3: Careers and Economy
+
+Build:
+- Employment.
+- Businesses.
+- Money.
+- Property.
+- Education.
+- Career advancement.
+- Local economy.
+
+Deliverable: A functioning economic ecosystem.
+
+## Phase 4: Crime and Institutions
+
+Build:
+- Police.
+- Investigations.
+- Evidence.
+- Courts.
+- Criminal behavior.
+- Government.
+- News.
+
+Deliverable: A functioning legal and institutional ecosystem.
+
+## Phase 5: Expanded World
+
+Build:
+- Larger cities.
+- Neighborhood development.
+- Transportation.
+- Construction.
+- Politics.
+- Generational simulation.
+- Cultural systems.
+
+Deliverable: A living city.
+
+## Phase 6: Community Ecosystem
+
+Build:
+- Modding API.
+- Lua scripting.
+- Mod browser.
+- Community website.
+- Documentation.
+- Developer tools.
+
+Deliverable: A community-driven simulation platform.
+
+## Phase 7: Advanced Intelligence
+
+Experiment with:
+- Dynamic dialogue.
+- Advanced character reasoning.
+- Prolog logic integration.
+- Emergent narrative systems.
+- Advanced social networks.
+- More sophisticated NPC planning.
+
+Deliverable: A deeper and more believable world.
+
+# 24. INITIAL PROJECT STRUCTURE
+
+Use a modular repository.
+
+commonplace/
+│
+├── game/
+│   ├── scenes/
+│   ├── characters/
+│   ├── environments/
+│   ├── interface/
+│   ├── animations/
+│   ├── audio/
+│   └── assets/
+│
+├── simulation/
+│   ├── world/
+│   ├── population/
+│   ├── npc/
+│   ├── behavior/
+│   ├── needs/
+│   ├── memory/
+│   ├── relationships/
+│   ├── economy/
+│   ├── careers/
+│   ├── crime/
+│   ├── investigations/
+│   ├── government/
+│   ├── events/
+│   └── time/
+│
+├── engine/
+│   ├── rust/
+│   ├── interfaces/
+│   └── simulation_bridge/
+│
+├── scripting/
+│   ├── lua/
+│   └── prolog/
+│
+├── content/
+│   ├── characters/
+│   ├── buildings/
+│   ├── careers/
+│   ├── businesses/
+│   ├── events/
+│   ├── objects/
+│   └── scenarios/
+│
+├── mods/
+│
+├── tools/
+│   ├── world_editor/
+│   ├── character_editor/
+│   ├── mod_tools/
+│   └── simulation_debugger/
+│
+├── website/
+│   ├── community/
+│   ├── documentation/
+│   └── mod_browser/
+│
+├── tests/
+│
+├── docs/
+│   ├── architecture.md
+│   ├── simulation.md
+│   ├── npc_ai.md
+│   ├── relationships.md
+│   ├── economy.md
+│   ├── crime_and_investigations.md
+│   ├── modding.md
+│   ├── visual_design.md
+│   └── roadmap.md
+│
+├── CONTRIBUTING.md
+├── LICENSE
+└── README.md
+
+# 25. FIRST PLAYABLE DEMONSTRATION
+
+The initial playable version should demonstrate the central premise.
+
+Create one small but convincing town.
+
+Populate it with approximately 50–100 autonomous characters.
+
+Each character should have:
+- Name.
+- Appearance.
+- Personality.
+- Home.
+- Employment.
+- Daily schedule.
+- Relationships.
+- Needs.
+- Memories.
+- Personal goals.
+
+The player creates one character and enters the town.
+
+The player can:
+- Walk around.
+- Enter buildings.
+- Talk to people.
+- Make friends.
+- Develop romantic relationships.
+- Find employment.
+- Earn money.
+- Purchase items.
+- Rent housing.
+- Start a business.
+- Commit fictional crimes.
+- Attract investigative attention.
+- Experience the consequences of their actions.
+
+Meanwhile, NPCs should independently live their lives.
+
+The player should be able to leave the game running and observe the simulation developing.
+
+The demonstration succeeds if the player can encounter an interesting situation that they did not explicitly create.
+
+# 26. QUALITY STANDARDS
+
+Avoid the following:
+
+- NPCs that simply stand around waiting for the player.
+- Fake relationships represented by one numerical value.
+- Scripted interactions without contextual logic.
+- Careers that amount to clicking a button.
+- Businesses that exist only as menus.
+- Static neighborhoods.
+- Artificially restricted gameplay.
+- Every NPC knowing everything.
+- Random events without causal relationships.
+- LLM-dependent core gameplay.
+- Monolithic architecture.
+- Unnecessary proprietary dependencies.
+
+Prioritize:
+- Systemic depth.
+- Emergent storytelling.
+- Believable characters.
+- Player freedom.
+- Modularity.
+- Performance.
+- Accessibility.
+- Community ownership.
+
+# 27. FINAL DEVELOPMENT DIRECTIVE
+
+Build COMMONPLACE as a long-term open-source simulation project.
+
+Do not attempt to fake depth through thousands of superficial features.
+
+Build interconnected systems that produce depth naturally.
+
+A small town with 100 believable autonomous people is more interesting than a massive city populated by lifeless NPCs.
+
+A relationship system that creates believable emotional histories is more valuable than hundreds of generic dialogue options.
+
+An economy where businesses can fail, grow, compete, and influence neighborhoods is more valuable than a static collection of shops.
+
+A criminal investigation system that remembers evidence, witnesses, and previous cases is more interesting than scripted police encounters.
+
+Every major system should influence other systems.
+
+The game should eventually support entire lifetimes, generations, cities, economies, institutions, and histories.
+
+**The player should never feel like they are completing a game. They should feel like they are living inside a world.**
+
+The ultimate measure of success:
+
+Two players should be able to start in the same town, play for 100 hours, and have completely different stories to tell.
+
+COMMONPLACE should be a world simulator first, a life simulator second, and a game in the traditional sense third.
