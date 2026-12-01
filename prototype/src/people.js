@@ -9,7 +9,7 @@ export function makeNpc(sim, o) {
     id: NEXT++, name: o.name, sex: o.sex, age: o.age, isPlayer: !!o.player,
     stage: o.age < 13 ? 'child' : o.age < 18 ? 'teen' : o.age < 30 ? 'young adult' : o.age < 50 ? 'adult' : o.age < 65 ? 'middle-aged' : 'senior',
     tr: { extra: trait(rng), agree: trait(rng), consc: trait(rng), open: trait(rng), neuro: trait(rng), ambition: trait(rng), impulse: trait(rng), empathy: trait(rng) },
-    look: { hair: o.hair || rng.pick(D.HAIR), hairCol: o.hairCol || rng.pick(D.HAIR_COL), skin: rng.pick(D.SKIN), jacket: o.jacket || rng.pick(D.JACKET), pants: rng.pick(D.PANTS), h: o.age < 13 ? 0.72 : o.age < 18 ? 0.9 : rng.range(0.94, 1.08), f },
+    look: { hair: o.hair || rng.pick(D.HAIR), hairCol: o.hairCol || rng.pick(D.HAIR_COL), skin: rng.pick(D.SKIN), jacket: o.jacket || rng.pick(D.JACKET), pants: rng.pick(D.PANTS), h: o.age < 13 ? rng.range(0.68, 0.78) : o.age < 18 ? rng.range(0.86, 0.96) : rng.range(0.9, 1.1), wide: o.age < 13 ? 0.9 : rng.range(0.9, 1.15), hat: rng.chance(0.12) ? rng.pick(['#e0525a', '#3fa59a', '#f6c91c', '#8a6ad0']) : null, f },
     home: null, hh: null, job: null, role: o.role || null, money: o.money ?? rng.int(40, 600),
     needs: { hunger: rng.range(45, 90), energy: rng.range(45, 90), social: rng.range(35, 85), fun: rng.range(35, 85), hygiene: rng.range(50, 95) },
     mood: 60, x: 0, y: 0, px: 0, py: 0, in: null, ix: 4, iy: 3, pix: 4, piy: 3,
@@ -58,22 +58,22 @@ export function genPeople(sim) {
   let hn = 100;
   for (const b of world.bldgs) {
     if (b.kind === 'house') { b.street = `${rng.pick(['Elm', 'Birch', 'Alder', 'Larch', 'Cedar', 'Rowan', 'Aspen'])} ${hn += rng.int(3, 11)}`; b.name = b.street; homes.push({ b, unit: null }); }
-    if (b.kind === 'apts') { for (let fl = 1; fl <= 4; fl++) for (const L of ['A', 'B', 'C', 'D']) { const u = { label: `#${fl}${L}`, floor: fl }; b.units.push(u); homes.push({ b, unit: u }); } }
+    if (b.kind === 'apts') { for (let fl = 1; fl <= b.floors; fl++) for (const L of ['A', 'B', 'C', 'D']) { const u = { label: `#${fl}${L}`, floor: fl }; b.units.push(u); homes.push({ b, unit: u }); } }
   }
   const take = (pred) => { const i = homes.findIndex(pred); return i < 0 ? null : homes.splice(i, 1)[0]; };
   // player
   const ev = makeNpc(sim, { name: 'Evelyn Carter', sex: 'f', age: 31, player: true, hair: 'bun', hairCol: '#2a1a21', jacket: '#8a6b3a', money: 640 });
   ev.tr = { extra: .55, agree: .6, consc: .7, open: .85, neuro: .45, ambition: .75, impulse: .4, empathy: .7 };
   ev.job = null; ev.role = 'Freelance Journalist'; ev.level = 4; ev.cred = 52; ev.xp = 40;
-  const h3b = take(h => h.b.kind === 'apts' && h.unit.label === '#3B'); place(ev, h3b, [ev]); people.push(ev);
+  const h3b = take(h => h.b.name === 'Riverside Apts' && h.unit && h.unit.label === '#3B'); place(ev, h3b, [ev]); people.push(ev);
   sim.player = ev;
   // cast
   for (const c of CAST) {
     const n = makeNpc(sim, c); n.cast = true; n.role = c.role[1];
-    const h = c.home === 'apts' ? h3b : take(x => x.b.kind === 'house');
+    const h = c.home === 'apts' ? h3b : (take(x => x.b.kind === 'house') || take(x => x.b.kind === 'apts'));
     place(n, h, c.home === 'apts' ? [ev, n] : [n]); people.push(n);
     if (c.home === 'apts') ev.hh = [ev, n];
-    if (c.home === 'house' && n.name !== 'Dani Kowalski' && n.name !== 'Marcus Bell' && rng.chance(0.75) && n.age < 60) { // a spouse and children
+    if (h.unit === null && c.home === 'house' && n.name !== 'Dani Kowalski' && n.name !== 'Marcus Bell' && rng.chance(0.75) && n.age < 60) { // a spouse and children
       const sp = makeNpc(sim, { name: `${rng.pick(c.sex === 'm' ? D.FIRST_F : D.FIRST_M)} ${n.name.split(' ')[1]}`, sex: c.sex === 'm' ? 'f' : 'm', age: n.age + rng.int(-4, 4) });
       marry(n, sp); const fam = [n, sp];
       for (let k = rng.int(0, 2); k > 0; k--) fam.push(makeNpc(sim, { name: `${rng.pick(D.FIRST_F.concat(D.FIRST_M))} ${n.name.split(' ')[1]}`, sex: rng.pick(['f', 'm']), age: rng.int(4, 16) }));
@@ -84,7 +84,7 @@ export function genPeople(sim) {
   // fill remaining homes until ~64 people
   const order = rng.shuffle(homes.slice());
   for (const h of order) {
-    if (people.length >= 76) break;
+    if (people.length >= sim.world.pop + 8) break;
     const mem = [];
     const lastName = rng.pick(D.LAST);
     const mk = (sex, age) => makeNpc(sim, { name: `${rng.pick(sex === 'f' ? D.FIRST_F : D.FIRST_M)} ${lastName}`, sex, age });
@@ -104,17 +104,16 @@ export function genPeople(sim) {
   }
   // keep the town at 50+ even on a thin seed: add children to family houses
   const famHouses = people.filter(x => x.hh && x.hh.length >= 2 && x.home.kind === 'house' && x.age >= 25);
-  for (let guard = 0; people.length < 58 && guard < 60; guard++) {
+  for (let guard = 0; people.length < sim.world.pop - 4 && guard < 80; guard++) {
     const par = rng.pick(famHouses); if (!par) break;
     const kid = makeNpc(sim, { name: `${rng.pick(D.FIRST_F.concat(D.FIRST_M))} ${par.name.split(' ')[1]}`, sex: rng.pick(['f', 'm']), age: rng.int(3, 16) });
     kid.home = par.home; kid.unit = null; kid.hh = par.hh; par.hh.push(kid); people.push(kid);
   }
   // jobs
-  const byKind = {};
-  for (const b of world.bldgs) if (D.JOBS[b.kind]) byKind[b.kind] = b;
   const used = new Set();
-  for (const kind of Object.keys(D.JOBS)) {
-    const b = byKind[kind];
+  const workplaces = [];
+  for (const kind of Object.keys(D.JOBS)) for (const b of world.bldgs.filter(x => x.kind === kind)) workplaces.push([kind, b]);
+  for (const [kind, b] of workplaces) {
     D.JOBS[kind].forEach(([role, wage], idx) => {
       let who = people.find(p => p.role === role && p.cast && !p.job && CAST.find(c => c.name === p.name)?.role[0] === kind);
       if (!who) {
@@ -125,6 +124,25 @@ export function genPeople(sim) {
       }
       who.job = { bid: b.id, role, wage, shift: shiftFor(kind, role, idx) }; used.add(who.id);
     });
+  }
+  // outfits say what a person does
+  const SUIT = ['#3a3f52', '#5a4a6a', '#4a5a6a'], APRON = ['#e0525a', '#3fa59a', '#f6c91c', '#fb9045'];
+  for (const p of people) {
+    const r = p.role || '', k = p.job ? sim.world.bldgs[p.job.bid].kind : '', L = p.look;
+    let o = 'casual';
+    if (p.isPlayer) o = L.outfit || 'casual';
+    else if (p.age < 13) o = 'kid';
+    else if (p.age < 18) o = 'student';
+    else if (r === 'Officer' || r === 'Chief') { o = 'uniform'; L.jacket = '#2f4a7a'; }
+    else if (r === 'Doctor') { o = 'coat'; L.jacket = '#f4f1ea'; L.shirt = '#7fc6c0'; }
+    else if (r === 'Nurse') { o = 'scrubs'; L.jacket = '#3fa59a'; }
+    else if (['diner', 'cafe', 'bakery'].includes(k) && r !== 'Owner' || ['diner', 'cafe', 'bakery'].includes(k)) { o = 'apron'; L.jacket = sim.rng.pick(APRON); L.shirt = '#fff4e0'; }
+    else if (k === 'mill') { o = 'overall'; L.jacket = '#f08a24'; L.shirt = '#fff4e0'; }
+    else if (['Mayor', 'Editor', 'Principal', 'Manager'].includes(r)) { o = 'suit'; L.jacket = sim.rng.pick(SUIT); }
+    else if (p.age >= 66) o = 'senior';
+    else if (L.f && sim.rng.chance(0.38)) o = 'dress';
+    else if (!L.f && sim.rng.chance(0.3)) o = 'hoodie';
+    L.outfit = o; if (!p.isPlayer && sim.rng.chance(0.14)) p.glasses = true;
   }
   for (const p of people) {
     if (p.age >= 66) p.role = 'Retired'; else if (!p.job && !p.isPlayer) p.role = p.age < 6 ? 'Toddler' : p.age < 18 ? 'Student' : 'Between jobs';

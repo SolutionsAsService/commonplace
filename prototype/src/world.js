@@ -1,117 +1,196 @@
 import { RNG } from './rng.js';
 import { ZONES } from './data.js';
 
-export const W = 36, H = 28;
 export const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8 };
 export const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK]);
 export const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2 };
+export const SIZES = {
+  hamlet: { W: 40, H: 34, pop: 34, name: 'Hamlet', label: 'Hamlet', nc: 3, nr: 2 },
+  small: { W: 56, H: 42, pop: 62, name: 'Small Town', label: 'Small town', nc: 3, nr: 3 },
+  large: { W: 72, H: 50, pop: 110, name: 'Large Town', label: 'Large town', nc: 4, nr: 4 },
+};
 
-// Maplewood preset. Every door faces +y (screen lower-left) so it is visible in the isometric view.
-// [kind, x, y, w, h(depth), floors, zone, name?]
-const LAYOUT = [
-  ['hall',   5, 2, 6, 5, 3, 'founders'],
-  ['school', 0, 1, 4, 5, 2, 'oldtown'],
-  ['house',  11, 2, 3, 4, 2, 'oldtown'],
-  ['books',  16, 7, 3, 3, 2, 'downtown', 'Riverbend Books'],
-  ['diner',  19, 7, 3, 3, 1, 'downtown', 'Maplewood Diner'],
-  ['ledger', 22, 7, 2, 3, 3, 'downtown'],
-  ['mill',   26, 1, 4, 5, 3, 'millrace'],
-  ['house',  26, 7, 2, 3, 2, 'millrace'],
-  ['house',  28, 7, 2, 3, 2, 'millrace'],
-  ['house',  0, 7, 2, 3, 2, 'oldtown'],
-  ['house',  2, 7, 3, 3, 2, 'oldtown'],
-  ['house',  1, 14, 3, 4, 2, 'oldtown'],
-  ['house',  4, 14, 3, 4, 2, 'oldtown'],
-  ['house',  7, 14, 3, 4, 2, 'oldtown'],
-  ['house',  10, 14, 3, 4, 2, 'oldtown'],
-  ['apts',   16, 14, 5, 4, 4, 'riverside', 'Riverside Apts'],
-  ['market', 21, 14, 3, 4, 1, 'riverside'],
-  ['bar',    24, 14, 3, 4, 2, 'riverside'],
-  ['police', 27, 14, 3, 4, 2, 'riverside'],
-  ['house',  1, 22, 3, 3, 2, 'larkspur'],
-  ['house',  4, 22, 3, 3, 2, 'larkspur'],
-  ['house',  7, 22, 3, 3, 2, 'larkspur'],
-  ['clinic', 10, 22, 4, 3, 2, 'larkspur'],
-  ['light',  34, 3, 1, 1, 6, 'riverside', 'Maple Point Lighthouse'],
+// footprint specs: width range, depth range, floors
+const SPEC = {
+  house: { w: [3, 4], d: [3, 4], f: [2, 2] }, apts: { w: [5, 6], d: [4, 4], f: [4, 4] }, hall: { w: [6, 6], d: [4, 5], f: [3, 3] },
+  school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
+  books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
+  market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
+  cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
+};
+const REQ = [   // big footprints first so they find a lot
+  ['hall', ['founders']], ['mill', ['millrace']], ['apts', ['riverside', 'downtown']], ['school', ['oldtown', 'larkspur']], ['clinic', ['larkspur', 'oldtown']],
+  ['police', ['riverside', 'downtown']], ['market', ['riverside', 'downtown']], ['bar', ['riverside', 'downtown']],
+  ['books', ['downtown']], ['diner', ['downtown']], ['ledger', ['downtown']],
 ];
+const FILL = {
+  downtown: [['cafe', 2], ['bakery', 1.4], ['hardware', 1], ['apts', 1.6], ['house', 0.6]],
+  founders: [['house', 1], ['apts', 0.3]], riverside: [['house', 2], ['apts', 0.8]], millrace: [['house', 2]],
+  oldtown: [['house', 3]], larkspur: [['house', 3], ['apts', 0.2]],
+};
+const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'Rowan Lofts', 'Maple Mews'];
+const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
-export function genWorld(seed) {
-  const rng = new RNG(seed ^ 0x9e3779b9);
-  const tiles = new Uint8Array(W * H).fill(T.GRASS);
-  const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
-  const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? T.WATER : tiles[y * W + x];
-  const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
-
-  rect(30, 0, 33, H - 1, T.WATER);                       // river
-  rect(0, 11, 29, 12, T.ROAD); rect(14, 0, 15, H - 1, T.ROAD);
-  rect(0, 19, 29, 20, T.ROAD); rect(24, 0, 25, 10, T.ROAD); rect(0, 26, 29, 27, T.ROAD);
-  rect(30, 11, 33, 12, T.BRIDGE);
-  rect(5, 7, 13, 9, T.PLAZA); rect(0, 10, 13, 10, T.WALK);                            // Founders Square
-  rect(16, 0, 23, 5, T.PARK); rect(16, 21, 29, 25, T.PARK); // two parks
-  // sidewalks beside every road
-  const road = (x, y) => get(x, y) === T.ROAD;
-  for (let y = 0; y < H; y++) for (let x = 0; x < 30; x++) {
-    if (get(x, y) === T.GRASS || get(x, y) === T.PARK) {
-      if (road(x - 1, y) || road(x + 1, y) || road(x, y - 1) || road(x, y + 1)) {
-        if (get(x, y) === T.GRASS) set(x, y, T.WALK);
-      }
-    }
+export function genWorld(seed, sizeKey = 'small') {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const w = build(seed + attempt * 7919, sizeKey);
+    if (w && validate(w).ok) { w.seed = seed; return w; }
   }
-  const bldgs = [];
-  let id = 0;
-  for (const [kind, x, y, w, h, floors, zone, name] of LAYOUT) {
-    const z = ZONES[zone];
-    const b = { id: id++, kind, x, y, w, h, floors, zone, name: name || null,
-      door: { x: x + Math.floor(w / 2), y: y + h - 1 }, front: { x: x + Math.floor(w / 2), y: y + h },
-      wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
-      roof: kind === 'hall' ? 'clock' : kind === 'mill' ? 'saw' : kind === 'light' ? 'light' : rng.pick(['flat', 'gable', 'flat', 'cornice']),
-      seed: rng.int(1, 1e6) };
-    if (kind === 'apts') { b.units = []; }
-    bldgs.push(b);
-    if (kind !== 'light') rect(x, y, x + w - 1, y + h - 1, T.BLDG); else set(x, y, T.BLDG);
-  }
-  // paths from every door-front down to the nearest walkable road/walk
-  for (const b of bldgs) {
-    if (b.kind === 'light') continue;
-    let { x, y } = b.front;
-    if (get(x, y) === T.GRASS || get(x, y) === T.PARK) set(x, y, T.WALK);
-    for (let k = 0; k < 8; k++) {
-      const t = get(x, y);
-      if (t === T.ROAD || t === T.PLAZA) break;
-      if (t === T.GRASS || t === T.PARK) set(x, y, T.WALK);
-      y++;
-    }
-  }
-  // park paths
-  for (let x = 16; x <= 23; x++) set(x, 3, T.WALK); for (let y = 0; y <= 5; y++) set(19, y, T.WALK);
-  for (let x = 16; x <= 29; x++) set(x, 23, T.WALK); for (let y = 21; y <= 25; y++) set(22, y, T.WALK);
-  // trees: seeded, only on grass, never on paths or beside a door
-  const trees = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (get(x, y) !== T.GRASS && get(x, y) !== T.PARK) continue;
-    if (x >= 30 && x <= 33) continue;
-    const near = bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
-    const park = get(x, y) === T.PARK;
-    if (!near && rng.chance(park ? 0.16 : 0.1)) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e']), r: rng.range(0.8, 1.15) }); }
-  }
-  const lamps = [], benches = [];
-  for (let x = 2; x < 30; x += 5) lamps.push({ x, y: 10 }, { x: x + 1, y: 13 }, { x, y: 21 });
-  for (let y = 2; y < 27; y += 6) lamps.push({ x: 13, y });
-  [[17,4],[21,4],[18,24],[25,24],[7,10],[11,10]].forEach(([x, y]) => benches.push({ x, y }));
-  const spots = []; // outdoor relax spots (park benches, plaza)
-  for (const b of benches) spots.push({ x: b.x, y: b.y });
-  for (let i = 0; i < 6; i++) spots.push({ x: 6 + i * 1.2, y: 8 });
-  return { W, H, tiles, bldgs, trees, lamps, benches, spots, fountain: { x: 22, y: 23 } };
+  throw new Error('world generation failed for seed ' + seed);
 }
 
-export function walkable(world, x, y) { return x >= 0 && y >= 0 && x < W && y < H && WALKABLE.has(world.tiles[y * W + x]); }
+const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
+export function build(seed, sizeKey) {
+  const S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
+  const tiles = new Uint8Array(W * H).fill(T.GRASS);
+  const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
+  const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
+  const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
-// A* over tiles (4-neighbour). Returns array of {x,y} tile centres from start (exclusive) to goal (inclusive), or null.
+  // ---- 1. river with a gentle meander, bridges where roads cross ----
+  const rw = sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
+  for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
+  const landR = Math.min(...xr) - 2;            // last interior x for blocks
+  // ---- 2. street grid ----
+  const nc = S.nc, nr = S.nr, hr = [], vr = [];
+  for (let j = 0; j < nr; j++) hr.push(Math.round(2 + (j + 1) * (H - 6) / nr));            // the last one is the bottom street at H-4
+  for (let i = 0; i < nc - 1; i++) vr.push(Math.round(2 + (i + 1) * (landR - 2) / nc) + rng.int(-1, 1) - 1);
+  const my = hr.reduce((best, y) => Math.abs(y - H * 0.4) < Math.abs(best - H * 0.4) ? y : best, hr[0]);
+  const roads = [], names = {};
+  const sw = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (get(x, y) === T.GRASS) set(x, y, T.WALK); };
+  for (const y of hr) sw(0, y - 1, W - 1, y + 2);
+  for (const x of vr) sw(x - 1, 0, x + 2, H - 1);
+  for (const y of hr) { for (let x = 0; x < W; x++) { const wtr = get(x, y) === T.WATER; set(x, y, wtr ? T.BRIDGE : T.ROAD); set(x, y + 1, get(x, y + 1) === T.WATER ? T.BRIDGE : T.ROAD); } roads.push({ o: 'h', y, x0: 0, x1: W - 1 }); }
+  for (const x of vr) { for (let y = 0; y < H; y++) { set(x, y, T.ROAD); set(x + 1, y, T.ROAD); } roads.push({ o: 'v', x, y0: 0, y1: H - 1 }); }
+  // promenade along the river
+  for (let y = 0; y < H; y++) if (get(xr[y] - 1, y) === T.GRASS) set(xr[y] - 1, y, T.WALK);
+  hr.forEach((y, i) => names['h' + y] = STREETS[i % STREETS.length]); vr.forEach((x, i) => names['v' + x] = STREETS[(i + 3) % STREETS.length]);
+
+  // ---- 3. blocks and zoning ----
+  const cols = [], rowsY = [];
+  let prev = 2; for (const x of vr) { cols.push([prev, x - 2]); prev = x + 3; } cols.push([prev, landR]);
+  prev = 2; for (const y of hr) { rowsY.push([prev, y - 2]); prev = y + 3; } rowsY.push([prev, H - 3]);
+  const blocks = [];
+  rowsY.forEach(([y0, y1], r) => cols.forEach(([x0, x1], c) => { if (x1 - x0 >= 4 && y1 - y0 >= 4) blocks.push({ x0, x1, y0, y1, r, c, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }); }));
+  if (blocks.length < 3) return bail('blocks ' + blocks.length);
+  const mainRow = hr.indexOf(my);                // the block row just north of Main St is rowsY index mainRow
+  const cc = (cols.length - 1) / 2;
+  for (const b of blocks) b.dist = Math.abs(b.c - Math.round(cc)) + Math.abs(b.r - mainRow) * 0.6 + (b.r === mainRow + 1 ? 0.05 : 0);
+  const ordered = blocks.slice().sort((a, b) => a.dist - b.dist);
+  const civic = blocks.filter(b => b.r === mainRow && b.h >= 8).sort((a, b) => a.dist - b.dist)[0] || ordered[0];
+  civic.zone = 'founders';
+  const lastCol = cols.length - 1;
+  for (const b of ordered) {
+    if (b.zone) continue;
+    if (b.r <= mainRow && b.c === lastCol && !blocks.some(o => o.zone === 'millrace')) b.zone = 'millrace';
+    else if (b.c === lastCol) b.zone = 'riverside';
+    else if (b.dist <= 1.05 && (b.r === mainRow || b.r === mainRow + 1)) b.zone = 'downtown';
+    else b.zone = (b.r + b.c) % 2 ? 'oldtown' : 'larkspur';
+  }
+  if (!blocks.some(b => b.zone === 'millrace')) { const m = blocks.filter(b => b.zone !== 'founders' && b.zone !== 'downtown' && b.h >= 6).sort((a, b) => (b.c - a.c) || (a.r - b.r))[0]; if (m) m.zone = 'millrace'; }
+  if (!blocks.some(b => b.zone === 'downtown')) { const d = ordered.find(b => b !== civic && b.h >= 6); d.zone = 'downtown'; }
+  // parks: far blocks that are not needed for buildings
+  const parkCandidates = blocks.filter(b => ['oldtown', 'larkspur'].includes(b.zone) && b.dist >= 1.5).sort((a, b) => b.dist - a.dist);
+  const parks = []; const wantParks = Math.max(1, Math.floor(blocks.length / 5)); for (const b of parkCandidates) { if (parks.length >= wantParks) break; if (blocks.filter(o => ['oldtown', 'larkspur'].includes(o.zone) && !o.park).length <= 2) break; b.park = true; parks.push(b); }
+  if (!blocks.some(b => b.zone === 'larkspur' && !b.park) && !blocks.some(b => b.zone === 'oldtown' && !b.park)) return bail('no residential block');
+
+  // ---- 4. rows (facing a street or a lane), planned kind by kind, then laid out densely ----
+  const rowsAll = [];
+  for (const b of blocks) {
+    if (b.park) continue;
+    if (b.h >= 9) {
+      const two = b.h >= 11, d1 = two ? (b.zone === 'founders' ? 5 : 4) : 3, L = b.zone === 'founders' && b.h >= 13 ? 3 : 1, d2 = two ? Math.min(5, b.h - d1 - L) : 4;
+      rowsAll.push({ b, zone: b.zone, x0: b.x0, x1: b.x1, yb: b.y1, d: d2, plan: [], used: 0 });
+      rowsAll.push({ b, zone: b.zone, x0: b.x0, x1: b.x1, yb: b.y1 - d2 - L, d: d1, first: true, plan: [], used: 0 });
+      b.lane = [b.y1 - d2 - L + 1, L];
+    } else rowsAll.push({ b, zone: b.zone, x0: b.x0, x1: b.x1, yb: b.y1, d: Math.min(5, b.h - 1), plan: [], used: 0 });
+  }
+  const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
+  const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
+  for (const [kind, zs] of REQ) {
+    let best = null;
+    for (const z of zs) { const c = rowsAll.filter(r => r.zone === z && fitsRow(r, kind)); if (kind === 'hall') c.sort((p, q) => (q.first ? 1 : 0) - (p.first ? 1 : 0) || left(q) - left(p)); else c.sort((p, q) => left(q) - left(p) || rng.next() - 0.5); if (c.length) { best = c[0]; break; } }
+    if (!best) best = rowsAll.filter(r => fitsRow(r, kind)).sort((p, q) => left(q) - left(p))[0];
+    if (!best) return bail('no row for ' + kind + ' rows=' + rowsAll.length + ' lefts=' + rowsAll.map(r => left(r) + '/' + r.d + r.zone[0]).join(' '));
+    best.plan.push(kind); best.used += SPEC[kind].w[0] + 1;
+  }
+  const pickFill = (r) => { const tbl = FILL[r.zone].filter(([k]) => fitsRow(r, k)); if (!tbl.length) return null; const tot = tbl.reduce((q, [, w]) => q + w, 0); let x = rng.next() * tot; for (const [k, w] of tbl) { x -= w; if (x <= 0) return k; } return tbl[0][0]; };
+  for (const r of rowsAll) for (let g = 0; g < 12; g++) { const k = pickFill(r); if (!k) break; r.plan.push(k); r.used += SPEC[k].w[0] + 1; }
+  // housing top-up: turn shop fillers into houses until the town can hold its people
+  const planCap = () => rowsAll.reduce((c, r) => c + r.plan.reduce((q, k) => q + (k === 'apts' ? 16 * 1.9 : k === 'house' ? 3.2 : 0), 0), 0);
+  for (const r of rowsAll) for (let i = 0; i < r.plan.length; i++) { if (planCap() >= S.pop * 1.15) break; if (['cafe', 'bakery', 'hardware'].includes(r.plan[i]) && r.zone !== 'downtown') r.plan[i] = 'house'; }
+  const bldgs = []; let id = 0, apt = 0;
+  for (const r of rowsAll) {
+    rng.shuffle(r.plan);
+    const ks = r.plan.map(k => ({ k, w: SPEC[k].w[0] })); let free = capOf(r) - ks.reduce((q, o) => q + o.w, 0);
+    for (let g = 0; g < 40 && free > 0; g++) { const o = rng.pick(ks); if (o.w < SPEC[o.k].w[1]) { o.w++; free--; } }
+    const gaps = ks.length + 1, base = Math.floor(free / gaps); let x = r.x0 + base + (free - base * gaps > 0 ? 1 : 0);
+    for (const o of ks) {
+      const s = SPEC[o.k], d = Math.min(r.d, s.d[1]), y = r.yb - d + 1, z = ZONES[r.zone];
+      const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
+        door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d },
+        wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
+        roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
+      if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
+      if (b.zone === 'downtown' && (b.kind === 'cafe' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'apts')) b.floors = Math.max(b.floors, rng.int(1, 3));
+      bldgs.push(b); x += o.w + base + (free - base * gaps > 1 ? 1 : 0);
+    }
+  }
+  const player = bldgs.filter(b => b.kind === 'apts').sort((a, b) => (b.zone === 'riverside') - (a.zone === 'riverside'))[0];
+  if (!player) return bail('no apts'); player.name = 'Riverside Apts';
+  for (const b of bldgs) rect(b.x, b.y, b.x + b.w - 1, b.y + b.h - 1, T.BLDG);
+
+  // ---- 5. lanes, plazas, parks, paths ----
+  for (const b of blocks) {
+    if (b.park) {
+      rect(b.x0, b.y0, b.x1, b.y1, T.PARK);
+      const mx = Math.round(b.cx), my2 = Math.round(b.cy); for (let x = b.x0; x <= b.x1; x++) set(x, my2, T.WALK); for (let y = b.y0; y <= b.y1; y++) set(mx, y, T.WALK);
+      b.fountain = { x: mx, y: my2 - 1 };
+    } else if (b.lane) { const [ly, L] = b.lane; rect(b.x0 - 1, ly, b.x1 + 1, ly + L - 1, L >= 3 ? T.PLAZA : T.WALK); if (L >= 3) b.plaza = true; }
+  }
+  // doorways: make every front tile and the route to a road walkable
+  for (const b of bldgs) {
+    let x = b.front.x, y = b.front.y;
+    for (let k = 0; k < 6; k++) { const t = get(x, y); if (t === T.ROAD || t === T.WALK || t === T.PLAZA) break; if (t === T.GRASS || t === T.PARK) set(x, y, T.WALK); y++; }
+  }
+  // ---- 6. trees, lamps, benches, landmarks ----
+  const nearDoor = (x, y) => bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
+  const trees = [], lamps = [], benches = [], spots = [], hues = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
+    const edge = x < 3 || y < 2 || y >= H - 3 || x > xr[y] + rw;
+    const bank = x > xr[y] + rw - 1 || x < xr[y] && x > xr[y] - 3;
+    const p = edge ? 0.62 : t === T.PARK ? 0.2 : 0.12;
+    if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15) }); }
+  }
+  for (const y of hr) for (let x = 3; x < landR; x += 5) { if (!nearDoor(x, y - 1)) lamps.push({ x, y: y - 1 }); if (!nearDoor(x + 2, y + 2)) lamps.push({ x: x + 2, y: y + 2 }); }
+  for (const b of blocks) {
+    if (b.park) { benches.push({ x: Math.round(b.cx) + 2, y: Math.round(b.cy) + 1 }, { x: Math.round(b.cx) - 3, y: Math.round(b.cy) - 2 }); for (let i = 0; i < 4; i++) spots.push({ x: b.x0 + 1 + i * Math.max(1, (b.w - 3) / 3), y: Math.round(b.cy) + 1 }); }
+    if (b.plaza) { const [ly] = b.lane; for (let x = b.x0 + 1; x < b.x1; x += 3) { benches.push({ x, y: ly }); spots.push({ x: x + 0.5, y: ly + 1 }); } }
+  }
+  for (const b of bldgs) if (b.kind === 'diner' || b.kind === 'cafe') spots.push({ x: b.front.x + 1.5, y: b.front.y + 0.5 });
+  if (spots.length < 4) for (let i = 0; i < 6; i++) spots.push({ x: vr[0] - 1 + i * 0.5, y: hr[0] - 1 });
+  const fountainBlock = parks[0] || civic, fountain = fountainBlock.fountain || { x: Math.round(civic.cx), y: civic.lane ? civic.lane[0] + 1 : Math.round(civic.cy) };
+  if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
+  // lighthouse on the far bank
+  const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  // crosswalks at every intersection, lane marks along the streets between them
+  const cross = [], marks = [];
+  for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
+  for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
+  for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
+  return { W, H, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+}
+
+export function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
+
+// A* over tiles (4-neighbour). Returns tile centres from start (exclusive) to goal (inclusive), or null (a search that finds none returns null: it never approximates).
 export function findPath(world, sx, sy, gx, gy) {
   sx |= 0; sy |= 0; gx |= 0; gy |= 0;
   if (!walkable(world, gx, gy) || !walkable(world, sx, sy)) return null;
   if (sx === gx && sy === gy) return [];
-  const N = W * H, g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+  const W = world.W, H = world.H, N = W * H, g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const open = [[0, sy * W + sx]]; g[sy * W + sx] = 0;
   const h = (i) => Math.abs((i % W) - gx) + Math.abs(((i / W) | 0) - gy);
   while (open.length) {
@@ -120,7 +199,7 @@ export function findPath(world, sx, sy, gx, gy) {
     if (closed[cur]) continue; closed[cur] = 1;
     const cx = cur % W, cy = (cur / W) | 0;
     if (cx === gx && cy === gy) { const p = []; let c = cur; while (c !== sy * W + sx) { p.push({ x: c % W, y: (c / W) | 0 }); c = from[c]; } return p.reverse(); }
-    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = cx + dx, ny = cy + dy;
       if (!walkable(world, nx, ny)) continue;
       const ni = ny * W + nx; if (closed[ni]) continue;
@@ -129,4 +208,20 @@ export function findPath(world, sx, sy, gx, gy) {
     }
   }
   return null;
+}
+
+// Validator: required kinds present, every door reachable from the town hall, nothing overlaps, no door on a non-walkable front.
+export function validate(world) {
+  const errs = [], kinds = new Set(world.bldgs.map(b => b.kind));
+  for (const [k] of REQ) if (!kinds.has(k)) errs.push('missing ' + k);
+  const occ = new Map();
+  for (const b of world.bldgs) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) { const key = x + ',' + y; if (occ.has(key)) errs.push(`overlap ${b.kind}/${occ.get(key)}`); occ.set(key, b.kind); if (x >= world.W || y >= world.H) errs.push('outside'); }
+  const hall = world.bldgs.find(b => b.kind === 'hall');
+  if (!hall) return { ok: false, errs };
+  let unreachable = 0;
+  for (const b of world.bldgs) { if (b.kind === 'light') continue; if (!walkable(world, b.front.x, b.front.y)) { errs.push(`front blocked ${b.kind}`); continue; } if (!findPath(world, hall.front.x, hall.front.y, b.front.x, b.front.y)) { unreachable++; errs.push(`unreachable ${b.kind}`); } }
+  const homes = world.bldgs.filter(b => b.kind === 'house' || b.kind === 'apts');
+  const cap = homes.reduce((s, b) => s + (b.kind === 'apts' ? b.floors * 4 * 1.9 : 3.2), 0);
+  if (cap < world.pop * 1.0) errs.push(`housing ${cap.toFixed(0)} < pop ${world.pop}`);
+  return { ok: errs.length === 0, errs, homes: homes.length, cap, unreachable };
 }

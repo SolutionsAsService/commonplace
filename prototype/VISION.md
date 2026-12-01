@@ -34,8 +34,11 @@ Walk, enter, talk, flirt, hang out, discuss work, ask for help, tell a lead, ask
 
 9. Character customisation as on the Style Guide sheet (`owner`, 30 Nov). Check: creator screenshot, `look` command in `main.js`.
 
+10. Procedural towns from a seed in three sizes (`owner`, 1 Dec 2026: "city generation need lots of fixing"). Check: `tools/worldpreview.mjs` (preview PNGs and a many-seed stats table), `tools/sizes.mjs`.
+11. People who read as individuals at game zoom, dressed by what they do (`owner`, 1 Dec 2026: "good people sprites ... need fixing"). Check: `game.spriteSheet()`, `game.spriteMetrics()`.
+
 ## Will not do (in this slice)
-Godot, Rust, Lua, Prolog (the doc's stack): this slice is plain JavaScript so it opens anywhere; the sim is kept separate so it can be ported. World sizes and the editor (Milestones 4 and 6). Weather beyond falling leaves and a day/night cycle. Audio.
+Godot, Rust, Lua, Prolog (the doc's stack): this slice is plain JavaScript so it opens anywhere; the sim is kept separate so it can be ported. World themes (coastal, desert...) and the editor (Milestones 4 and 6); world sizes are built. Weather beyond falling leaves and a day/night cycle. Audio.
 
 ## Success tests
 `node prototype/tools/headless.mjs 7` and `node prototype/tools/scenario.mjs` exit 0; the screenshots in `shots/`; `python3 .../check_theme.py theme.json` exits 0.
@@ -48,4 +51,5 @@ Port target: Godot 4 + Rust per the docs? (owner, before Milestone 2). Is Evelyn
 
 ## Change log
 - 2026-11-30 created from the brief and the two design docs.
+- 2026-12-01 "No keep bubble need new things that's good people sprites and city generation need lots of fixing build next slice" `owner`: bubbles stay (no plumbob); Must-haves 10 and 11; world sizes Hamlet / Small town / Large town.
 - 2026-11-30 "Nice build next slice push main and make art look more like this pic, add this pic to design folder and use it" `owner`: Style Guide sheet added to `design/`; look moved to v2 (THEME.md); Must-have 9: a character customiser. Player character creation is no longer in "Will not do".

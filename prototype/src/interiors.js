@@ -15,7 +15,7 @@ export const SETS = {
   school: [F('board', 2, 0, 5, 1, 2), F('desk', 1, 2, 1, 1, .6), F('desk', 3, 2, 1, 1, .6), F('desk', 5, 2, 1, 1, .6), F('desk', 1, 4, 1, 1, .6), F('desk', 3, 4, 1, 1, .6), F('desk', 5, 4, 1, 1, .6), F('desk', 7, 3, 2, 1, .8)],
   mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4)],
 };
-SETS.apts = SETS.home; SETS.house = SETS.home;
+SETS.apts = SETS.home; SETS.house = SETS.home; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
 
 const cache = {};
 export function layout(kind) {

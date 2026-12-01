@@ -213,7 +213,7 @@ body:not(.playing) #left, body:not(.playing) #tabs, body:not(.playing) #where, b
       <button data-title="mods" disabled title="Lua modding is on the roadmap (design doc §20)">MODS</button>
       <button data-title="about">ABOUT</button>
     </div>
-    <div id="town-card" class="plate small"><b>Maplewood</b><small>Small Town · Pop. <span id="tpop">0</span></small></div>
+    <div id="town-card" class="plate small"><b>Maplewood</b><small><span id="tsub">Small Town</span> · Pop. <span id="tpop">0</span></small></div>
     <p class="tip">Click a person to act. Click the ground to walk. Click a building to go in. Drag to pan, wheel to zoom.</p>
   </section>
 </div>
@@ -273,6 +273,9 @@ const KINDS = {
   clinic:  { title: 'Maplewood Clinic', hours: [8, 18], days: [1,2,3,4,5], sign: 'CLINIC' },
   school:  { title: 'Maplewood Elementary', hours: [8, 15], days: [1,2,3,4,5], sign: 'SCHOOL' },
   mill:    { title: 'Mill Works', hours: [6, 18], days: [1,2,3,4,5,6], sign: 'MILL WORKS' },
+  cafe:    { title: 'Corner Cafe', hours: [7, 17], days: [0,1,2,3,4,5,6], sign: 'CAFE', price: 6 },
+  bakery:  { title: 'Rise Bakery', hours: [6, 15], days: [1,2,3,4,5,6], sign: 'BAKERY', price: 5 },
+  hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
 
@@ -286,6 +289,9 @@ const JOBS = {
   police: [['Chief',13],['Officer',10],['Officer',10]],
   clinic: [['Doctor',16],['Nurse',10],['Nurse',10]],
   school: [['Principal',11],['Teacher',9],['Teacher',9],['Teacher',9]],
+  cafe:   [['Owner',8],['Barista',5]],
+  bakery: [['Baker',7],['Assistant',5]],
+  hardware: [['Owner',8],['Clerk',5]],
   mill:   [['Foreman',11],['Worker',8],['Worker',8],['Worker',8],['Worker',8],['Worker',8],['Worker',8],['Worker',8]],
 };
 
@@ -369,117 +375,196 @@ function rr(ctx, x, y, w, h, r = 0) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx
 // ---- world.js ----
 
 
-const W = 36, H = 28;
 const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8 };
 const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK]);
 const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2 };
+const SIZES = {
+  hamlet: { W: 40, H: 34, pop: 34, name: 'Hamlet', label: 'Hamlet', nc: 3, nr: 2 },
+  small: { W: 56, H: 42, pop: 62, name: 'Small Town', label: 'Small town', nc: 3, nr: 3 },
+  large: { W: 72, H: 50, pop: 110, name: 'Large Town', label: 'Large town', nc: 4, nr: 4 },
+};
 
-// Maplewood preset. Every door faces +y (screen lower-left) so it is visible in the isometric view.
-// [kind, x, y, w, h(depth), floors, zone, name?]
-const LAYOUT = [
-  ['hall',   5, 2, 6, 5, 3, 'founders'],
-  ['school', 0, 1, 4, 5, 2, 'oldtown'],
-  ['house',  11, 2, 3, 4, 2, 'oldtown'],
-  ['books',  16, 7, 3, 3, 2, 'downtown', 'Riverbend Books'],
-  ['diner',  19, 7, 3, 3, 1, 'downtown', 'Maplewood Diner'],
-  ['ledger', 22, 7, 2, 3, 3, 'downtown'],
-  ['mill',   26, 1, 4, 5, 3, 'millrace'],
-  ['house',  26, 7, 2, 3, 2, 'millrace'],
-  ['house',  28, 7, 2, 3, 2, 'millrace'],
-  ['house',  0, 7, 2, 3, 2, 'oldtown'],
-  ['house',  2, 7, 3, 3, 2, 'oldtown'],
-  ['house',  1, 14, 3, 4, 2, 'oldtown'],
-  ['house',  4, 14, 3, 4, 2, 'oldtown'],
-  ['house',  7, 14, 3, 4, 2, 'oldtown'],
-  ['house',  10, 14, 3, 4, 2, 'oldtown'],
-  ['apts',   16, 14, 5, 4, 4, 'riverside', 'Riverside Apts'],
-  ['market', 21, 14, 3, 4, 1, 'riverside'],
-  ['bar',    24, 14, 3, 4, 2, 'riverside'],
-  ['police', 27, 14, 3, 4, 2, 'riverside'],
-  ['house',  1, 22, 3, 3, 2, 'larkspur'],
-  ['house',  4, 22, 3, 3, 2, 'larkspur'],
-  ['house',  7, 22, 3, 3, 2, 'larkspur'],
-  ['clinic', 10, 22, 4, 3, 2, 'larkspur'],
-  ['light',  34, 3, 1, 1, 6, 'riverside', 'Maple Point Lighthouse'],
+// footprint specs: width range, depth range, floors
+const SPEC = {
+  house: { w: [3, 4], d: [3, 4], f: [2, 2] }, apts: { w: [5, 6], d: [4, 4], f: [4, 4] }, hall: { w: [6, 6], d: [4, 5], f: [3, 3] },
+  school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
+  books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
+  market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
+  cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
+};
+const REQ = [   // big footprints first so they find a lot
+  ['hall', ['founders']], ['mill', ['millrace']], ['apts', ['riverside', 'downtown']], ['school', ['oldtown', 'larkspur']], ['clinic', ['larkspur', 'oldtown']],
+  ['police', ['riverside', 'downtown']], ['market', ['riverside', 'downtown']], ['bar', ['riverside', 'downtown']],
+  ['books', ['downtown']], ['diner', ['downtown']], ['ledger', ['downtown']],
 ];
+const FILL = {
+  downtown: [['cafe', 2], ['bakery', 1.4], ['hardware', 1], ['apts', 1.6], ['house', 0.6]],
+  founders: [['house', 1], ['apts', 0.3]], riverside: [['house', 2], ['apts', 0.8]], millrace: [['house', 2]],
+  oldtown: [['house', 3]], larkspur: [['house', 3], ['apts', 0.2]],
+};
+const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'Rowan Lofts', 'Maple Mews'];
+const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
-function genWorld(seed) {
-  const rng = new RNG(seed ^ 0x9e3779b9);
-  const tiles = new Uint8Array(W * H).fill(T.GRASS);
-  const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
-  const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? T.WATER : tiles[y * W + x];
-  const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
-
-  rect(30, 0, 33, H - 1, T.WATER);                       // river
-  rect(0, 11, 29, 12, T.ROAD); rect(14, 0, 15, H - 1, T.ROAD);
-  rect(0, 19, 29, 20, T.ROAD); rect(24, 0, 25, 10, T.ROAD); rect(0, 26, 29, 27, T.ROAD);
-  rect(30, 11, 33, 12, T.BRIDGE);
-  rect(5, 7, 13, 9, T.PLAZA); rect(0, 10, 13, 10, T.WALK);                            // Founders Square
-  rect(16, 0, 23, 5, T.PARK); rect(16, 21, 29, 25, T.PARK); // two parks
-  // sidewalks beside every road
-  const road = (x, y) => get(x, y) === T.ROAD;
-  for (let y = 0; y < H; y++) for (let x = 0; x < 30; x++) {
-    if (get(x, y) === T.GRASS || get(x, y) === T.PARK) {
-      if (road(x - 1, y) || road(x + 1, y) || road(x, y - 1) || road(x, y + 1)) {
-        if (get(x, y) === T.GRASS) set(x, y, T.WALK);
-      }
-    }
+function genWorld(seed, sizeKey = 'small') {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const w = build(seed + attempt * 7919, sizeKey);
+    if (w && validate(w).ok) { w.seed = seed; return w; }
   }
-  const bldgs = [];
-  let id = 0;
-  for (const [kind, x, y, w, h, floors, zone, name] of LAYOUT) {
-    const z = ZONES[zone];
-    const b = { id: id++, kind, x, y, w, h, floors, zone, name: name || null,
-      door: { x: x + Math.floor(w / 2), y: y + h - 1 }, front: { x: x + Math.floor(w / 2), y: y + h },
-      wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
-      roof: kind === 'hall' ? 'clock' : kind === 'mill' ? 'saw' : kind === 'light' ? 'light' : rng.pick(['flat', 'gable', 'flat', 'cornice']),
-      seed: rng.int(1, 1e6) };
-    if (kind === 'apts') { b.units = []; }
-    bldgs.push(b);
-    if (kind !== 'light') rect(x, y, x + w - 1, y + h - 1, T.BLDG); else set(x, y, T.BLDG);
-  }
-  // paths from every door-front down to the nearest walkable road/walk
-  for (const b of bldgs) {
-    if (b.kind === 'light') continue;
-    let { x, y } = b.front;
-    if (get(x, y) === T.GRASS || get(x, y) === T.PARK) set(x, y, T.WALK);
-    for (let k = 0; k < 8; k++) {
-      const t = get(x, y);
-      if (t === T.ROAD || t === T.PLAZA) break;
-      if (t === T.GRASS || t === T.PARK) set(x, y, T.WALK);
-      y++;
-    }
-  }
-  // park paths
-  for (let x = 16; x <= 23; x++) set(x, 3, T.WALK); for (let y = 0; y <= 5; y++) set(19, y, T.WALK);
-  for (let x = 16; x <= 29; x++) set(x, 23, T.WALK); for (let y = 21; y <= 25; y++) set(22, y, T.WALK);
-  // trees: seeded, only on grass, never on paths or beside a door
-  const trees = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (get(x, y) !== T.GRASS && get(x, y) !== T.PARK) continue;
-    if (x >= 30 && x <= 33) continue;
-    const near = bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
-    const park = get(x, y) === T.PARK;
-    if (!near && rng.chance(park ? 0.16 : 0.1)) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e']), r: rng.range(0.8, 1.15) }); }
-  }
-  const lamps = [], benches = [];
-  for (let x = 2; x < 30; x += 5) lamps.push({ x, y: 10 }, { x: x + 1, y: 13 }, { x, y: 21 });
-  for (let y = 2; y < 27; y += 6) lamps.push({ x: 13, y });
-  [[17,4],[21,4],[18,24],[25,24],[7,10],[11,10]].forEach(([x, y]) => benches.push({ x, y }));
-  const spots = []; // outdoor relax spots (park benches, plaza)
-  for (const b of benches) spots.push({ x: b.x, y: b.y });
-  for (let i = 0; i < 6; i++) spots.push({ x: 6 + i * 1.2, y: 8 });
-  return { W, H, tiles, bldgs, trees, lamps, benches, spots, fountain: { x: 22, y: 23 } };
+  throw new Error('world generation failed for seed ' + seed);
 }
 
-function walkable(world, x, y) { return x >= 0 && y >= 0 && x < W && y < H && WALKABLE.has(world.tiles[y * W + x]); }
+const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
+function build(seed, sizeKey) {
+  const S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
+  const tiles = new Uint8Array(W * H).fill(T.GRASS);
+  const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
+  const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
+  const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
-// A* over tiles (4-neighbour). Returns array of {x,y} tile centres from start (exclusive) to goal (inclusive), or null.
+  // ---- 1. river with a gentle meander, bridges where roads cross ----
+  const rw = sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
+  for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
+  const landR = Math.min(...xr) - 2;            // last interior x for blocks
+  // ---- 2. street grid ----
+  const nc = S.nc, nr = S.nr, hr = [], vr = [];
+  for (let j = 0; j < nr; j++) hr.push(Math.round(2 + (j + 1) * (H - 6) / nr));            // the last one is the bottom street at H-4
+  for (let i = 0; i < nc - 1; i++) vr.push(Math.round(2 + (i + 1) * (landR - 2) / nc) + rng.int(-1, 1) - 1);
+  const my = hr.reduce((best, y) => Math.abs(y - H * 0.4) < Math.abs(best - H * 0.4) ? y : best, hr[0]);
+  const roads = [], names = {};
+  const sw = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (get(x, y) === T.GRASS) set(x, y, T.WALK); };
+  for (const y of hr) sw(0, y - 1, W - 1, y + 2);
+  for (const x of vr) sw(x - 1, 0, x + 2, H - 1);
+  for (const y of hr) { for (let x = 0; x < W; x++) { const wtr = get(x, y) === T.WATER; set(x, y, wtr ? T.BRIDGE : T.ROAD); set(x, y + 1, get(x, y + 1) === T.WATER ? T.BRIDGE : T.ROAD); } roads.push({ o: 'h', y, x0: 0, x1: W - 1 }); }
+  for (const x of vr) { for (let y = 0; y < H; y++) { set(x, y, T.ROAD); set(x + 1, y, T.ROAD); } roads.push({ o: 'v', x, y0: 0, y1: H - 1 }); }
+  // promenade along the river
+  for (let y = 0; y < H; y++) if (get(xr[y] - 1, y) === T.GRASS) set(xr[y] - 1, y, T.WALK);
+  hr.forEach((y, i) => names['h' + y] = STREETS[i % STREETS.length]); vr.forEach((x, i) => names['v' + x] = STREETS[(i + 3) % STREETS.length]);
+
+  // ---- 3. blocks and zoning ----
+  const cols = [], rowsY = [];
+  let prev = 2; for (const x of vr) { cols.push([prev, x - 2]); prev = x + 3; } cols.push([prev, landR]);
+  prev = 2; for (const y of hr) { rowsY.push([prev, y - 2]); prev = y + 3; } rowsY.push([prev, H - 3]);
+  const blocks = [];
+  rowsY.forEach(([y0, y1], r) => cols.forEach(([x0, x1], c) => { if (x1 - x0 >= 4 && y1 - y0 >= 4) blocks.push({ x0, x1, y0, y1, r, c, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }); }));
+  if (blocks.length < 3) return bail('blocks ' + blocks.length);
+  const mainRow = hr.indexOf(my);                // the block row just north of Main St is rowsY index mainRow
+  const cc = (cols.length - 1) / 2;
+  for (const b of blocks) b.dist = Math.abs(b.c - Math.round(cc)) + Math.abs(b.r - mainRow) * 0.6 + (b.r === mainRow + 1 ? 0.05 : 0);
+  const ordered = blocks.slice().sort((a, b) => a.dist - b.dist);
+  const civic = blocks.filter(b => b.r === mainRow && b.h >= 8).sort((a, b) => a.dist - b.dist)[0] || ordered[0];
+  civic.zone = 'founders';
+  const lastCol = cols.length - 1;
+  for (const b of ordered) {
+    if (b.zone) continue;
+    if (b.r <= mainRow && b.c === lastCol && !blocks.some(o => o.zone === 'millrace')) b.zone = 'millrace';
+    else if (b.c === lastCol) b.zone = 'riverside';
+    else if (b.dist <= 1.05 && (b.r === mainRow || b.r === mainRow + 1)) b.zone = 'downtown';
+    else b.zone = (b.r + b.c) % 2 ? 'oldtown' : 'larkspur';
+  }
+  if (!blocks.some(b => b.zone === 'millrace')) { const m = blocks.filter(b => b.zone !== 'founders' && b.zone !== 'downtown' && b.h >= 6).sort((a, b) => (b.c - a.c) || (a.r - b.r))[0]; if (m) m.zone = 'millrace'; }
+  if (!blocks.some(b => b.zone === 'downtown')) { const d = ordered.find(b => b !== civic && b.h >= 6); d.zone = 'downtown'; }
+  // parks: far blocks that are not needed for buildings
+  const parkCandidates = blocks.filter(b => ['oldtown', 'larkspur'].includes(b.zone) && b.dist >= 1.5).sort((a, b) => b.dist - a.dist);
+  const parks = []; const wantParks = Math.max(1, Math.floor(blocks.length / 5)); for (const b of parkCandidates) { if (parks.length >= wantParks) break; if (blocks.filter(o => ['oldtown', 'larkspur'].includes(o.zone) && !o.park).length <= 2) break; b.park = true; parks.push(b); }
+  if (!blocks.some(b => b.zone === 'larkspur' && !b.park) && !blocks.some(b => b.zone === 'oldtown' && !b.park)) return bail('no residential block');
+
+  // ---- 4. rows (facing a street or a lane), planned kind by kind, then laid out densely ----
+  const rowsAll = [];
+  for (const b of blocks) {
+    if (b.park) continue;
+    if (b.h >= 9) {
+      const two = b.h >= 11, d1 = two ? (b.zone === 'founders' ? 5 : 4) : 3, L = b.zone === 'founders' && b.h >= 13 ? 3 : 1, d2 = two ? Math.min(5, b.h - d1 - L) : 4;
+      rowsAll.push({ b, zone: b.zone, x0: b.x0, x1: b.x1, yb: b.y1, d: d2, plan: [], used: 0 });
+      rowsAll.push({ b, zone: b.zone, x0: b.x0, x1: b.x1, yb: b.y1 - d2 - L, d: d1, first: true, plan: [], used: 0 });
+      b.lane = [b.y1 - d2 - L + 1, L];
+    } else rowsAll.push({ b, zone: b.zone, x0: b.x0, x1: b.x1, yb: b.y1, d: Math.min(5, b.h - 1), plan: [], used: 0 });
+  }
+  const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
+  const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
+  for (const [kind, zs] of REQ) {
+    let best = null;
+    for (const z of zs) { const c = rowsAll.filter(r => r.zone === z && fitsRow(r, kind)); if (kind === 'hall') c.sort((p, q) => (q.first ? 1 : 0) - (p.first ? 1 : 0) || left(q) - left(p)); else c.sort((p, q) => left(q) - left(p) || rng.next() - 0.5); if (c.length) { best = c[0]; break; } }
+    if (!best) best = rowsAll.filter(r => fitsRow(r, kind)).sort((p, q) => left(q) - left(p))[0];
+    if (!best) return bail('no row for ' + kind + ' rows=' + rowsAll.length + ' lefts=' + rowsAll.map(r => left(r) + '/' + r.d + r.zone[0]).join(' '));
+    best.plan.push(kind); best.used += SPEC[kind].w[0] + 1;
+  }
+  const pickFill = (r) => { const tbl = FILL[r.zone].filter(([k]) => fitsRow(r, k)); if (!tbl.length) return null; const tot = tbl.reduce((q, [, w]) => q + w, 0); let x = rng.next() * tot; for (const [k, w] of tbl) { x -= w; if (x <= 0) return k; } return tbl[0][0]; };
+  for (const r of rowsAll) for (let g = 0; g < 12; g++) { const k = pickFill(r); if (!k) break; r.plan.push(k); r.used += SPEC[k].w[0] + 1; }
+  // housing top-up: turn shop fillers into houses until the town can hold its people
+  const planCap = () => rowsAll.reduce((c, r) => c + r.plan.reduce((q, k) => q + (k === 'apts' ? 16 * 1.9 : k === 'house' ? 3.2 : 0), 0), 0);
+  for (const r of rowsAll) for (let i = 0; i < r.plan.length; i++) { if (planCap() >= S.pop * 1.15) break; if (['cafe', 'bakery', 'hardware'].includes(r.plan[i]) && r.zone !== 'downtown') r.plan[i] = 'house'; }
+  const bldgs = []; let id = 0, apt = 0;
+  for (const r of rowsAll) {
+    rng.shuffle(r.plan);
+    const ks = r.plan.map(k => ({ k, w: SPEC[k].w[0] })); let free = capOf(r) - ks.reduce((q, o) => q + o.w, 0);
+    for (let g = 0; g < 40 && free > 0; g++) { const o = rng.pick(ks); if (o.w < SPEC[o.k].w[1]) { o.w++; free--; } }
+    const gaps = ks.length + 1, base = Math.floor(free / gaps); let x = r.x0 + base + (free - base * gaps > 0 ? 1 : 0);
+    for (const o of ks) {
+      const s = SPEC[o.k], d = Math.min(r.d, s.d[1]), y = r.yb - d + 1, z = ZONES[r.zone];
+      const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
+        door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d },
+        wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
+        roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
+      if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
+      if (b.zone === 'downtown' && (b.kind === 'cafe' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'apts')) b.floors = Math.max(b.floors, rng.int(1, 3));
+      bldgs.push(b); x += o.w + base + (free - base * gaps > 1 ? 1 : 0);
+    }
+  }
+  const player = bldgs.filter(b => b.kind === 'apts').sort((a, b) => (b.zone === 'riverside') - (a.zone === 'riverside'))[0];
+  if (!player) return bail('no apts'); player.name = 'Riverside Apts';
+  for (const b of bldgs) rect(b.x, b.y, b.x + b.w - 1, b.y + b.h - 1, T.BLDG);
+
+  // ---- 5. lanes, plazas, parks, paths ----
+  for (const b of blocks) {
+    if (b.park) {
+      rect(b.x0, b.y0, b.x1, b.y1, T.PARK);
+      const mx = Math.round(b.cx), my2 = Math.round(b.cy); for (let x = b.x0; x <= b.x1; x++) set(x, my2, T.WALK); for (let y = b.y0; y <= b.y1; y++) set(mx, y, T.WALK);
+      b.fountain = { x: mx, y: my2 - 1 };
+    } else if (b.lane) { const [ly, L] = b.lane; rect(b.x0 - 1, ly, b.x1 + 1, ly + L - 1, L >= 3 ? T.PLAZA : T.WALK); if (L >= 3) b.plaza = true; }
+  }
+  // doorways: make every front tile and the route to a road walkable
+  for (const b of bldgs) {
+    let x = b.front.x, y = b.front.y;
+    for (let k = 0; k < 6; k++) { const t = get(x, y); if (t === T.ROAD || t === T.WALK || t === T.PLAZA) break; if (t === T.GRASS || t === T.PARK) set(x, y, T.WALK); y++; }
+  }
+  // ---- 6. trees, lamps, benches, landmarks ----
+  const nearDoor = (x, y) => bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
+  const trees = [], lamps = [], benches = [], spots = [], hues = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
+    const edge = x < 3 || y < 2 || y >= H - 3 || x > xr[y] + rw;
+    const bank = x > xr[y] + rw - 1 || x < xr[y] && x > xr[y] - 3;
+    const p = edge ? 0.62 : t === T.PARK ? 0.2 : 0.12;
+    if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15) }); }
+  }
+  for (const y of hr) for (let x = 3; x < landR; x += 5) { if (!nearDoor(x, y - 1)) lamps.push({ x, y: y - 1 }); if (!nearDoor(x + 2, y + 2)) lamps.push({ x: x + 2, y: y + 2 }); }
+  for (const b of blocks) {
+    if (b.park) { benches.push({ x: Math.round(b.cx) + 2, y: Math.round(b.cy) + 1 }, { x: Math.round(b.cx) - 3, y: Math.round(b.cy) - 2 }); for (let i = 0; i < 4; i++) spots.push({ x: b.x0 + 1 + i * Math.max(1, (b.w - 3) / 3), y: Math.round(b.cy) + 1 }); }
+    if (b.plaza) { const [ly] = b.lane; for (let x = b.x0 + 1; x < b.x1; x += 3) { benches.push({ x, y: ly }); spots.push({ x: x + 0.5, y: ly + 1 }); } }
+  }
+  for (const b of bldgs) if (b.kind === 'diner' || b.kind === 'cafe') spots.push({ x: b.front.x + 1.5, y: b.front.y + 0.5 });
+  if (spots.length < 4) for (let i = 0; i < 6; i++) spots.push({ x: vr[0] - 1 + i * 0.5, y: hr[0] - 1 });
+  const fountainBlock = parks[0] || civic, fountain = fountainBlock.fountain || { x: Math.round(civic.cx), y: civic.lane ? civic.lane[0] + 1 : Math.round(civic.cy) };
+  if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
+  // lighthouse on the far bank
+  const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  // crosswalks at every intersection, lane marks along the streets between them
+  const cross = [], marks = [];
+  for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
+  for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
+  for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
+  return { W, H, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+}
+
+function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
+
+// A* over tiles (4-neighbour). Returns tile centres from start (exclusive) to goal (inclusive), or null (a search that finds none returns null: it never approximates).
 function findPath(world, sx, sy, gx, gy) {
   sx |= 0; sy |= 0; gx |= 0; gy |= 0;
   if (!walkable(world, gx, gy) || !walkable(world, sx, sy)) return null;
   if (sx === gx && sy === gy) return [];
-  const N = W * H, g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+  const W = world.W, H = world.H, N = W * H, g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const open = [[0, sy * W + sx]]; g[sy * W + sx] = 0;
   const h = (i) => Math.abs((i % W) - gx) + Math.abs(((i / W) | 0) - gy);
   while (open.length) {
@@ -488,7 +573,7 @@ function findPath(world, sx, sy, gx, gy) {
     if (closed[cur]) continue; closed[cur] = 1;
     const cx = cur % W, cy = (cur / W) | 0;
     if (cx === gx && cy === gy) { const p = []; let c = cur; while (c !== sy * W + sx) { p.push({ x: c % W, y: (c / W) | 0 }); c = from[c]; } return p.reverse(); }
-    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = cx + dx, ny = cy + dy;
       if (!walkable(world, nx, ny)) continue;
       const ni = ny * W + nx; if (closed[ni]) continue;
@@ -497,6 +582,22 @@ function findPath(world, sx, sy, gx, gy) {
     }
   }
   return null;
+}
+
+// Validator: required kinds present, every door reachable from the town hall, nothing overlaps, no door on a non-walkable front.
+function validate(world) {
+  const errs = [], kinds = new Set(world.bldgs.map(b => b.kind));
+  for (const [k] of REQ) if (!kinds.has(k)) errs.push('missing ' + k);
+  const occ = new Map();
+  for (const b of world.bldgs) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) { const key = x + ',' + y; if (occ.has(key)) errs.push(`overlap ${b.kind}/${occ.get(key)}`); occ.set(key, b.kind); if (x >= world.W || y >= world.H) errs.push('outside'); }
+  const hall = world.bldgs.find(b => b.kind === 'hall');
+  if (!hall) return { ok: false, errs };
+  let unreachable = 0;
+  for (const b of world.bldgs) { if (b.kind === 'light') continue; if (!walkable(world, b.front.x, b.front.y)) { errs.push(`front blocked ${b.kind}`); continue; } if (!findPath(world, hall.front.x, hall.front.y, b.front.x, b.front.y)) { unreachable++; errs.push(`unreachable ${b.kind}`); } }
+  const homes = world.bldgs.filter(b => b.kind === 'house' || b.kind === 'apts');
+  const cap = homes.reduce((s, b) => s + (b.kind === 'apts' ? b.floors * 4 * 1.9 : 3.2), 0);
+  if (cap < world.pop * 1.0) errs.push(`housing ${cap.toFixed(0)} < pop ${world.pop}`);
+  return { ok: errs.length === 0, errs, homes: homes.length, cap, unreachable };
 }
 
 // ---- state.js ----
@@ -577,7 +678,7 @@ const SETS = {
   school: [F('board', 2, 0, 5, 1, 2), F('desk', 1, 2, 1, 1, .6), F('desk', 3, 2, 1, 1, .6), F('desk', 5, 2, 1, 1, .6), F('desk', 1, 4, 1, 1, .6), F('desk', 3, 4, 1, 1, .6), F('desk', 5, 4, 1, 1, .6), F('desk', 7, 3, 2, 1, .8)],
   mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4)],
 };
-SETS.apts = SETS.home; SETS.house = SETS.home;
+SETS.apts = SETS.home; SETS.house = SETS.home; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
 
 const cache = {};
 function layout(kind) {
@@ -601,7 +702,7 @@ function makeNpc(sim, o) {
     id: NEXT++, name: o.name, sex: o.sex, age: o.age, isPlayer: !!o.player,
     stage: o.age < 13 ? 'child' : o.age < 18 ? 'teen' : o.age < 30 ? 'young adult' : o.age < 50 ? 'adult' : o.age < 65 ? 'middle-aged' : 'senior',
     tr: { extra: trait(rng), agree: trait(rng), consc: trait(rng), open: trait(rng), neuro: trait(rng), ambition: trait(rng), impulse: trait(rng), empathy: trait(rng) },
-    look: { hair: o.hair || rng.pick(D.HAIR), hairCol: o.hairCol || rng.pick(D.HAIR_COL), skin: rng.pick(D.SKIN), jacket: o.jacket || rng.pick(D.JACKET), pants: rng.pick(D.PANTS), h: o.age < 13 ? 0.72 : o.age < 18 ? 0.9 : rng.range(0.94, 1.08), f },
+    look: { hair: o.hair || rng.pick(D.HAIR), hairCol: o.hairCol || rng.pick(D.HAIR_COL), skin: rng.pick(D.SKIN), jacket: o.jacket || rng.pick(D.JACKET), pants: rng.pick(D.PANTS), h: o.age < 13 ? rng.range(0.68, 0.78) : o.age < 18 ? rng.range(0.86, 0.96) : rng.range(0.9, 1.1), wide: o.age < 13 ? 0.9 : rng.range(0.9, 1.15), hat: rng.chance(0.12) ? rng.pick(['#e0525a', '#3fa59a', '#f6c91c', '#8a6ad0']) : null, f },
     home: null, hh: null, job: null, role: o.role || null, money: o.money ?? rng.int(40, 600),
     needs: { hunger: rng.range(45, 90), energy: rng.range(45, 90), social: rng.range(35, 85), fun: rng.range(35, 85), hygiene: rng.range(50, 95) },
     mood: 60, x: 0, y: 0, px: 0, py: 0, in: null, ix: 4, iy: 3, pix: 4, piy: 3,
@@ -650,22 +751,22 @@ function genPeople(sim) {
   let hn = 100;
   for (const b of world.bldgs) {
     if (b.kind === 'house') { b.street = `${rng.pick(['Elm', 'Birch', 'Alder', 'Larch', 'Cedar', 'Rowan', 'Aspen'])} ${hn += rng.int(3, 11)}`; b.name = b.street; homes.push({ b, unit: null }); }
-    if (b.kind === 'apts') { for (let fl = 1; fl <= 4; fl++) for (const L of ['A', 'B', 'C', 'D']) { const u = { label: `#${fl}${L}`, floor: fl }; b.units.push(u); homes.push({ b, unit: u }); } }
+    if (b.kind === 'apts') { for (let fl = 1; fl <= b.floors; fl++) for (const L of ['A', 'B', 'C', 'D']) { const u = { label: `#${fl}${L}`, floor: fl }; b.units.push(u); homes.push({ b, unit: u }); } }
   }
   const take = (pred) => { const i = homes.findIndex(pred); return i < 0 ? null : homes.splice(i, 1)[0]; };
   // player
   const ev = makeNpc(sim, { name: 'Evelyn Carter', sex: 'f', age: 31, player: true, hair: 'bun', hairCol: '#2a1a21', jacket: '#8a6b3a', money: 640 });
   ev.tr = { extra: .55, agree: .6, consc: .7, open: .85, neuro: .45, ambition: .75, impulse: .4, empathy: .7 };
   ev.job = null; ev.role = 'Freelance Journalist'; ev.level = 4; ev.cred = 52; ev.xp = 40;
-  const h3b = take(h => h.b.kind === 'apts' && h.unit.label === '#3B'); place(ev, h3b, [ev]); people.push(ev);
+  const h3b = take(h => h.b.name === 'Riverside Apts' && h.unit && h.unit.label === '#3B'); place(ev, h3b, [ev]); people.push(ev);
   sim.player = ev;
   // cast
   for (const c of CAST) {
     const n = makeNpc(sim, c); n.cast = true; n.role = c.role[1];
-    const h = c.home === 'apts' ? h3b : take(x => x.b.kind === 'house');
+    const h = c.home === 'apts' ? h3b : (take(x => x.b.kind === 'house') || take(x => x.b.kind === 'apts'));
     place(n, h, c.home === 'apts' ? [ev, n] : [n]); people.push(n);
     if (c.home === 'apts') ev.hh = [ev, n];
-    if (c.home === 'house' && n.name !== 'Dani Kowalski' && n.name !== 'Marcus Bell' && rng.chance(0.75) && n.age < 60) { // a spouse and children
+    if (h.unit === null && c.home === 'house' && n.name !== 'Dani Kowalski' && n.name !== 'Marcus Bell' && rng.chance(0.75) && n.age < 60) { // a spouse and children
       const sp = makeNpc(sim, { name: `${rng.pick(c.sex === 'm' ? D.FIRST_F : D.FIRST_M)} ${n.name.split(' ')[1]}`, sex: c.sex === 'm' ? 'f' : 'm', age: n.age + rng.int(-4, 4) });
       marry(n, sp); const fam = [n, sp];
       for (let k = rng.int(0, 2); k > 0; k--) fam.push(makeNpc(sim, { name: `${rng.pick(D.FIRST_F.concat(D.FIRST_M))} ${n.name.split(' ')[1]}`, sex: rng.pick(['f', 'm']), age: rng.int(4, 16) }));
@@ -676,7 +777,7 @@ function genPeople(sim) {
   // fill remaining homes until ~64 people
   const order = rng.shuffle(homes.slice());
   for (const h of order) {
-    if (people.length >= 76) break;
+    if (people.length >= sim.world.pop + 8) break;
     const mem = [];
     const lastName = rng.pick(D.LAST);
     const mk = (sex, age) => makeNpc(sim, { name: `${rng.pick(sex === 'f' ? D.FIRST_F : D.FIRST_M)} ${lastName}`, sex, age });
@@ -696,17 +797,16 @@ function genPeople(sim) {
   }
   // keep the town at 50+ even on a thin seed: add children to family houses
   const famHouses = people.filter(x => x.hh && x.hh.length >= 2 && x.home.kind === 'house' && x.age >= 25);
-  for (let guard = 0; people.length < 58 && guard < 60; guard++) {
+  for (let guard = 0; people.length < sim.world.pop - 4 && guard < 80; guard++) {
     const par = rng.pick(famHouses); if (!par) break;
     const kid = makeNpc(sim, { name: `${rng.pick(D.FIRST_F.concat(D.FIRST_M))} ${par.name.split(' ')[1]}`, sex: rng.pick(['f', 'm']), age: rng.int(3, 16) });
     kid.home = par.home; kid.unit = null; kid.hh = par.hh; par.hh.push(kid); people.push(kid);
   }
   // jobs
-  const byKind = {};
-  for (const b of world.bldgs) if (D.JOBS[b.kind]) byKind[b.kind] = b;
   const used = new Set();
-  for (const kind of Object.keys(D.JOBS)) {
-    const b = byKind[kind];
+  const workplaces = [];
+  for (const kind of Object.keys(D.JOBS)) for (const b of world.bldgs.filter(x => x.kind === kind)) workplaces.push([kind, b]);
+  for (const [kind, b] of workplaces) {
     D.JOBS[kind].forEach(([role, wage], idx) => {
       let who = people.find(p => p.role === role && p.cast && !p.job && CAST.find(c => c.name === p.name)?.role[0] === kind);
       if (!who) {
@@ -717,6 +817,25 @@ function genPeople(sim) {
       }
       who.job = { bid: b.id, role, wage, shift: shiftFor(kind, role, idx) }; used.add(who.id);
     });
+  }
+  // outfits say what a person does
+  const SUIT = ['#3a3f52', '#5a4a6a', '#4a5a6a'], APRON = ['#e0525a', '#3fa59a', '#f6c91c', '#fb9045'];
+  for (const p of people) {
+    const r = p.role || '', k = p.job ? sim.world.bldgs[p.job.bid].kind : '', L = p.look;
+    let o = 'casual';
+    if (p.isPlayer) o = L.outfit || 'casual';
+    else if (p.age < 13) o = 'kid';
+    else if (p.age < 18) o = 'student';
+    else if (r === 'Officer' || r === 'Chief') { o = 'uniform'; L.jacket = '#2f4a7a'; }
+    else if (r === 'Doctor') { o = 'coat'; L.jacket = '#f4f1ea'; L.shirt = '#7fc6c0'; }
+    else if (r === 'Nurse') { o = 'scrubs'; L.jacket = '#3fa59a'; }
+    else if (['diner', 'cafe', 'bakery'].includes(k) && r !== 'Owner' || ['diner', 'cafe', 'bakery'].includes(k)) { o = 'apron'; L.jacket = sim.rng.pick(APRON); L.shirt = '#fff4e0'; }
+    else if (k === 'mill') { o = 'overall'; L.jacket = '#f08a24'; L.shirt = '#fff4e0'; }
+    else if (['Mayor', 'Editor', 'Principal', 'Manager'].includes(r)) { o = 'suit'; L.jacket = sim.rng.pick(SUIT); }
+    else if (p.age >= 66) o = 'senior';
+    else if (L.f && sim.rng.chance(0.38)) o = 'dress';
+    else if (!L.f && sim.rng.chance(0.3)) o = 'hoodie';
+    L.outfit = o; if (!p.isPlayer && sim.rng.chance(0.14)) p.glasses = true;
   }
   for (const p of people) {
     if (p.age >= 66) p.role = 'Retired'; else if (!p.job && !p.isPlayer) p.role = p.age < 6 ? 'Toddler' : p.age < 18 ? 'Student' : 'Between jobs';
@@ -1043,9 +1162,10 @@ const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as i
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
 function createSim(seed = 1842, opts = {}) {
+  const size = opts.size || 'small';
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
     results: [], nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
-  sim.world = genWorld(seed);
+  sim.size = size; sim.world = genWorld(seed, size);
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
@@ -1570,57 +1690,125 @@ function launchDispatch(sim) { const p = PL(sim); if (p.dispatch) return { ok: f
 // ---- draw_people.js ----
 
 
-// Chibi figure (Style Guide sheet): big head, big eyes, short body, one clean dark outline around the union of the parts.
+// Outfits: what a person wears says what they do (role-driven, see people.js outfitFor).
+const OUTFITS = {
+  casual: { open: true }, hoodie: { closed: true, hood: true }, dress: { dress: true }, suit: { open: true, tie: true, formal: true }, uniform: { closed: true, badge: true, cap: true },
+  coat: { coat: true }, scrubs: { closed: true, vneck: true }, apron: { apron: true, open: false }, overall: { vest: true }, student: { open: true, pack: true },
+  senior: { cardigan: true, open: true }, kid: { closed: true, shorts: true },
+};
+
+// Chibi figure after the Style Guide sheet: big head, big glossy eyes, ears, shoes, visible hands, clean dark outline around the union of the parts.
 function drawPerson(ctx, view, n, sx, sy, o = {}) {
-  const z = view.zoom * n.look.h * 0.95, zh = z * 1.32, ink = view.ink, t = o.t || 0;
-  const moving = o.moving, ph = t * 0.014 + n.id * 1.7, bob = moving ? Math.abs(Math.sin(ph)) * 1.6 * z : 0;
-  const fc = (n.face || 1), L = n.look, y = sy - bob;
-  ctx.fillStyle = 'rgba(40,30,30,0.22)'; ctx.beginPath(); ctx.ellipse(sx + 2 * z, sy + 1 * z, 8.5 * z, 3.4 * z, 0, 0, 7); ctx.fill();
-  const sw = moving ? Math.sin(ph) * 2.6 * z : 0, wd = L.wide || 1;
-  const leg = (dx, off) => () => { rr(ctx, sx + dx * z - 2.5 * z, y - 11 * z + off, 5 * z, 11 * z, 2 * z); };
-  const torso = () => { ctx.beginPath(); ctx.moveTo(sx - 6.6 * z * wd, y - 21 * z); ctx.lineTo(sx + 6.6 * z * wd, y - 21 * z); ctx.lineTo(sx + 5.6 * z * wd, y - 9.5 * z); ctx.lineTo(sx - 5.6 * z * wd, y - 9.5 * z); ctx.closePath(); };
-  const arm = (dx, off) => () => { rr(ctx, sx + dx * z * wd - 2 * z, y - 20 * z + off, 4 * z, 10 * z, 2 * z); };
-  const hx = sx, hy = y - 27.5 * z, R = 8.3 * z;
-  const head = () => { ctx.beginPath(); ctx.arc(hx, hy, R, 0, 7); };
-  const hs = [], H = fn => hs.push(fn);
-  const cap = (r = 8.9) => { ctx.beginPath(); ctx.arc(hx, hy - 1.2 * z, r * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); };
+  const L = n.look, z = view.zoom * L.h * 1.2, ink = view.ink, t = o.t || 0, flat = !!o.flat;
+  const moving = !!o.moving, ph = t * 0.016 + n.id * 1.7, step = moving ? Math.sin(ph) : 0;
+  const bob = moving ? Math.abs(Math.cos(ph)) * 1.5 * z : Math.sin(t * 0.003 + n.id) * 0.4 * z;
+  const fc = n.face || 1, back = moving && (n.facey || 0) < -0.3, wd = L.wide || 1, y = sy - bob;
+  const OF = OUTFITS[L.outfit || 'casual'] || OUTFITS.casual, jacket = L.jacket, pants = L.pants, skin = L.skin;
+  const shirt = L.shirt || (OF.formal ? '#fffaf0' : shade(jacket, 0.55));
+  const hipY = y - 12 * z, shY = y - 24 * z, hx = sx, hy = y - 33.5 * z, R = 9 * z;
+  const parts = [];        // [pathFn, fill]
+  const add = (fn, fill) => parts.push([fn, fill]);
+  const details = [];      // drawn after fills, thin ink
+  // ---- behind the body ----
+  if (OF.pack) add(() => rr(ctx, sx - 7.4 * z * wd - (fc > 0 ? 1 : -1) * 1.5 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z), '#e0525a');
+  const hairBack = [];
   switch (L.hair) {
-    case 'bun': H(() => cap(8.9)); H(() => { ctx.beginPath(); ctx.arc(hx - 1.5 * z * fc, hy - 10.5 * z, 4.4 * z, 0, 7); }); break;
-    case 'curls': for (const [a, b, r] of [[-7, -3, 4.4], [-3.4, -8, 4.6], [3.4, -8, 4.6], [7, -3, 4.4], [0, -10, 4.2], [-8, 2, 3.2], [8, 2, 3.2]]) H(() => { ctx.beginPath(); ctx.arc(hx + a * z, hy + b * z, r * z, 0, 7); }); break;
-    case 'long': H(() => cap(9.2)); H(() => rr(ctx, hx - 9 * z, hy - 2 * z, 18 * z, 11 * z, 4 * z)); break;
-    case 'bob': H(() => cap(9.2)); H(() => rr(ctx, hx - 9 * z, hy - 2 * z, 18 * z, 9.5 * z, 4 * z)); break;
-    case 'pony': H(() => cap(8.9)); H(() => { ctx.beginPath(); ctx.ellipse(hx - 10.5 * z * fc, hy + 2 * z, 3.8 * z, 7 * z, 0.4 * fc, 0, 7); }); break;
-    case 'cap': H(() => cap(8.9)); H(() => rr(ctx, hx - 1 * z + (fc > 0 ? 3 * z : -12 * z), hy - 3 * z, 9.5 * z, 3.2 * z, 1.4 * z)); break;
-    case 'crest': H(() => cap(8.4)); H(() => { ctx.beginPath(); ctx.moveTo(hx - 4 * z, hy - 6 * z); ctx.lineTo(hx, hy - 17 * z); ctx.lineTo(hx + 4 * z, hy - 6 * z); ctx.closePath(); }); break;
-    case 'bald': break;
-    default: H(() => cap(8.8));
+    case 'long': hairBack.push(() => rr(ctx, hx - R - 1.2 * z, hy - 2 * z, 2 * R + 2.4 * z, 17 * z, 5 * z)); break;
+    case 'bob': hairBack.push(() => rr(ctx, hx - R - 1.2 * z, hy - 2 * z, 2 * R + 2.4 * z, 10.5 * z, 4.5 * z)); break;
+    case 'pony': hairBack.push(() => { ctx.beginPath(); ctx.ellipse(hx - fc * (R + 3 * z), hy + 3 * z, 3.8 * z, 8 * z, 0.5 * fc, 0, 7); }); break;
+    case 'bun': hairBack.push(() => { ctx.beginPath(); ctx.arc(hx, hy - R - 2.5 * z, 4.6 * z, 0, 7); }); break;
   }
-  const parts = [[leg(-3, sw), mix(L.pants, '#000', 0.08)], [leg(3, -sw), L.pants], [arm(-7.6, -sw * 0.6), shade(L.jacket, -0.15)], [torso, L.jacket], [arm(7.6, sw * 0.6), L.jacket], [head, L.skin], ...hs.map(h => [h, L.hairCol])];
-  if (o.selected || o.hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 2.2 + 5 * view.dpr; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); } }
+  if (OF.hood) add(() => { ctx.beginPath(); ctx.ellipse(hx, shY - 0.5 * z, 8 * z, 3.6 * z, 0, 0, 7); }, shade(jacket, -0.1));
+  for (const h of hairBack) add(h, L.hairCol);
+  // ---- legs and shoes ----
+  const shoes = OF.formal ? '#3a2a2a' : OF.uniform ? '#1f2230' : shade(pants, -0.35);
+  for (const s of [-1, 1]) {
+    const lx = sx + s * 3.1 * z * wd + s * step * 2.4 * z, lift = Math.max(0, -step * s) * 2.2 * z, legH = OF.shorts ? 4.5 * z : 9.2 * z;
+    if (OF.dress) { add(() => rr(ctx, lx - 2 * z, y - 11 * z - lift * 0.3, 4 * z, 8.4 * z, 1.6 * z), skin); }
+    else if (OF.shorts) { add(() => rr(ctx, lx - 2 * z, y - 7.5 * z - lift * 0.3, 4 * z, 5.4 * z, 1.4 * z), skin); add(() => rr(ctx, lx - 2.8 * z, hipY - 1 * z, 5.6 * z, legH, 1.8 * z), pants); }
+    else add(() => rr(ctx, lx - 2.6 * z, hipY - 1 * z - lift * 0.2, 5.2 * z, 10.2 * z, 2 * z), s < 0 ? shade(pants, -0.1) : pants);
+    add(() => rr(ctx, lx - 3.2 * z + fc * 0.7 * z, y - 3.6 * z - lift, 6.6 * z, 3.8 * z, 1.8 * z), shoes);
+  }
+  // ---- torso ----
+  const tw = 6.3 * z * wd;
+  if (OF.dress) add(() => { ctx.beginPath(); ctx.moveTo(sx - tw, shY + 4 * z); ctx.lineTo(sx + tw, shY + 4 * z); ctx.lineTo(sx + tw * 1.28, y - 7 * z); ctx.lineTo(sx - tw * 1.28, y - 7 * z); ctx.closePath(); }, jacket);
+  add(() => rr(ctx, sx - tw, shY, tw * 2, 12.8 * z, 3.2 * z), OF.dress ? jacket : (OF.closed || OF.coat || OF.apron || OF.vest) ? (OF.vest || OF.apron ? shirt : jacket) : shirt);
+  if (!OF.closed && !OF.dress && !OF.vest && !OF.apron) {
+    const ph2 = OF.coat ? 17 * z : 12.4 * z;
+    add(() => rr(ctx, sx - tw - 0.4 * z, shY, tw * 0.95, ph2, 2.6 * z), jacket); add(() => rr(ctx, sx + tw * 0.05 + 0.4 * z, shY, tw * 0.95, ph2, 2.6 * z), shade(jacket, -0.08));
+  }
+  if (OF.vest) { add(() => rr(ctx, sx - tw - 0.4 * z, shY, tw * 0.8, 12.6 * z, 2 * z), jacket); add(() => rr(ctx, sx + tw * 0.2 + 0.4 * z, shY, tw * 0.8, 12.6 * z, 2 * z), jacket); }
+  if (OF.apron) add(() => { ctx.beginPath(); ctx.moveTo(sx - tw * 0.6, shY + 1 * z); ctx.lineTo(sx + tw * 0.6, shY + 1 * z); ctx.lineTo(sx + tw * 0.95, y - 8 * z); ctx.lineTo(sx - tw * 0.95, y - 8 * z); ctx.closePath(); }, jacket);
+  // ---- arms and hands ----
+  for (const s of [-1, 1]) {
+    const swing = -s * step * 2.6 * z, ax = sx + s * (tw + 1.6 * z), top = shY + 1.2 * z + Math.max(0, swing) * 0.2;
+    const sleeve = OF.apron || OF.vest ? shirt : OF.coat ? jacket : (OF.closed ? jacket : jacket);
+    add(() => rr(ctx, ax - 2.2 * z, top, 4.4 * z, 8.4 * z + swing * 0.3, 2.2 * z), s < 0 ? shade(sleeve, -0.1) : sleeve);
+    add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, 2.3 * z, 0, 7); }, skin);
+  }
+  // ---- neck, ears, head ----
+  add(() => rr(ctx, hx - 2.4 * z, shY - 3 * z, 4.8 * z, 5 * z, 1.5 * z), shade(skin, -0.1));
+  for (const s of [-1, 1]) add(() => { ctx.beginPath(); ctx.arc(hx + s * (R - 0.2 * z), hy + 1.4 * z, 2.3 * z, 0, 7); }, skin);
+  add(() => { ctx.beginPath(); ctx.arc(hx, hy, R, 0, 7); }, skin);
+  // ---- hair (front) and hats ----
+  const capShape = (r) => () => { ctx.beginPath(); ctx.arc(hx, hy - 1.3 * z, r * z, Math.PI * 1.0, 0); ctx.closePath(); };
+  const bangs = () => { ctx.beginPath(); ctx.arc(hx, hy - 1.2 * z, R + 1.1 * z, Math.PI, 2 * Math.PI); ctx.lineTo(hx + R * 0.95, hy - 0.3 * z); ctx.lineTo(hx + R * 0.5, hy - 3.8 * z); ctx.lineTo(hx + R * 0.02, hy - 0.8 * z); ctx.lineTo(hx - R * 0.5, hy - 3.9 * z); ctx.lineTo(hx - R * 0.95, hy - 0.3 * z); ctx.closePath(); };
+  const cap = L.hair === 'cap';
+  if (L.hair === 'curls') for (const [a, b, r] of [[-7.5, -3.5, 4.6], [-3.6, -8.6, 4.8], [3.6, -8.6, 4.8], [7.5, -3.5, 4.6], [0, -10.8, 4.4], [-8.6, 2, 3.4], [8.6, 2, 3.4]]) add(() => { ctx.beginPath(); ctx.arc(hx + a * z, hy + b * z, r * z, 0, 7); }, L.hairCol);
+  else if (L.hair === 'crest') { add(capShape(9.2), L.hairCol); add(() => { ctx.beginPath(); ctx.moveTo(hx - 6 * z, hy - 5 * z); ctx.lineTo(hx - 2.5 * z, hy - 13.5 * z); ctx.lineTo(hx + 2.5 * z, hy - 13.5 * z); ctx.lineTo(hx + 6 * z, hy - 5 * z); ctx.closePath(); }, shade(L.hairCol, 0.12)); }
+  else if (L.hair !== 'bald') add(back ? capShape(R / z + 1.4) : bangs, L.hairCol);
+  if (back && ['long', 'bob'].includes(L.hair)) add(() => rr(ctx, hx - R, hy - 1 * z, 2 * R, 9 * z, 4 * z), L.hairCol);
+  if (cap && !OF.cap) { add(() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.2 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, jacket); add(() => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z), shade(jacket, -0.2)); }
+  if (OF.cap) { add(() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.3 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, '#2f4a7a'); add(() => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z), '#1f2230'); }
+  if (L.hat && !cap && !OF.cap && L.hair !== 'crest') { add(() => { ctx.beginPath(); ctx.arc(hx, hy - 1.6 * z, R + 1.5 * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); }, L.hat); add(() => rr(ctx, hx - R - 1.6 * z, hy - 3.6 * z, 2 * R + 3.2 * z, 3.6 * z, 1.6 * z), shade(L.hat, -0.18)); }
+  // ---- paint ----
+  if (flat) { ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineWidth = ink * 2.1; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); fn(); ctx.fill(); } return [sx, y - 46 * z]; }
+  ctx.fillStyle = 'rgba(40,30,50,0.2)'; ctx.beginPath(); ctx.ellipse(sx + 2 * z, sy + 0.5 * z, 9 * z, 3.4 * z, 0, 0, 7); ctx.fill();
+  if (o.selected || o.hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 2.1 + 5 * view.dpr; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); } }
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 2.1; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); }
-  for (const [fn, col] of parts) { fn(); ctx.fillStyle = col; ctx.fill(); }
-  // flat cel shade on the far side of the jacket, a lighter collar, a hair highlight
-  ctx.save(); torso(); ctx.clip(); ctx.fillStyle = 'rgba(30,20,40,0.2)'; ctx.fillRect(sx + 1.5 * z, y - 22 * z, 8 * z, 14 * z); ctx.fillStyle = shade(L.jacket, 0.35); ctx.fillRect(sx - 3 * z, y - 21 * z, 6 * z, 2.4 * z); ctx.restore();
-  // face: big glossy eyes, mouth by expression
-  const ex = [hx + 3.3 * z * fc, hx - 1.9 * z * fc], ey = hy + 0.6 * z, er = 1.9 * zh / 1.32;
-  for (const x of ex) { ctx.fillStyle = L.eyes || '#2a1a1a'; ctx.beginPath(); ctx.ellipse(x, ey, er * 0.85, er * 1.15, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 0.5 * z, ey - 0.8 * z, 0.62 * z, 0, 7); ctx.fill(); }
-  ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.lineCap = 'round';
-  const mx = hx + 0.7 * z * fc, my = hy + 4.6 * z, mo = L.mouth || 'smile';
-  ctx.beginPath();
-  if (mo === 'grin') { ctx.arc(mx, my - 0.6 * z, 2 * z, 0.05 * Math.PI, 0.95 * Math.PI); ctx.closePath(); ctx.fillStyle = '#7a1f2a'; ctx.fill(); ctx.stroke(); }
-  else if (mo === 'angry') { ctx.arc(mx, my + 1.8 * z, 1.8 * z, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ex[0] - 2 * z, ey - 3 * z); ctx.lineTo(ex[0] + 1.6 * z, ey - 2 * z); ctx.moveTo(ex[1] + 2 * z, ey - 3 * z); ctx.lineTo(ex[1] - 1.6 * z, ey - 2 * z); ctx.stroke(); }
-  else if (mo === 'sleepy') { ctx.moveTo(mx - 1.4 * z, my); ctx.lineTo(mx + 1.4 * z, my); ctx.stroke(); }
-  else if (mo === 'neutral') { ctx.moveTo(mx - 1.2 * z, my); ctx.lineTo(mx + 1.2 * z, my + 0.2 * z); ctx.stroke(); }
-  else { ctx.arc(mx, my - 0.8 * z, 1.8 * z, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-  if (L.beard) {
-    ctx.fillStyle = L.beardCol || L.hairCol; ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8;
-    ctx.beginPath();
-    if (L.beard === 'stache') { ctx.ellipse(hx + 0.6 * z * fc, hy + 3.2 * z, 3.4 * z, 1.1 * z, 0, 0, 7); }
-    else { ctx.moveTo(hx - 7 * z, hy + 1 * z); ctx.quadraticCurveTo(hx - 7.5 * z, hy + 9.5 * z, hx, hy + 10 * z); ctx.quadraticCurveTo(hx + 7.5 * z, hy + 9.5 * z, hx + 7 * z, hy + 1 * z); ctx.quadraticCurveTo(hx, hy + 5 * z, hx - 7 * z, hy + 1 * z); }
-    ctx.fill(); ctx.stroke();
+  for (const [fn, fill] of parts) { fn(); ctx.fillStyle = fill; ctx.fill(); }
+  // ---- detail lines (thin) ----
+  ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const ln = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  ln(sx, shY + 1 * z, sx, shY + 12.4 * z);                                   // front seam
+  if (!OF.dress) ln(sx - tw, hipY + 0.2 * z, sx + tw, hipY + 0.2 * z);        // belt line
+  if (OF.tie) { ctx.fillStyle = '#d9402a'; ctx.beginPath(); ctx.moveTo(sx - 1.4 * z, shY + 0.6 * z); ctx.lineTo(sx + 1.4 * z, shY + 0.6 * z); ctx.lineTo(sx + 0.9 * z, shY + 8 * z); ctx.lineTo(sx, shY + 9.2 * z); ctx.lineTo(sx - 0.9 * z, shY + 8 * z); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (OF.badge) { ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.arc(sx + tw * 0.45, shY + 4.2 * z, 1.7 * z, 0, 7); ctx.fill(); ctx.stroke(); }
+  if (OF.vest) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 1.1; ln(sx - tw * 0.8, shY + 7.5 * z, sx - 0.4 * z, shY + 7.5 * z); ln(sx + 0.4 * z, shY + 7.5 * z, sx + tw * 0.8, shY + 7.5 * z); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; }
+  if (OF.vneck) { ln(sx - 2.4 * z, shY, sx, shY + 3.4 * z); ln(sx + 2.4 * z, shY, sx, shY + 3.4 * z); }
+  if (OF.apron) { ln(sx - tw * 0.6, shY + 1 * z, sx - tw * 0.2, shY - 1 * z); ln(sx + tw * 0.6, shY + 1 * z, sx + tw * 0.2, shY - 1 * z); }
+  if (OF.cardigan || OF.coat) { ctx.fillStyle = '#f6c91c'; for (const k of [0.25, 0.55, 0.8]) { ctx.beginPath(); ctx.arc(sx + 1.4 * z, shY + k * 12 * z, 0.7 * z, 0, 7); ctx.fill(); } }
+  // ---- face ----
+  if (!back) {
+    const ex = [hx + fc * 4.4 * z, hx - fc * 0.9 * z], ey = hy + 1.2 * z;
+    ctx.fillStyle = 'rgba(240,110,120,0.32)'; for (const x of ex) { ctx.beginPath(); ctx.ellipse(x + fc * 0.2 * z, ey + 3.6 * z, 2.1 * z, 1.2 * z, 0, 0, 7); ctx.fill(); }
+    for (const x of ex) {
+      ctx.fillStyle = '#2a1a22'; ctx.beginPath(); ctx.ellipse(x, ey, 1.9 * z, 2.6 * z, 0, 0, 7); ctx.fill();
+      if (L.eyes) { ctx.fillStyle = L.eyes; ctx.beginPath(); ctx.ellipse(x, ey + 0.5 * z, 1.4 * z, 1.9 * z, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a22'; ctx.beginPath(); ctx.ellipse(x, ey + 0.3 * z, 0.8 * z, 1.1 * z, 0, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 0.6 * z, ey - 0.9 * z, 0.75 * z, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x + 0.5 * z, ey + 1 * z, 0.35 * z, 0, 7); ctx.fill();
+    }
+    const mo = L.mouth || 'smile', mx = hx + fc * 1.8 * z, my = hy + 5.6 * z;
+    ctx.strokeStyle = shade(L.hairCol, -0.2); ctx.lineWidth = ink * 0.8; ctx.beginPath();
+    for (const x of ex) { const ang = mo === 'angry' ? (x === ex[0] ? 0.5 : -0.5) * fc : 0; ctx.moveTo(x - 2.2 * z, ey - 3.9 * z + (mo === 'angry' ? -ang * 2 * z : 0)); ctx.lineTo(x + 2.2 * z, ey - 4.1 * z + (mo === 'angry' ? ang * 2 * z : 0)); }
+    ctx.stroke();
+    ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = ink * 0.75; ctx.beginPath();
+    if (mo === 'grin') { ctx.arc(mx, my - 0.8 * z, 2.3 * z, 0.05 * Math.PI, 0.95 * Math.PI); ctx.closePath(); ctx.fillStyle = '#7a1f2a'; ctx.fill(); ctx.stroke(); }
+    else if (mo === 'angry') { ctx.arc(mx, my + 2 * z, 2 * z, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke(); }
+    else if (mo === 'sleepy') { ctx.moveTo(mx - 1.4 * z, my); ctx.lineTo(mx + 1.4 * z, my); ctx.stroke(); }
+    else if (mo === 'neutral') { ctx.moveTo(mx - 1.3 * z, my); ctx.lineTo(mx + 1.3 * z, my + 0.2 * z); ctx.stroke(); }
+    else { ctx.arc(mx, my - 1 * z, 2.1 * z, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+    ctx.fillStyle = shade(skin, -0.18); ctx.beginPath(); ctx.arc(hx + fc * 2.4 * z, hy + 3.4 * z, 0.7 * z, 0, 7); ctx.fill();   // nose
+    if (L.beard) {
+      ctx.fillStyle = L.beardCol || L.hairCol; ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath();
+      if (L.beard === 'stache') ctx.ellipse(hx + fc * 1.8 * z, hy + 4.2 * z, 3.8 * z, 1.2 * z, 0, 0, 7);
+      else { ctx.moveTo(hx - 8 * z, hy + 1.5 * z); ctx.quadraticCurveTo(hx - 8.6 * z, hy + 11 * z, hx, hy + 11.4 * z); ctx.quadraticCurveTo(hx + 8.6 * z, hy + 11 * z, hx + 8 * z, hy + 1.5 * z); ctx.quadraticCurveTo(hx, hy + 5.4 * z, hx - 8 * z, hy + 1.5 * z); }
+      ctx.fill(); ctx.stroke();
+    }
+    if (n.glasses || (n.id % 5 === 0 && n.glasses !== false)) { ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.arc(ex[0], ey, 3.2 * z, 0, 7); ctx.moveTo(ex[1] + 3.2 * z, ey); ctx.arc(ex[1], ey, 3.2 * z, 0, 7); ctx.moveTo(ex[1] + 3.2 * z, ey); ctx.lineTo(ex[0] - 3.2 * z, ey); ctx.stroke(); }
   }
-  if (n.glasses || (n.id % 5 === 0 && n.glasses !== false)) { ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.beginPath(); ctx.arc(ex[0], ey, 2.8 * z, 0, 7); ctx.moveTo(ex[1] + 2.8 * z, ey); ctx.arc(ex[1], ey, 2.8 * z, 0, 7); ctx.stroke(); }
-  return [sx, y - 38 * z];
+  // highlight stripe on the hair, for shape
+  if (L.hair !== 'bald' && L.hair !== 'curls') { ctx.strokeStyle = shade(L.hairCol, 0.35); ctx.lineWidth = ink * 0.9; ctx.beginPath(); ctx.arc(hx, hy - 1.4 * z, R - 1.6 * z, Math.PI * 1.12, Math.PI * 1.38); ctx.stroke(); }
+  return [sx, y - 46 * z];
 }
 
 function drawBubble(ctx, view, kind, x, y, t) {
@@ -1644,6 +1832,46 @@ function drawChip(ctx, view, text, x, y, sub) {
   rr(ctx, x - w / 2, y - h, w, h, 6 * z); ctx.fill(); ctx.stroke();
   ctx.fillStyle = C.text; ctx.fillText(text, x, y - h + (sub ? 9 : 8.6) * z);
   if (sub) { ctx.font = `600 ${9.5 * z}px "Trebuchet MS", Arial, sans-serif`; ctx.fillStyle = '#6b4a3e'; ctx.fillText(sub, x, y - h + 20 * z); }
+}
+
+// ---- spritelab.js ----
+// Sprite lab (gdada-sprite-quality): a contact sheet at 3x and at game zoom, plus measured distinctness of the town's people.
+
+function pick(sim) {            // one person per outfit first, then different hair styles, up to 16
+  const seen = new Set(), out = [];
+  for (const n of sim.npcs) { const k = n.look.outfit; if (!seen.has(k)) { seen.add(k); out.push(n); } }
+  for (const n of sim.npcs) { if (out.length >= 16) break; const k = 'h' + n.look.hair; if (!seen.has(k) && !out.includes(n)) { seen.add(k); out.push(n); } }
+  return out.slice(0, 16);
+}
+function spriteSheet(sim, zooms = [3, 1.3]) {
+  const list = pick(sim), W = 120 * list.length / 2, cv = document.createElement('canvas'); cv.width = Math.max(W, 700); cv.height = 640; const x = cv.getContext('2d');
+  x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height);
+  const view = z => ({ zoom: z, dpr: 1, ink: 2.3 });
+  list.forEach((n, i) => {
+    const col = i % 8, row = Math.floor(i / 8);
+    drawPerson(x, view(2.6), { ...n, face: 1 }, 60 + col * 118, 150 + row * 170, { t: 0 });
+    drawPerson(x, view(1.3), { ...n, face: -1, facey: 1 }, 60 + col * 118, 600 - (1 - row) * 0 - 0, { t: 0 });
+  });
+  // game-zoom strip: everyone at 1.3 with the walk pose and the back view
+  list.forEach((n, i) => { const col = i % 16; drawPerson(x, view(1.3), { ...n, face: 1 }, 30 + col * 60, 505, { t: 400 + i * 40, moving: true }); drawPerson(x, view(1.3), { ...n, face: 1, facey: -1 }, 30 + col * 60, 590, { t: 700 + i * 40, moving: true }); });
+  return cv;
+}
+function spriteMetrics(sim, zoom = 1.3) {
+  const people = sim.npcs.slice(0, 60), S = 90, items = [];
+  for (const n of people) {
+    const mk = flat => { const c = document.createElement('canvas'); c.width = S; c.height = 110; const g = c.getContext('2d', { willReadFrequently: true }); drawPerson(g, { zoom, dpr: 1, ink: 2.3 }, { ...n, face: 1 }, S / 2, 100, { t: 0, flat }); return g.getImageData(0, 0, S, 110).data; };
+    const m = mk(true), c = mk(false); let r = 0, g = 0, b = 0, k = 0; const mask = new Uint8Array(S * 110);
+    for (let i = 0; i < S * 110; i++) { if (m[i * 4 + 3] > 128) { mask[i] = 1; r += c[i * 4]; g += c[i * 4 + 1]; b += c[i * 4 + 2]; k++; } }
+    items.push({ n, mask, col: [r / k, g / k, b / k], area: k });
+  }
+  let sum = 0, pairs = 0, twins = 0, minD = 1; const twinNames = [];
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    let inter = 0, uni = 0; const a = items[i].mask, b = items[j].mask; for (let q = 0; q < a.length; q++) { const x = a[q], y = b[q]; if (x && y) inter++; if (x || y) uni++; }
+    const iou = inter / uni, dc = Math.hypot(items[i].col[0] - items[j].col[0], items[i].col[1] - items[j].col[1], items[i].col[2] - items[j].col[2]);
+    sum += iou; pairs++; minD = Math.min(minD, 1 - iou); if (iou > 0.9 && dc < 40) { twins++; if (twinNames.length < 4) twinNames.push(items[i].n.name + ' / ' + items[j].n.name); }
+  }
+  const kinds = new Set(people.map(n => n.look.outfit)), hairs = new Set(people.map(n => n.look.hair));
+  return { people: items.length, pairs, meanSilhouetteIoU: +(sum / pairs).toFixed(3), nearTwinPairs: twins, nearTwinOfPairs: `${twins}/${pairs}`, twinExamples: twinNames, outfits: kinds.size, hairStyles: hairs.size, meanHeightPx: +(items.reduce((s, o) => s + o.area, 0) / items.length).toFixed(0) };
 }
 
 // ---- draw_world.js ----
@@ -1704,7 +1932,7 @@ function drawSky(ctx, cw, ch, h, view, t) {
 // ---------- ground ----------
 const tileCls = t => (t === T.ROAD || t === T.BRIDGE ? 1 : t === T.WATER ? 2 : 0);
 function drawGround(ctx, view, sim, t, cull) {
-  const w = sim.world, ink = view.ink;
+  const w = sim.world, ink = view.ink, W = w.W, H = w.H;
   // earth slab (the "miniature" edge)
   const slab = 26 * view.zoom, sl = [view.p(0, H), view.p(W, H), [view.p(W, H)[0], view.p(W, H)[1] + slab], [view.p(0, H)[0], view.p(0, H)[1] + slab]];
   poly(ctx, sl, '#c98a56', view);
@@ -1748,19 +1976,18 @@ function drawGround(ctx, view, sim, t, cull) {
       if (nb(1, 0) !== cl) { ctx.moveTo(...b); ctx.lineTo(...c); } if (nb(0, 1) !== cl) { ctx.moveTo(...d); ctx.lineTo(...c); }
       if (nb(-1, 0) !== cl) { ctx.moveTo(...a); ctx.lineTo(...d); } if (nb(0, -1) !== cl) { ctx.moveTo(...a); ctx.lineTo(...b); }
       ctx.stroke();
-      if (tt === T.ROAD) { // lane marks
-        ctx.strokeStyle = C.paper; ctx.lineWidth = ink * 0.9; ctx.setLineDash([6 * view.zoom, 7 * view.zoom]);
-        const rd = (dx, dy) => w.tiles[(y + dy) * W + x + dx] === T.ROAD;
-        ctx.beginPath();
-        if (y > 0 && x > 0 && x < 29 && rd(0, -1) && !(x >= 14 && x <= 15 && false) && (y === 12 || y === 20 || y === 27)) { ctx.moveTo(...a); ctx.lineTo(...b); }
-        if (x === 15 || x === 25) { ctx.moveTo(...a); ctx.lineTo(...d); }
-        ctx.stroke(); ctx.setLineDash([]);
-      }
     }
   }
-  // crosswalks
-  ctx.strokeStyle = C.paper; ctx.lineWidth = ink * 1.1;
-  for (const [x, y, ox] of [[12, 11, 0], [16, 11, 0], [26, 11, 0], [12, 19, 0], [16, 19, 0]]) for (let k = 0; k < 2; k++) for (let s = 0.12; s < 1; s += 0.22) { const a = view.p(x + 0.18 + k * 0 + ox, y + s + k), b = view.p(x + 0.82 + ox, y + s + k); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+  // lane marks between intersections, then zebra crossings at every intersection (both come from the generator)
+  ctx.strokeStyle = C.paper; ctx.lineWidth = ink * 0.9; ctx.setLineDash([6 * view.zoom, 7 * view.zoom]); ctx.lineCap = 'butt';
+  for (const [x1, y1, x2, y2] of w.marks) { const p = view.p(x1, y1), q = view.p(x2, y2); if (cull(p, q, p, q)) continue; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); }
+  ctx.setLineDash([]); ctx.lineWidth = ink * 1.1;
+  for (const c of w.crosswalks) {
+    for (let s = 0.1; s < 2; s += 0.24) {
+      const a = c.o === 'v' ? view.p(c.x + 0.15, c.y + s) : view.p(c.x + s, c.y + 0.15), b = c.o === 'v' ? view.p(c.x + 0.85, c.y + s) : view.p(c.x + s, c.y + 0.85);
+      if (cull(a, b, a, b)) continue; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    }
+  }
 }
 
 // ---------- shadows (halftone, cast to the lower right) ----------
@@ -1887,7 +2114,7 @@ function drawRoof(ctx, view, sim, env, b, Hh) {
   if (b.kind === 'mill') return drawMillRoof(ctx, view, sim, env, b, Hh);
   // flat roof with parapet
   wpoly(ctx, view, [[x0, y0, Hh], [x1, y0, Hh], [x1, y1, Hh], [x0, y1, Hh]], C.paper, { lw: 1.3 });
-  wpoly(ctx, view, [[x0 + .1, y0 + .1, Hh], [x1 - .1, y0 + .1, Hh], [x1 - .1, y1 - .1, Hh], [x0 + .1, y1 - .1, Hh]], mix('#9fb6d8', b.accent, 0.1), { lw: 0.6 });
+  wpoly(ctx, view, [[x0 + .1, y0 + .1, Hh], [x1 - .1, y0 + .1, Hh], [x1 - .1, y1 - .1, Hh], [x0 + .1, y1 - .1, Hh]], mix(['#9fb6d8', '#c8b0d8', '#e8b8a0', '#a8d0b8', '#d8c890', '#b8b8c8', '#9ad0d8'][Math.floor(hash(b.seed, 7) * 7)], b.accent, 0.08), { lw: 0.6 });
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = ink * 0.5; ctx.beginPath();
   for (let xx = x0 + 0.3; xx < x1 - 0.1; xx += 0.25) { ctx.moveTo(...p(xx, y0 + .1, Hh)); ctx.lineTo(...p(xx, y1 - .1, Hh)); } ctx.stroke();
   const nUnits = 1 + Math.floor(hash(b.seed, 1) * 3);
@@ -1975,15 +2202,14 @@ function drawFountain(ctx, view, f, t) {
 }
 // Ambient traffic: purely visual, derived from sim time (no state).
 function trafficAt(sim, t) {
-  const out = [], m = sim.t + t;
-  const cars = [['main', 0, '#3d6b64'], ['main', 1, '#bb4d24'], ['main', 2, '#e0b24a'], ['elm', 0, '#5b6378'], ['elm', 1, '#ab554c'], ['oak', 0, '#3d6b64'], ['mill', 0, '#c9a14a']];
-  for (const [road, i, col] of cars) {
-    const sp = 0.16 + i * 0.01;
-    if (road === 'main') { const L = 33.5, e = i % 2 === 0; const u = ((m * sp + i * 9) % L); out.push({ x: e ? u - 1 : L - u - 1, y: e ? 12.3 : 11.1, dir: 'x', col, bus: i === 2 }); }
-    if (road === 'elm') { const L = 28, d = i % 2 === 0, u = ((m * sp + i * 11) % L); out.push({ x: d ? 15.3 : 14.1, y: d ? u - 1 : L - u - 1, dir: 'y', col }); }
-    if (road === 'oak') { const L = 30, u = ((m * sp + 7) % L); out.push({ x: L - u - 1, y: 19.1, dir: 'x', col }); }
-    if (road === 'mill') { const L = 11, u = ((m * sp + 3) % L); out.push({ x: 25.3, y: u - 1, dir: 'y', col }); }
-  }
+  const out = [], m = sim.t + t, w = sim.world, cols = ['#3fa59a', '#e0525a', '#f6c91c', '#5a6a86', '#e8788a', '#fb9045', '#3a78c8'];
+  w.roads.forEach((rd, ri) => {
+    const L = (rd.o === 'h' ? w.W : w.H) + 2, n = Math.max(1, Math.round(L / 18));
+    for (let i = 0; i < n; i++) {
+      const fwd = i % 2 === 0, sp = 0.15 + ((ri * 3 + i) % 5) * 0.012, u = ((m * sp + i * L / n + ri * 5) % L) - 1, v = fwd ? u : L - 2 - u, col = cols[(ri * 2 + i) % cols.length], bus = ri === 0 && i === 0;
+      if (rd.o === 'h') out.push({ x: v, y: rd.y + (fwd ? 1.3 : 0.1), dir: 'x', col, bus }); else out.push({ x: rd.x + (fwd ? 1.3 : 0.1), y: v, dir: 'y', col });
+    }
+  });
   return out;
 }
 function drawCar(ctx, view, c) {
@@ -2344,7 +2570,7 @@ class UI {
     document.querySelectorAll('.speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === this.g.speed));
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
     const zone = b ? b.zone : this.nearZone(p);
-    this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `Riverside Apts ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
+    this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     const sig = [this.state.selected, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
@@ -2359,7 +2585,7 @@ class UI {
   // ----- character customisation (Style Guide sheet) -----
   openCreator() {
     const p = this.sim.player;
-    this.cr = this.cr || { name: p.name, look: { ...p.look }, glasses: false, seed: this.g.seed };
+    this.cr = this.cr || { name: p.name, look: { ...p.look }, glasses: false, seed: this.g.seed, size: this.g.size };
     this.$('creator').classList.remove('hidden'); this.renderCreator();
   }
   crSet(spec) {
@@ -2368,6 +2594,7 @@ class UI {
     else if (k === 'jacket') L.jacket = v; else if (k === 'mouth') L.mouth = v; else if (k === 'beard') L.beard = v === 'none' ? null : v;
     else if (k === 'glasses') this.cr.glasses = v === '1';
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
+    else if (k === 'size') this.cr.size = v;
     else if (k === 'dice') this.cr.seed = Math.floor(Math.random() * 90000) + 1000;
     this.renderCreator(true);
   }
@@ -2394,6 +2621,7 @@ class UI {
       <div class="opt"><span>FACIAL HAIR</span><div class="sw-row">${['none', 'stache', 'beard'].map(b => sw('beard', b, b, null, (L.beard || 'none') === b)).join('')}</div></div>
       <div class="opt"><span>OUTFIT</span><div class="sw-row">${JACKET.map(s => sw('jacket', s, s, s, L.jacket === s)).join('')}${sw('glasses', c.glasses ? '0' : '1', 'Glasses', null, c.glasses)}</div></div>
       <div class="opt"><span>EXPRESSION</span><div class="sw-row">${MOUTH.map(([m, l]) => sw('mouth', m, l, null, (L.mouth || 'smile') === m)).join('')}</div></div>
+      <div class="opt"><span>WORLD SIZE</span><div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => sw('size', v, l, null, (c.size || 'small') === v)).join('')}</div></div>
       <div class="opt"><span>WORLD SEED</span><div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div></div>
       <div class="btns"><button class="btn" data-crgo="go">Start in Maplewood</button><button class="btn dim" data-crgo="cancel">Back</button></div></div></div>`;
     this.drawCrPreview();
@@ -2523,7 +2751,7 @@ class UI {
   property() {
     const sim = this.sim, p = sim.player, t = sim.t, d = new Date(Date.UTC(2026, 9, 13 + dayOf(t))), next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)), days = Math.round((next - d) / 864e5);
     const nb = sim.npcs.filter(n => n.home === p.home && n !== p);
-    return `<h3 style="margin:2px 0">Riverside Apts ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
+    return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(n.role || '')}</small></span></button>`).join('')}
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
@@ -2565,30 +2793,31 @@ const short = s => (s.length > 42 ? s.slice(0, 40) + '…' : s);
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
 class Game {
   constructor() {
-    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842;
+    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small';
     this.cmds = []; this.speed = 2; this.prevSpeed = 1; this.acc = 0; this.playing = false;
     this.cv = document.getElementById('cv');
     this.boot(this.seed);
     this.ui = new UI(this); this.ui.state.title = true;
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
-    document.getElementById('tpop').textContent = this.sim.npcs.length;
+    document.getElementById('tpop').textContent = this.sim.npcs.length; this.townCard();
     this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
   }
-  boot(seed, cmds = [], upto = null) {
-    this.seed = seed; this.sim = createSim(seed); this.cmds = [];
+  boot(seed, cmds = [], upto = null, size = this.size) {
+    this.seed = seed; this.size = size; this.sim = createSim(seed, { size }); this.cmds = [];
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
     const r = this.renderer; r.sim = this.sim;
-    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(15, 13); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = 0.78; }
+    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = this.size === 'large' ? 0.55 : 0.7; }
     else { r.follow = true; r.cam.z = r.cam.tz = 1.3; }
   }
   // every player input goes through exec(), so a save is just (seed, commands) and loading replays it
@@ -2617,14 +2846,17 @@ class Game {
     while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
   }
   hash() { return snapshotHash(this.sim); }
+  townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
-  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
     let s; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
     if (!s) { this.ui.toast('No save found.'); return false; }
-    this.boot(s.seed, s.cmds, s.t); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
+    this.boot(s.seed, s.cmds, s.t, s.size || 'small'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
-  newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); document.getElementById('tpop').textContent = this.sim.npcs.length; }
+  spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
+  spriteMetrics() { return spriteMetrics(this.sim); }
+  newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
     if (a === 'play' && !this.styled && !new URLSearchParams(location.search).has('play')) { this.ui.openCreator(); return; }
     if (a === 'play') { this.playing = true; this.ui.state.title = false; document.body.classList.add('playing'); this.speed = 1; const r = this.renderer; r.follow = true; r.cam.tz = 1.3; this.ui.renderNeeds(); this.ui.update(true); }
@@ -2633,7 +2865,7 @@ class Game {
     else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
   }
   startWithLook(cr) {
-    if (cr.seed && cr.seed !== this.seed) this.boot(cr.seed);
+    if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size);
     this.styled = true;
     this.exec({ k: 'look', look: cr.look, name: cr.name, glasses: cr.glasses });
     this.titleAction('play');
@@ -2642,7 +2874,7 @@ class Game {
   setting(s) {
     const r = this.renderer;
     if (s === 'save') this.save(); else if (s === 'load') this.load(); else if (s === 'new') this.newWorld();
-    else if (s === 'cam-city') { r.cam.tz = 0.7; r.follow = false; const [x, y] = r.view.p(15, 13); r.cam.x = x; r.cam.y = y + 20; }
+    else if (s === 'cam-city') { r.cam.tz = 0.7; r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 20; }
     else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
     else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }
     else if (s === 'follow') r.follow = !r.follow;
@@ -2690,7 +2922,7 @@ class Game {
       else if (k === 'f' || k === 'F') r.follow = !r.follow;
       else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
     });
-    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
+    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
   }
 }
 new Game();

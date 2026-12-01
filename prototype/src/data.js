@@ -32,6 +32,9 @@ export const KINDS = {
   clinic:  { title: 'Maplewood Clinic', hours: [8, 18], days: [1,2,3,4,5], sign: 'CLINIC' },
   school:  { title: 'Maplewood Elementary', hours: [8, 15], days: [1,2,3,4,5], sign: 'SCHOOL' },
   mill:    { title: 'Mill Works', hours: [6, 18], days: [1,2,3,4,5,6], sign: 'MILL WORKS' },
+  cafe:    { title: 'Corner Cafe', hours: [7, 17], days: [0,1,2,3,4,5,6], sign: 'CAFE', price: 6 },
+  bakery:  { title: 'Rise Bakery', hours: [6, 15], days: [1,2,3,4,5,6], sign: 'BAKERY', price: 5 },
+  hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
 
@@ -45,5 +48,8 @@ export const JOBS = {
   police: [['Chief',13],['Officer',10],['Officer',10]],
   clinic: [['Doctor',16],['Nurse',10],['Nurse',10]],
   school: [['Principal',11],['Teacher',9],['Teacher',9],['Teacher',9]],
+  cafe:   [['Owner',8],['Barista',5]],
+  bakery: [['Baker',7],['Assistant',5]],
+  hardware: [['Owner',8],['Clerk',5]],
   mill:   [['Foreman',11],['Worker',8],['Worker',8],['Worker',8],['Worker',8],['Worker',8],['Worker',8],['Worker',8]],
 };

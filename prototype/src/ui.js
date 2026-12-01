@@ -88,7 +88,7 @@ export class UI {
     document.querySelectorAll('.speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === this.g.speed));
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
     const zone = b ? b.zone : this.nearZone(p);
-    this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `Riverside Apts ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
+    this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     const sig = [this.state.selected, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
@@ -103,7 +103,7 @@ export class UI {
   // ----- character customisation (Style Guide sheet) -----
   openCreator() {
     const p = this.sim.player;
-    this.cr = this.cr || { name: p.name, look: { ...p.look }, glasses: false, seed: this.g.seed };
+    this.cr = this.cr || { name: p.name, look: { ...p.look }, glasses: false, seed: this.g.seed, size: this.g.size };
     this.$('creator').classList.remove('hidden'); this.renderCreator();
   }
   crSet(spec) {
@@ -112,6 +112,7 @@ export class UI {
     else if (k === 'jacket') L.jacket = v; else if (k === 'mouth') L.mouth = v; else if (k === 'beard') L.beard = v === 'none' ? null : v;
     else if (k === 'glasses') this.cr.glasses = v === '1';
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
+    else if (k === 'size') this.cr.size = v;
     else if (k === 'dice') this.cr.seed = Math.floor(Math.random() * 90000) + 1000;
     this.renderCreator(true);
   }
@@ -138,6 +139,7 @@ export class UI {
       <div class="opt"><span>FACIAL HAIR</span><div class="sw-row">${['none', 'stache', 'beard'].map(b => sw('beard', b, b, null, (L.beard || 'none') === b)).join('')}</div></div>
       <div class="opt"><span>OUTFIT</span><div class="sw-row">${JACKET.map(s => sw('jacket', s, s, s, L.jacket === s)).join('')}${sw('glasses', c.glasses ? '0' : '1', 'Glasses', null, c.glasses)}</div></div>
       <div class="opt"><span>EXPRESSION</span><div class="sw-row">${MOUTH.map(([m, l]) => sw('mouth', m, l, null, (L.mouth || 'smile') === m)).join('')}</div></div>
+      <div class="opt"><span>WORLD SIZE</span><div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => sw('size', v, l, null, (c.size || 'small') === v)).join('')}</div></div>
       <div class="opt"><span>WORLD SEED</span><div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div></div>
       <div class="btns"><button class="btn" data-crgo="go">Start in Maplewood</button><button class="btn dim" data-crgo="cancel">Back</button></div></div></div>`;
     this.drawCrPreview();
@@ -267,7 +269,7 @@ export class UI {
   property() {
     const sim = this.sim, p = sim.player, t = sim.t, d = new Date(Date.UTC(2026, 9, 13 + dayOf(t))), next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)), days = Math.round((next - d) / 864e5);
     const nb = sim.npcs.filter(n => n.home === p.home && n !== p);
-    return `<h3 style="margin:2px 0">Riverside Apts ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
+    return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(n.role || '')}</small></span></button>`).join('')}
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;

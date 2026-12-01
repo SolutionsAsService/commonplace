@@ -1,6 +1,6 @@
 import { C, mix, shade, hash, skyAt, darkness } from './theme.js';
 import { poly, wpoly, box, onFace, halftone, rr } from './iso.js';
-import { W, H, T } from './world.js';
+import { T } from './world.js';
 
 const FL = 30; // px per storey
 const TREE_COL = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
@@ -56,7 +56,7 @@ export function drawSky(ctx, cw, ch, h, view, t) {
 // ---------- ground ----------
 const tileCls = t => (t === T.ROAD || t === T.BRIDGE ? 1 : t === T.WATER ? 2 : 0);
 export function drawGround(ctx, view, sim, t, cull) {
-  const w = sim.world, ink = view.ink;
+  const w = sim.world, ink = view.ink, W = w.W, H = w.H;
   // earth slab (the "miniature" edge)
   const slab = 26 * view.zoom, sl = [view.p(0, H), view.p(W, H), [view.p(W, H)[0], view.p(W, H)[1] + slab], [view.p(0, H)[0], view.p(0, H)[1] + slab]];
   poly(ctx, sl, '#c98a56', view);
@@ -100,19 +100,18 @@ export function drawGround(ctx, view, sim, t, cull) {
       if (nb(1, 0) !== cl) { ctx.moveTo(...b); ctx.lineTo(...c); } if (nb(0, 1) !== cl) { ctx.moveTo(...d); ctx.lineTo(...c); }
       if (nb(-1, 0) !== cl) { ctx.moveTo(...a); ctx.lineTo(...d); } if (nb(0, -1) !== cl) { ctx.moveTo(...a); ctx.lineTo(...b); }
       ctx.stroke();
-      if (tt === T.ROAD) { // lane marks
-        ctx.strokeStyle = C.paper; ctx.lineWidth = ink * 0.9; ctx.setLineDash([6 * view.zoom, 7 * view.zoom]);
-        const rd = (dx, dy) => w.tiles[(y + dy) * W + x + dx] === T.ROAD;
-        ctx.beginPath();
-        if (y > 0 && x > 0 && x < 29 && rd(0, -1) && !(x >= 14 && x <= 15 && false) && (y === 12 || y === 20 || y === 27)) { ctx.moveTo(...a); ctx.lineTo(...b); }
-        if (x === 15 || x === 25) { ctx.moveTo(...a); ctx.lineTo(...d); }
-        ctx.stroke(); ctx.setLineDash([]);
-      }
     }
   }
-  // crosswalks
-  ctx.strokeStyle = C.paper; ctx.lineWidth = ink * 1.1;
-  for (const [x, y, ox] of [[12, 11, 0], [16, 11, 0], [26, 11, 0], [12, 19, 0], [16, 19, 0]]) for (let k = 0; k < 2; k++) for (let s = 0.12; s < 1; s += 0.22) { const a = view.p(x + 0.18 + k * 0 + ox, y + s + k), b = view.p(x + 0.82 + ox, y + s + k); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+  // lane marks between intersections, then zebra crossings at every intersection (both come from the generator)
+  ctx.strokeStyle = C.paper; ctx.lineWidth = ink * 0.9; ctx.setLineDash([6 * view.zoom, 7 * view.zoom]); ctx.lineCap = 'butt';
+  for (const [x1, y1, x2, y2] of w.marks) { const p = view.p(x1, y1), q = view.p(x2, y2); if (cull(p, q, p, q)) continue; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); }
+  ctx.setLineDash([]); ctx.lineWidth = ink * 1.1;
+  for (const c of w.crosswalks) {
+    for (let s = 0.1; s < 2; s += 0.24) {
+      const a = c.o === 'v' ? view.p(c.x + 0.15, c.y + s) : view.p(c.x + s, c.y + 0.15), b = c.o === 'v' ? view.p(c.x + 0.85, c.y + s) : view.p(c.x + s, c.y + 0.85);
+      if (cull(a, b, a, b)) continue; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    }
+  }
 }
 
 // ---------- shadows (halftone, cast to the lower right) ----------
@@ -239,7 +238,7 @@ function drawRoof(ctx, view, sim, env, b, Hh) {
   if (b.kind === 'mill') return drawMillRoof(ctx, view, sim, env, b, Hh);
   // flat roof with parapet
   wpoly(ctx, view, [[x0, y0, Hh], [x1, y0, Hh], [x1, y1, Hh], [x0, y1, Hh]], C.paper, { lw: 1.3 });
-  wpoly(ctx, view, [[x0 + .1, y0 + .1, Hh], [x1 - .1, y0 + .1, Hh], [x1 - .1, y1 - .1, Hh], [x0 + .1, y1 - .1, Hh]], mix('#9fb6d8', b.accent, 0.1), { lw: 0.6 });
+  wpoly(ctx, view, [[x0 + .1, y0 + .1, Hh], [x1 - .1, y0 + .1, Hh], [x1 - .1, y1 - .1, Hh], [x0 + .1, y1 - .1, Hh]], mix(['#9fb6d8', '#c8b0d8', '#e8b8a0', '#a8d0b8', '#d8c890', '#b8b8c8', '#9ad0d8'][Math.floor(hash(b.seed, 7) * 7)], b.accent, 0.08), { lw: 0.6 });
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = ink * 0.5; ctx.beginPath();
   for (let xx = x0 + 0.3; xx < x1 - 0.1; xx += 0.25) { ctx.moveTo(...p(xx, y0 + .1, Hh)); ctx.lineTo(...p(xx, y1 - .1, Hh)); } ctx.stroke();
   const nUnits = 1 + Math.floor(hash(b.seed, 1) * 3);
@@ -327,15 +326,14 @@ export function drawFountain(ctx, view, f, t) {
 }
 // Ambient traffic: purely visual, derived from sim time (no state).
 export function trafficAt(sim, t) {
-  const out = [], m = sim.t + t;
-  const cars = [['main', 0, '#3d6b64'], ['main', 1, '#bb4d24'], ['main', 2, '#e0b24a'], ['elm', 0, '#5b6378'], ['elm', 1, '#ab554c'], ['oak', 0, '#3d6b64'], ['mill', 0, '#c9a14a']];
-  for (const [road, i, col] of cars) {
-    const sp = 0.16 + i * 0.01;
-    if (road === 'main') { const L = 33.5, e = i % 2 === 0; const u = ((m * sp + i * 9) % L); out.push({ x: e ? u - 1 : L - u - 1, y: e ? 12.3 : 11.1, dir: 'x', col, bus: i === 2 }); }
-    if (road === 'elm') { const L = 28, d = i % 2 === 0, u = ((m * sp + i * 11) % L); out.push({ x: d ? 15.3 : 14.1, y: d ? u - 1 : L - u - 1, dir: 'y', col }); }
-    if (road === 'oak') { const L = 30, u = ((m * sp + 7) % L); out.push({ x: L - u - 1, y: 19.1, dir: 'x', col }); }
-    if (road === 'mill') { const L = 11, u = ((m * sp + 3) % L); out.push({ x: 25.3, y: u - 1, dir: 'y', col }); }
-  }
+  const out = [], m = sim.t + t, w = sim.world, cols = ['#3fa59a', '#e0525a', '#f6c91c', '#5a6a86', '#e8788a', '#fb9045', '#3a78c8'];
+  w.roads.forEach((rd, ri) => {
+    const L = (rd.o === 'h' ? w.W : w.H) + 2, n = Math.max(1, Math.round(L / 18));
+    for (let i = 0; i < n; i++) {
+      const fwd = i % 2 === 0, sp = 0.15 + ((ri * 3 + i) % 5) * 0.012, u = ((m * sp + i * L / n + ri * 5) % L) - 1, v = fwd ? u : L - 2 - u, col = cols[(ri * 2 + i) % cols.length], bus = ri === 0 && i === 0;
+      if (rd.o === 'h') out.push({ x: v, y: rd.y + (fwd ? 1.3 : 0.1), dir: 'x', col, bus }); else out.push({ x: rd.x + (fwd ? 1.3 : 0.1), y: v, dir: 'y', col });
+    }
+  });
   return out;
 }
 export function drawCar(ctx, view, c) {

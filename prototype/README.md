@@ -1,6 +1,6 @@
 # Commonplace: Maplewood vertical slice
 
-One town, 58 people, one afternoon that turns into a story. Open **`dist/commonplace.html`** in any modern browser (double-click, no server). Or `python3 -m http.server` here and open `index.html`.
+A generated town (Hamlet 32, Small town 58 to 70, Large town 116 people), one afternoon that turns into a story. Open **`dist/commonplace.html`** in any modern browser (double-click, no server). Or `python3 -m http.server` here and open `index.html`.
 
 You choose your look (the customiser from the Style Guide sheet: body, skin, hair, hair colour, eyes, facial hair, outfit, glasses, expression, name, world seed); the default is Evelyn Carter, freelance journalist, in Riverside Apts #3B at 4:27 PM on Tuesday 14 October (the hour of the concept art). Your housemate Theo is home. The town outside is already living.
 
@@ -22,15 +22,23 @@ Things worth trying: ask people about work; hear a rumour; ask a second person a
 
 ## Proofs (all run under Node, no browser)
 ```
+node tools/worldpreview.mjs /tmp/wp 20   # generator PNGs + stats table over 20 seeds per size
+node tools/sizes.mjs 4         # generation, validation and a 2-day run per size
 node tools/headless.mjs 7      # determinism, liveness, balance, rumours, uneven knowledge
 node tools/scenario.mjs        # player journalism chain, player crime chain, emergence without input
 node tools/build.mjs           # rebuild dist/commonplace.html
 ```
 Saving stores the seed plus your commands; loading replays them (the sim is deterministic).
 
+## World generation
+`src/world.js` `genWorld(seed, size)`: river with bridges, street grid, zoned blocks, parks, a founders' plaza, buildings planned per row (required institutions first, then zone fillers, housing topped up to the population), trees, lamps, crosswalks, a forest border, validated (retry up to 12 seeds). `?size=hamlet|small|large&seed=N` in the URL, or the World size row in the character customiser.
+
+## People
+Twelve outfits chosen by role (police uniform and cap, doctor coat, nurse scrubs, diner apron, mill hi-vis vest, suit and tie, cardigan, dress, student pack, kid, hoodie, casual), nine hairstyles, hats, glasses, beards, five expressions, a walk cycle and a back view.
+
 ## Look
 v2 follows `design/Commonplace_ Style Guide.png`: bright, cream and orange, chibi people, flat cel shading, rounded panels.
 [THEME.md](THEME.md) and [theme.json](theme.json) hold the rules (T1 to T9), the palette and the measured gap to the concept art. Screenshots are in [shots/](shots/). The theme tool is `gdada-find-gaming-theme` in the DADA repository.
 
 ## Scope against the design docs
-Done: §25 first playable (50 to 100 autonomous people, the player verbs, emergent situations), §13 decision layers, memory, rumour, §21 determinism and fixed ticks, §10 interior view, §7 and §8 art direction at one neighbourhood-set scale. Not done: Godot/Rust/Lua/Prolog stack, procedural world sizes, editor, mods, weather, audio, character creation, career applications, property purchase. See [GDADA-LOG.md](GDADA-LOG.md).
+Done: §25 first playable (50 to 100 autonomous people, the player verbs, emergent situations), §13 decision layers, memory, rumour, §21 determinism and fixed ticks, §10 interior view, §7 and §8 art direction at one neighbourhood-set scale. Not done: Godot/Rust/Lua/Prolog stack, world themes, history generation, editor, mods, weather, audio, character creation, career applications, property purchase. See [GDADA-LOG.md](GDADA-LOG.md).

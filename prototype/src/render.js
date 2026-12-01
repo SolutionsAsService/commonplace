@@ -1,6 +1,6 @@
 import { C, mix, hash, darkness, skyAt } from './theme.js';
 import { View, poly } from './iso.js';
-import { W, H, T } from './world.js';
+import { T } from './world.js';
 import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawFountain, drawCar, trafficAt } from './draw_world.js';
 import { drawPerson, drawBubble, drawChip } from './draw_people.js';
 import { drawInterior } from './draw_interior.js';

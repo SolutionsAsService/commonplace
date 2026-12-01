@@ -23,6 +23,9 @@ Frontier at stop (v2 additions: sheet gaps in saturation, warmth and detail; Wor
 
 | D12 | **Style change (owner, 30 Nov):** adopt the Style Guide sheet's bright storybook look: new palette, halftone off, chibi people, rounded panels, green interior backdrop | owner words "make art look more like this pic"; sheet added to `design/` | sheet ink 0.161 / warm 0.592 / L 0.655 / S 0.549 / edge 0.192; build 0.051 / 0.390 / 0.583 / 0.413 / 0.082: not a match yet |
 | D13 | **Next slice:** character customisation from the sheet (name, body, skin, hair, hair colour, eyes, facial hair, outfit, glasses, expression, world seed) as a `look` command so saves still replay | Style Guide "Character customization" panel | `check` replay unchanged; headless 7/7, scenarios 0 failures |
+| D14 | **Procedural towns** (owner: "city generation need lots of fixing"): replace the fixed 36x28 layout with `genWorld(seed, size)`: meandering river with bridges, an evenly spaced street grid with a bottom street, blocks zoned by distance from Main St (founders, downtown, riverside, millrace, oldtown, larkspur), parks, a plaza lane for the hall, rows planned kind by kind and laid out densely, a housing top-up, trees, lamps, crosswalks and lane marks at every intersection, a forest border, retry on validation failure | world-design §5 generation sequence; gdada-procgen rules 1, 6, 9, 11 | preview PNGs read first; sweep: hamlet/small/large 20 of 20 seeds valid; `validate` checks required kinds, overlaps, every door reachable from the hall (A* returns null, never approximates), housing >= pop |
+| D15 | **People sprites** (owner: "good people sprites ... need fixing"): new chibi renderer with role outfits (uniform, coat, scrubs, apron, overall, suit, cardigan, dress, student, kid, hoodie), shoes, hands, ears, bangs, back hair, hats, glasses, walk cycle, back view when walking up-screen | Style Guide sheet; gdada-sprite-quality rubric | `spritelab.js`: contact sheet at 3x and game zoom; silhouette near-twins 136/1653 -> 75/1653 (4.5%) after body-width, height and hat variation; 12 outfits, 9 hair styles |
+| D16 | Bubbles kept, no plumbob (owner: "No keep bubble") | owner | T9 stands |
 
 ## 3. Panel Reports
 **R1 (one independent critic, comics/graphic-novel doctrine: Moebius, Mignola, Eisner).** Score 5/10 against the concept art. Mismatches: M1 no spotted blacks or line hierarchy; M2 dead plum roofs; M3 colour collapsed to brown; M4 night windows all equal, no hero storefront; M5 empty interiors. Rules broken: T1, T2 partly; T4/T5 sign size and lighthouse; T6 weak; T3, T7, T8, T9 hold. Kept: the cutaway, the plates. Full text: [panel/R1-art-critic.md](panel/R1-art-critic.md).
@@ -35,6 +38,7 @@ Resolutions
 | Critic: M1 line hierarchy | DEFERRED (F2) |
 | Critic: M5 empty interiors | DEFERRED (F3) |
 Note: R1 judged the v1 dusk look; v2 has had no independent panel.
+R1 judged v1 only. Neither v2 nor v3 (generator and sprites) has had an independent panel; the sprite lab's own numbers are the only check on the sprites, and they are self-measured.
 Only one seat sat; the full DADA panel (one subagent per literary reference) was **not** convened. The run is not panel-compliant.
 
 ## 4. Anchor Ledger
@@ -48,7 +52,8 @@ Only one seat sat; the full DADA panel (one subagent per literary reference) was
 | §7 business | partial (newsletter, shop revenue) |
 | §16 Prolog logic engine | not built |
 | world-design §2 to §6 sizes, generation | not built; one preset |
-| §7 to §10 art, camera | built at one-town scale; camera is not rotatable |
+| §2 to §6 world sizes, neighbourhood generation, generation sequence (steps 1 to 11) | **built (v3)**: Hamlet, Small Town, Large Town from a seed; steps 12 to 17 (households, population, jobs, relationships, history) were already built in `people.js`; no history generation, no world themes (coastal, desert...), no editor |
+| §7 to §10 art, camera | built; camera is not rotatable |
 | §14 interior | built (10 room sets) |
 
 ## 5. Compliance Check

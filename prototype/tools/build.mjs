@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const order = ['rng', 'data', 'theme', 'iso', 'world', 'state', 'interiors', 'people', 'social', 'sim', 'player', 'draw_people', 'draw_world', 'draw_interior', 'render', 'ui', 'main'];
+const order = ['rng', 'data', 'theme', 'iso', 'world', 'state', 'interiors', 'people', 'social', 'sim', 'player', 'draw_people', 'spritelab', 'draw_world', 'draw_interior', 'render', 'ui', 'main'];
 let js = '';
 for (const m of order) {
   let s = readFileSync(join(root, 'src', m + '.js'), 'utf8');

@@ -3,31 +3,32 @@ import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, pub
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { hourOf } from './state.js';
+import { spriteSheet, spriteMetrics } from './spritelab.js';
 
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
 class Game {
   constructor() {
-    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842;
+    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small';
     this.cmds = []; this.speed = 2; this.prevSpeed = 1; this.acc = 0; this.playing = false;
     this.cv = document.getElementById('cv');
     this.boot(this.seed);
     this.ui = new UI(this); this.ui.state.title = true;
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
-    document.getElementById('tpop').textContent = this.sim.npcs.length;
+    document.getElementById('tpop').textContent = this.sim.npcs.length; this.townCard();
     this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
   }
-  boot(seed, cmds = [], upto = null) {
-    this.seed = seed; this.sim = createSim(seed); this.cmds = [];
+  boot(seed, cmds = [], upto = null, size = this.size) {
+    this.seed = seed; this.size = size; this.sim = createSim(seed, { size }); this.cmds = [];
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
     const r = this.renderer; r.sim = this.sim;
-    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(15, 13); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = 0.78; }
+    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = this.size === 'large' ? 0.55 : 0.7; }
     else { r.follow = true; r.cam.z = r.cam.tz = 1.3; }
   }
   // every player input goes through exec(), so a save is just (seed, commands) and loading replays it
@@ -56,14 +57,17 @@ class Game {
     while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
   }
   hash() { return snapshotHash(this.sim); }
+  townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
-  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
     let s; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
     if (!s) { this.ui.toast('No save found.'); return false; }
-    this.boot(s.seed, s.cmds, s.t); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
+    this.boot(s.seed, s.cmds, s.t, s.size || 'small'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
-  newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); document.getElementById('tpop').textContent = this.sim.npcs.length; }
+  spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
+  spriteMetrics() { return spriteMetrics(this.sim); }
+  newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
     if (a === 'play' && !this.styled && !new URLSearchParams(location.search).has('play')) { this.ui.openCreator(); return; }
     if (a === 'play') { this.playing = true; this.ui.state.title = false; document.body.classList.add('playing'); this.speed = 1; const r = this.renderer; r.follow = true; r.cam.tz = 1.3; this.ui.renderNeeds(); this.ui.update(true); }
@@ -72,7 +76,7 @@ class Game {
     else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
   }
   startWithLook(cr) {
-    if (cr.seed && cr.seed !== this.seed) this.boot(cr.seed);
+    if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size);
     this.styled = true;
     this.exec({ k: 'look', look: cr.look, name: cr.name, glasses: cr.glasses });
     this.titleAction('play');
@@ -81,7 +85,7 @@ class Game {
   setting(s) {
     const r = this.renderer;
     if (s === 'save') this.save(); else if (s === 'load') this.load(); else if (s === 'new') this.newWorld();
-    else if (s === 'cam-city') { r.cam.tz = 0.7; r.follow = false; const [x, y] = r.view.p(15, 13); r.cam.x = x; r.cam.y = y + 20; }
+    else if (s === 'cam-city') { r.cam.tz = 0.7; r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 20; }
     else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
     else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }
     else if (s === 'follow') r.follow = !r.follow;
@@ -129,7 +133,7 @@ class Game {
       else if (k === 'f' || k === 'F') r.follow = !r.follow;
       else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
     });
-    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
+    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
   }
 }
 new Game();
