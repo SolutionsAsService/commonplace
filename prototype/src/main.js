@@ -3,6 +3,7 @@ import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, pub
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { hourOf } from './state.js';
+import { petAction } from './pets.js';
 import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
 
 const MS = [0, 230, 110, 40];
@@ -28,7 +29,7 @@ class Game {
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
     const r = this.renderer; r.sim = this.sim;
-    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = this.size === 'large' ? 0.55 : 0.7; }
+    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = ({ large: 0.55, city: 0.42, metropolis: 0.32 })[this.size] || 0.7; }
     else { r.follow = true; r.cam.z = r.cam.tz = 1.3; }
   }
   // every player input goes through exec(), so a save is just (seed, commands) and loading replays it
@@ -50,6 +51,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
+      case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
     }
   }
   replay(cmds, upto) {
@@ -58,7 +60,7 @@ class Game {
     while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
   }
   hash() { return snapshotHash(this.sim); }
-  townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
+  townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
   save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
@@ -82,6 +84,7 @@ class Game {
     if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size);
     this.styled = true;
     this.exec({ k: 'look', look: cr.look, name: cr.name });
+    if (cr.pet && cr.pet !== 'none') this.exec({ k: 'pet', what: 'starter', id: cr.pet, extra: cr.petName });
     this.titleAction('play');
   }
   camera(a) {
@@ -105,7 +108,7 @@ class Game {
     const dt = Math.min(250, now - this.last); this.last = now;
     const ms = MS[this.speed]; let alpha = 1;
     if (ms) { this.acc += dt; let n = 0; while (this.acc >= ms && n < 40) { this.acc -= ms; tick(this.sim); n++; } if (n >= 40) this.acc = 0; alpha = Math.min(1, this.acc / ms); }
-    this.renderer.frame(now, alpha, this.ui.state);
+    this.renderer.frame(now, alpha, this.ui.state); this.renderer.tune(dt, now);
     if (!this._u || now - this._u > 140) { this._u = now; this.ui.update(); }
     requestAnimationFrame(t => this.loop(t));
   }
@@ -116,13 +119,14 @@ class Game {
     cv.addEventListener('pointermove', e => {
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
-      ui.state.hover = h.type === 'npc' ? h.id : null; ui.state.hoverBld = h.type === 'bld' && this.playing ? h.id : null; ui.state.hoverExit = h.type === 'exit';
+      ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && this.playing ? h.id : null; ui.state.hoverExit = h.type === 'exit';
       cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
       const d = drag; drag = null; if (!d || d.moved || !this.playing || d.btn > 0) return;
       const [x, y] = pos(e), h = r.pick(x, y), p = this.sim.player;
-      if (h.type === 'npc') { ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
+      if (h.type === 'pet') { ui.state.selPet = h.id; ui.state.selected = null; ui.renderActions(true); }
+      else if (h.type === 'npc') { ui.state.selPet = null; ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
       else if (h.type === 'self') { ui.state.selected = null; ui.renderActions(true); }
       else if (h.type === 'bld' && ui.state.xrayMode) { ui.state.xray = ui.state.xray === h.id ? null : h.id; ui.update(true); }
       else if (h.type === 'bld') { r.follow = true; this.exec({ k: 'enter', bid: h.id }); ui.state.selected = null; }

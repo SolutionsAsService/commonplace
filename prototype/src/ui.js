@@ -6,6 +6,7 @@ import { isOpen } from './sim.js';
 import { storyValue } from './player.js';
 import { SKILLS, vacancies, odds, canStartShift, JOB_REQ } from './career.js';
 import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
+import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { SKINS, HAIR_COLS, EYE_COLS, CLOTH_COLS, HAIR_STYLES, FACE_SHAPES, EYE_SHAPES, BROWS, NOSES, MOUTHS, FACIAL, GLASSES, HATS, EARRINGS, NECK, BAGS, SHOES, BOTTOMS, SLEEVES, OUTFIT_LIST, BODIES, defaultLook, randomLook } from './looks.js';
 
 const ICON = {
@@ -36,7 +37,7 @@ function relLabel(r, n) { if (!r) return 'Stranger'; if (r.state === 'married') 
 
 export class UI {
   constructor(game) {
-    this.g = game; this.state = { selected: null, hover: null, hoverBld: null, hoverExit: false }; this.tab = 'life'; this.person = null; this.more = false; this.sig = ''; this.lastEv = 0; this.lastPanel = -1; this.lastNeeds = 0;
+    this.g = game; this.state = { selected: null, selPet: null, hover: null, hoverBld: null, hoverExit: false }; this.tab = 'life'; this.person = null; this.more = false; this.sig = ''; this.lastEv = 0; this.lastPanel = -1; this.lastNeeds = 0;
     this.$ = id => document.getElementById(id);
     this.buildTabs(); this.bind();
   }
@@ -46,8 +47,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet]'); if (!t) return;
       const d = t.dataset;
+      if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
       if (d.cam) { this.g.camera(d.cam); return; }
       if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
       if (d.cr) { this.crSet(d.cr); return; }
@@ -73,7 +75,7 @@ export class UI {
       case 'leave': g.exec({ k: 'exit' }); break;
       case 'xenter': { const id = this.state.xray; this.state.xray = null; this.state.xrayMode = false; g.camera('none'); g.renderer.follow = true; g.exec({ k: 'enter', bid: id }); break; }
       case 'xclose': this.state.xray = null; this.update(true); break;
-      case 'select': this.state.selected = null; this.person = null; this.renderActions(true); break;
+      case 'select': this.state.selPet = null; this.state.selected = null; this.person = null; this.renderActions(true); break;
     }
     this.renderNeeds(true);
   }
@@ -97,7 +99,7 @@ export class UI {
     this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     this.renderXray();
-    const sig = [this.state.selected, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
+    const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
@@ -121,6 +123,7 @@ export class UI {
     else if (k === 'walk') c.walk = !c.walk;
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
     else if (k === 'size') c.size = v;
+    else if (k === 'pet') c.pet = v;
     else if (k === 'dice') c.seed = Math.floor(Math.random() * 90000) + 1000;
     else if (k === 'rand') { c.look = { ...c.look, ...randomLook({ next: Math.random }, Math.random() < 0.5 ? 'f' : 'm', 28), outfit: L.outfit, h: 1, wide: 1 }; }
     else if (k === 'reset') c.look = { ...defaultLook(), ...this.sim.player.look };
@@ -133,12 +136,13 @@ export class UI {
   crSaved() { try { return JSON.parse(localStorage.getItem('commonplace.looks') || '[]'); } catch (e) { return []; } }
   crGo(w) {
     if (w === 'cancel') { this.$('creator').classList.add('hidden'); clearInterval(this._crT); return; }
+    const pn = this.$('crpet'); if (pn) this.cr.petName = pn.value;
     const nm = this.$('crname'), sd = this.$('crseed'); if (nm) this.cr.name = nm.value; if (sd && sd.value) this.cr.seed = Math.max(1, Math.floor(+sd.value) || this.g.seed);
     this.$('creator').classList.add('hidden'); clearInterval(this._crT); this.g.startWithLook(this.cr);
   }
   renderCreator(keep) {
     const c = this.cr, L = c.look, el = this.$('creator');
-    if (keep) { const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
+    if (keep) { const pn = this.$('crpet'); if (pn) c.petName = pn.value; const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
     const on = (a, b) => a === b;
     const choice = (key, list) => `<div class="sw-row">${list.map(([id, lab]) => `<button class="sw-b ${on(L[key] ?? list[0][0], id) ? 'on' : ''}" data-cr="${key}:${id}" aria-pressed="${on(L[key] ?? list[0][0], id)}">${lab}</button>`).join('')}</div>`;
     const color = (key, list, extra) => `<div class="sw-row">${extra === 'none' ? `<button class="sw-b ${!L[key] ? 'on' : ''}" data-cr="${key}:none">None</button>` : ''}${list.map(s => `<button class="sw-b sw-c ${L[key] === s ? 'on' : ''}" style="background:${s}" data-cr="${key}:${s}" aria-label="${key} ${s}"></button>`).join('')}<input class="crcolor" type="color" data-key="${key}" value="${/^#[0-9a-f]{6}$/i.test(L[key] || '') ? L[key] : '#888888'}" aria-label="Custom ${key} colour" title="Any colour"></div>`;
@@ -151,7 +155,7 @@ export class UI {
       body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
       outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
       extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
-      world: () => row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
+      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
     };
     const saved = this.crSaved();
     el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div class="crside"><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas>
@@ -198,6 +202,13 @@ export class UI {
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
     let h = '';
     const btn = (cmd, cls, ico, label, extra = '', dis = false, small = '') => `<button class="act" data-cmd="${cmd}" ${extra} ${dis ? 'disabled' : ''}><span aria-hidden="true">${ico}</span>${esc(label)}${small ? `<small>${esc(small)}</small>` : ''}</button>`;
+    const pe = this.state.selPet != null ? sim.pets[this.state.selPet] : null;
+    if (pe && !pe.away) {
+      const mine = pe.owner === p.id, own = pe.owner != null ? sim.byId[pe.owner] : null, at = p.in != null ? sim.world.bldgs[p.in] : null;
+      el.innerHTML = `<h3>${esc(pe.name)}</h3><p class="hint">${esc(PET_KINDS[pe.kind].label)} · ${mine ? 'yours' : own ? esc(first(own.name)) + "'s" : 'stray'} · food ${Math.round(pe.needs.food)} · play ${Math.round(pe.needs.play)}</p>` +
+        btn('pet', '', '🤚', 'Pet them', `data-pet="pet:${pe.id}"`) + btn('pet', '', '🎾', 'Play', `data-pet="play:${pe.id}"`) + (mine ? btn('pet', '', '🍖', 'Feed', `data-pet="feed:${pe.id}"`, false, '$3') + (at && at.kind === 'clinic' ? btn('pet', '', '💉', 'Vet check-up', `data-pet="vet:${pe.id}"`, false, '$40') : '') : '') + `<button class="act" data-cmd="select">✕ Deselect</button>`;
+      return;
+    }
     if (p.arrested) { el.innerHTML = '<h3>In custody</h3><p class="hint">You are being held at Maplewood PD. Time passes until release.</p>'; return; }
     if (sel && sel !== p) {
       const r = rel(p, sel, false);
@@ -283,6 +294,13 @@ export class UI {
       ${this.romanceBlock(n)}
       <div class="sec">What they remember about you</div>${mems.length ? mems.map(m => `<div class="ev"><time>${fmtDate(m.t)} ${fmtTime(m.t)}</time>${esc(m.text)}</div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
   }
+  petsBlock() {
+    const sim = this.sim, p = sim.player, mine = petsOf(sim, p), sh = adoptionBuilding(sim), here = p.in != null && sim.world.bldgs[p.in] === sh;
+    const bar = (l, v, c) => `<div class="meter"><span>${l}</span><div class="bar"><i style="width:${Math.round(v)}%;--c1:${c}"></i></div><b>${Math.round(v)}</b></div>`;
+    let h = '<div class="sec">Your pets</div>' + (mine.length ? mine.map(x => `<div class="lead"><p>${esc(x.name)} <small>(${esc(PET_KINDS[x.kind].label)})</small></p>${bar('Food', x.needs.food, '#e0b24a')}${bar('Play', x.needs.play, '#3fa59a')}${bar('Rest', x.needs.rest, '#8a7ad6')}<div class="btns"><button class="btn" data-pet="feed:${x.id}">Feed $3</button><button class="btn dim" data-pet="play:${x.id}">Play</button><button class="btn dim" data-pet="pet:${x.id}">Pet</button></div></div>`).join('') : '<p class="hint">No pets yet. A pet gives you something to talk about with strangers and a reason to walk. Forget to feed one for two days and it runs away.</p>');
+    h += `<div class="sec">${esc(sh ? (sh.name || sh.title) : 'Adoption')} (${sim.shelter.length} animals)</div>` + sim.shelter.map((a, i) => `<div class="row" style="cursor:default"><span class="sw" style="background:${a.look.coat}"></span><span><b>${esc(a.name)}</b><small>${esc(PET_KINDS[a.kind].label)}</small></span><span class="r"><button class="btn" data-pet="adopt:${i}" ${here ? '' : 'disabled title="Go to the shelter first"'}>Adopt $${a.fee}</button></span></div>`).join('') + (here ? '' : '<p class="hint">Visit the shelter to adopt (the clinic is used where a town has no shelter).</p>');
+    return h;
+  }
   romanceBlock(n) {
     const sim = this.sim, p = sim.player;
     if (n.age < 18 || n === p) return '';
@@ -329,6 +347,7 @@ export class UI {
     return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(n.role || '')}</small></span></button>`).join('')}
+      ${this.petsBlock()}
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
   }
   business() {

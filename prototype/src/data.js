@@ -15,6 +15,7 @@ export const ZONES = {
   riverside: { name: 'Riverside',       a: '#3a78c8', b: '#e8788a', wall: ['#8fb4e0','#b5a0d8','#e8a0b8','#7fc6c0'] },
   millrace:  { name: 'Millrace',        a: '#5b6aa8', b: '#f0a030', wall: ['#9aa6c0','#b8a89a','#8fa0b8'] },
   oldtown:   { name: 'Old Town',        a: '#e0525a', b: '#f6c91c', wall: ['#f2c48a','#f0a8a0','#a8cce8','#f4dc8a','#b8dca0'] },
+  core:      { name: 'Core',            a: '#3a78c8', b: '#7fc6c0', wall: ['#8fb4d8','#9fd0e8','#a8c8e8','#7fc6c0'] },
   larkspur:  { name: 'Larkspur',        a: '#3fa59a', b: '#e8788a', wall: ['#f6d49a','#cfe6a8','#f4b8b0'] },
 };
 
@@ -35,6 +36,10 @@ export const KINDS = {
   cafe:    { title: 'Corner Cafe', hours: [7, 17], days: [0,1,2,3,4,5,6], sign: 'CAFE', price: 6 },
   bakery:  { title: 'Rise Bakery', hours: [6, 15], days: [1,2,3,4,5,6], sign: 'BAKERY', price: 5 },
   hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE' },
+  tower:   { title: 'Office Tower', hours: [8, 19], days: [1,2,3,4,5], sign: null },
+  hotel:   { title: 'Grand Hotel', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: null, price: 60 },
+  bank:    { title: 'First Bank', hours: [9, 17], days: [1,2,3,4,5], sign: null },
+  shelter: { title: 'Animal Shelter', hours: [9, 17], days: [1,2,3,4,5,6], sign: 'SHELTER' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
 
@@ -48,6 +53,10 @@ export const JOBS = {
   police: [['Chief',13],['Officer',10],['Officer',10]],
   clinic: [['Doctor',16],['Nurse',10],['Nurse',10]],
   school: [['Principal',11],['Teacher',9],['Teacher',9],['Teacher',9]],
+  tower:  [['Analyst',14],['Analyst',14],['Analyst',14],['Accountant',13],['Accountant',13],['Receptionist',10],['Receptionist',10],['Manager',22]],
+  hotel:  [['Concierge',10],['Housekeeper',7],['Housekeeper',7],['Housekeeper',7],['Manager',15]],
+  bank:   [['Teller',11],['Teller',11],['Loan officer',17],['Manager',24]],
+  shelter: [['Keeper',7],['Vet tech',9]],
   cafe:   [['Owner',8],['Barista',5]],
   bakery: [['Baker',7],['Assistant',5]],
   hardware: [['Owner',8],['Clerk',5]],

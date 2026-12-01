@@ -3,6 +3,7 @@ import { poly, wpoly, box, halftone, rr } from './iso.js';
 import { IW, IH, layout } from './interiors.js';
 import { drawPerson, drawBubble } from './draw_people.js';
 import { roomOf } from './state.js';
+import { drawPetCached } from './draw_pets.js';
 
 const WH = 112; // wall height px
 const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
@@ -75,6 +76,12 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
   for (const n of occ) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
     draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: n.isPlayer && n.ipath && n.ipath.length }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+  }
+  const mine = sim.player.home === b ? sim.player.unit : null;
+  for (const pet of sim.pets) {
+    if (pet.in !== b.id || pet.away) continue; if (b.kind === 'apts' && pet.unit !== mine) continue;
+    const ix = pet.pix + (pet.ix - pet.pix) * env.alpha, iy = pet.piy + (pet.iy - pet.piy) * env.alpha, mv = Math.hypot(pet.ix - pet.pix, pet.iy - pet.piy) > 0.01;
+    draw.push({ k: ix + iy + 0.1, f: () => { const [sx, sy] = p(ix, iy, 0); const pp = { ...pet, fc: (pet.ix - pet.pix) >= 0 ? 1 : -1, back: false }; const head = drawPetCached(ctx, view, pp, sx, sy, { t: env.t, moving: mv, selected: ui.selPet === pet.id, hover: ui.hover === 100000 + pet.id }); env.people.push({ id: 100000 + pet.id, x: sx, y: sy - 8 * view.zoom, top: head, pet: true }); } });
   }
   draw.sort((a, b2) => a.k - b2.k); for (const d of draw) d.f();
   // exit mat

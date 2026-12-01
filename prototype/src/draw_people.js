@@ -17,6 +17,29 @@ const HAIR_DEF = {
   mohawk: { top: 'mohawk' }, headband: { top: 'bangs', back: 'bob', extra: 'headband' }, bald: { top: 'none' }, crest: { top: 'mohawk' }, cap: { top: 'bangs' },
 };
 
+// Sprite cache: a person is ~100 path operations, so each (look, facing, walk frame, zoom) is drawn once to a small canvas and blitted afterwards.
+// Selected and hovered people are drawn directly (they carry a highlight outline).
+const SPR = new Map(), LOOK_ID = new WeakMap(); let LOOK_N = 0;
+export const spriteCacheSize = () => SPR.size;
+export function drawPersonCached(ctx, view, n, sx, sy, o = {}) {
+  if (o.selected || o.hover || o.flat || typeof document === 'undefined') return drawPerson(ctx, view, n, sx, sy, o);
+  const z = view.zoom * n.look.h * 1.2, zk = Math.round(z * 6) / 6, moving = !!o.moving, FR = 8;
+  let lid = LOOK_ID.get(n.look); if (lid === undefined) { lid = ++LOOK_N; LOOK_ID.set(n.look, lid); }
+  const frame = moving ? Math.floor((((o.t || 0) * 0.016 + n.id * 1.7) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI / FR)) : -1;
+  const key = lid + '|' + (n.face || 1) + '|' + (n.back ? 1 : 0) + '|' + frame + '|' + zk + '|' + view.dpr;
+  let e = SPR.get(key);
+  if (!e) {
+    const w = Math.ceil(64 * zk), h = Math.ceil(74 * zk), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), v2 = { zoom: zk / (n.look.h * 1.2), dpr: view.dpr, ink: view.ink };
+    const t2 = moving ? ((frame + 0.5) * 2 * Math.PI / FR - n.id * 1.7) / 0.016 : 0;
+    drawPerson(g, v2, n, w / 2, h - 5 * zk, { t: t2, moving });
+    e = { c, w, h, off: 5 * zk, top: 46 * zk }; SPR.set(key, e);
+    if (SPR.size > 3000) { let k = 0; for (const kk of SPR.keys()) { SPR.delete(kk); if (++k > 600) break; } }
+  }
+  ctx.drawImage(e.c, sx - e.w / 2, sy - e.h + e.off);
+  return [sx, sy - e.top];
+}
+
 // Chibi figure after the Style Guide sheet. Feet at (sx, sy). o: { t, moving, selected, hover, flat }. n.face = +-1 (screen side), n.back = facing away from the camera.
 export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const L = n.look, d = defaultLook(), g = (k) => (L[k] === undefined || L[k] === null ? d[k] : L[k]);

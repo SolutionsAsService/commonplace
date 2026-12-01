@@ -8,6 +8,8 @@ export const SIZES = {
   hamlet: { W: 40, H: 34, pop: 34, name: 'Hamlet', label: 'Hamlet', nc: 3, nr: 2 },
   small: { W: 56, H: 42, pop: 62, name: 'Small Town', label: 'Small town', nc: 3, nr: 3 },
   large: { W: 72, H: 50, pop: 110, name: 'Large Town', label: 'Large town', nc: 4, nr: 4 },
+  city: { W: 100, H: 66, pop: 240, name: 'City', label: 'City', nc: 6, nr: 4, core: 1.1, tall: true },
+  metropolis: { W: 132, H: 86, pop: 420, name: 'Metropolis', label: 'Metropolis', nc: 8, nr: 5, core: 1.7, tall: true },
 };
 
 // footprint specs: width range, depth range, floors
@@ -16,6 +18,7 @@ const SPEC = {
   school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
   books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
   market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
+  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] },
   cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
 };
 const REQ = [   // big footprints first so they find a lot
@@ -24,6 +27,7 @@ const REQ = [   // big footprints first so they find a lot
   ['books', ['downtown']], ['diner', ['downtown']], ['ledger', ['downtown']],
 ];
 const FILL = {
+  core: [['tower', 3], ['hotel', 1], ['bank', 1.1], ['apts', 0.9]],
   downtown: [['cafe', 2], ['bakery', 1.4], ['hardware', 1], ['apts', 1.6], ['house', 0.6]],
   founders: [['house', 1], ['apts', 0.3]], riverside: [['house', 2], ['apts', 0.8]], millrace: [['house', 2]],
   oldtown: [['house', 3]], larkspur: [['house', 3], ['apts', 0.2]],
@@ -80,6 +84,7 @@ export function build(seed, sizeKey) {
   const civic = blocks.filter(b => b.r === mainRow && b.h >= 8).sort((a, b) => a.dist - b.dist)[0] || ordered[0];
   civic.zone = 'founders';
   const lastCol = cols.length - 1;
+  if (S.core) for (const b of ordered) if (!b.zone && b.dist <= S.core && b.c !== lastCol) b.zone = 'core';
   for (const b of ordered) {
     if (b.zone) continue;
     if (b.r <= mainRow && b.c === lastCol && !blocks.some(o => o.zone === 'millrace')) b.zone = 'millrace';
@@ -107,17 +112,21 @@ export function build(seed, sizeKey) {
   }
   const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
   const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
-  for (const [kind, zs] of REQ) {
+  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']]]);
+  const reqAll = S.tall ? reqBase.concat([['tower', ['core']], ['tower', ['core']], ['tower', ['core']], ['hotel', ['core', 'downtown']], ['bank', ['core', 'downtown']], ['bank', ['downtown', 'core']]]) : reqBase;
+  if (S.tall) { SPEC.apts.f = [6, 10]; }
+  for (const [kind, zs] of reqAll) {
     let best = null;
     for (const z of zs) { const c = rowsAll.filter(r => r.zone === z && fitsRow(r, kind)); if (kind === 'hall') c.sort((p, q) => (q.first ? 1 : 0) - (p.first ? 1 : 0) || left(q) - left(p)); else c.sort((p, q) => left(q) - left(p) || rng.next() - 0.5); if (c.length) { best = c[0]; break; } }
     if (!best) best = rowsAll.filter(r => fitsRow(r, kind)).sort((p, q) => left(q) - left(p))[0];
     if (!best) return bail('no row for ' + kind + ' rows=' + rowsAll.length + ' lefts=' + rowsAll.map(r => left(r) + '/' + r.d + r.zone[0]).join(' '));
     best.plan.push(kind); best.used += SPEC[kind].w[0] + 1;
   }
+  if (S.tall) { FILL.oldtown = [['house', 1.2], ['apts', 2.2]]; FILL.larkspur = [['house', 1.2], ['apts', 2.2]]; FILL.riverside = [['house', 1], ['apts', 2.2]]; FILL.millrace = [['house', 1.2], ['apts', 1.6]]; FILL.downtown = [['cafe', 1.4], ['bakery', 1], ['hardware', 0.7], ['apts', 2.2], ['house', 0.3]]; }
   const pickFill = (r) => { const tbl = FILL[r.zone].filter(([k]) => fitsRow(r, k)); if (!tbl.length) return null; const tot = tbl.reduce((q, [, w]) => q + w, 0); let x = rng.next() * tot; for (const [k, w] of tbl) { x -= w; if (x <= 0) return k; } return tbl[0][0]; };
   for (const r of rowsAll) for (let g = 0; g < 12; g++) { const k = pickFill(r); if (!k) break; r.plan.push(k); r.used += SPEC[k].w[0] + 1; }
   // housing top-up: turn shop fillers into houses until the town can hold its people
-  const planCap = () => rowsAll.reduce((c, r) => c + r.plan.reduce((q, k) => q + (k === 'apts' ? 16 * 1.9 : k === 'house' ? 3.2 : 0), 0), 0);
+  const planCap = () => rowsAll.reduce((c, r) => c + r.plan.reduce((q, k) => q + (k === 'apts' ? (S.tall ? 8 : 4) * 4 * 1.9 : k === 'house' ? 3.2 : 0), 0), 0);
   for (const r of rowsAll) for (let i = 0; i < r.plan.length; i++) { if (planCap() >= S.pop * 1.15) break; if (['cafe', 'bakery', 'hardware'].includes(r.plan[i]) && r.zone !== 'downtown') r.plan[i] = 'house'; }
   const bldgs = []; let id = 0, apt = 0;
   for (const r of rowsAll) {
@@ -186,28 +195,40 @@ export function build(seed, sizeKey) {
 export function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
 
 // A* over tiles (4-neighbour). Returns tile centres from start (exclusive) to goal (inclusive), or null (a search that finds none returns null: it never approximates).
+// Scratch buffers are reused between searches (a stamp marks what belongs to the current search), and repeated routes are cached:
+// a commute between two door fronts is asked for again and again, and the world's walkable tiles never change.
+let SC = { n: 0, g: null, from: null, closed: null, stamp: 0 };
 export function findPath(world, sx, sy, gx, gy) {
   sx |= 0; sy |= 0; gx |= 0; gy |= 0;
   if (!walkable(world, gx, gy) || !walkable(world, sx, sy)) return null;
   if (sx === gx && sy === gy) return [];
-  const W = world.W, H = world.H, N = W * H, g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
-  const open = [[0, sy * W + sx]]; g[sy * W + sx] = 0;
-  const h = (i) => Math.abs((i % W) - gx) + Math.abs(((i / W) | 0) - gy);
-  while (open.length) {
-    let bi = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[bi][0]) bi = k;
-    const [, cur] = open.splice(bi, 1)[0];
-    if (closed[cur]) continue; closed[cur] = 1;
-    const cx = cur % W, cy = (cur / W) | 0;
-    if (cx === gx && cy === gy) { const p = []; let c = cur; while (c !== sy * W + sx) { p.push({ x: c % W, y: (c / W) | 0 }); c = from[c]; } return p.reverse(); }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx, ny = cy + dy;
-      if (!walkable(world, nx, ny)) continue;
-      const ni = ny * W + nx; if (closed[ni]) continue;
-      const ng = g[cur] + COST[world.tiles[ni]];
-      if (ng < g[ni]) { g[ni] = ng; from[ni] = cur; open.push([ng + h(ni), ni]); }
+  const key = ((sy * 4096 + sx) * 4096 + gy) * 4096 + gx, cache = world._pc || (world._pc = new Map());
+  const hit = cache.get(key); if (hit !== undefined) return hit === null ? null : hit.map(q => ({ x: q.x, y: q.y }));
+  const W = world.W, H = world.H, N = W * H, tiles = world.tiles;
+  if (SC.n < N) SC = { n: N, g: new Float32Array(N), from: new Int32Array(N), closed: new Uint32Array(N), stamp: 0 };
+  const stamp = ++SC.stamp, g = SC.g, from = SC.from, closed = SC.closed, seen = new Uint32Array(0);
+  const gStamp = SC.gs || (SC.gs = new Uint32Array(SC.n)); if (gStamp.length < N) SC.gs = new Uint32Array(N);
+  const gs = SC.gs;
+  const hp = []; const push = (f, v) => { let i = hp.length; hp.push([f, v]); while (i > 0) { const p = (i - 1) >> 1; if (hp[p][0] <= hp[i][0]) break; const t = hp[p]; hp[p] = hp[i]; hp[i] = t; i = p; } };
+  const pop = () => { const top = hp[0], last = hp.pop(); if (hp.length) { hp[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hp.length && hp[l][0] < hp[m][0]) m = l; if (r < hp.length && hp[r][0] < hp[m][0]) m = r; if (m === i) break; const t = hp[m]; hp[m] = hp[i]; hp[i] = t; i = m; } } return top; };
+  const start = sy * W + sx, goal = gy * W + gx; gs[start] = stamp; g[start] = 0; push(0, start);
+  let result = null;
+  while (hp.length) {
+    const cur = pop()[1];
+    if (closed[cur] === stamp) continue; closed[cur] = stamp;
+    if (cur === goal) { const p = []; let c = cur; while (c !== start) { p.push({ x: c % W, y: (c / W) | 0 }); c = from[c]; } result = p.reverse(); break; }
+    const cx = cur % W, cy = (cur / W) | 0, gc = g[cur];
+    for (let d = 0; d < 4; d++) {
+      const nx = cx + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = cy + (d === 2 ? 1 : d === 3 ? -1 : 0);
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const ni = ny * W + nx, t = tiles[ni]; if (!WALKABLE.has(t) || closed[ni] === stamp) continue;
+      const ng = gc + COST[t];
+      if (gs[ni] !== stamp || ng < g[ni]) { gs[ni] = stamp; g[ni] = ng; from[ni] = cur; push(ng + Math.abs(nx - gx) + Math.abs(ny - gy), ni); }
     }
   }
-  return null;
+  if (cache.size > 20000) cache.clear();
+  cache.set(key, result === null ? null : result.map(q => ({ x: q.x, y: q.y })));
+  return result;
 }
 
 // Validator: required kinds present, every door reachable from the town hall, nothing overlaps, no door on a non-walkable front.

@@ -2,7 +2,8 @@ import { C, mix, hash, darkness, skyAt } from './theme.js';
 import { View, poly } from './iso.js';
 import { T, rotWorld, rotPt } from './world.js';
 import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawFountain, drawCar, trafficAt } from './draw_world.js';
-import { drawPerson, drawBubble, drawChip } from './draw_people.js';
+import { drawPersonCached, drawBubble, drawChip } from './draw_people.js';
+import { drawPetCached } from './draw_pets.js';
 import { drawInterior } from './draw_interior.js';
 import { drawDollhouse, totalHeight } from './draw_dollhouse.js';
 import { IW, IH } from './interiors.js';
@@ -11,13 +12,19 @@ import { hourOf } from './state.js';
 export class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
-    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null;
+    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; this.q = 1; this.adapt = !/[?&]q=/.test(location.search); this.ema = 16; this.lastQ = 0;
     const [px, py] = this.view.p(sim.player.x, sim.player.y); this.cam.x = px; this.cam.y = py;
     this.cam.z = 1.25; this.cam.tz = 1.25; this.resize();
   }
   resize() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
-    this.dpr = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); this.cw = this.cv.width; this.ch = this.cv.height;
+    this.dpr = d * (this.q || 1); this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr); this.cw = this.cv.width; this.ch = this.cv.height;
+  }
+  // Adaptive resolution: hold about 25 fps by trading internal pixels (not layout) for speed; ?q=1 locks full quality.
+  tune(dt, now) {
+    this.ema = this.ema * 0.9 + Math.min(200, dt) * 0.1; if (!this.adapt || now - this.lastQ < 2500) return;
+    if (this.ema > 45 && this.q > 0.45) { this.q = Math.max(0.45, this.q * 0.82); this.resize(); this.lastQ = now; }
+    else if (this.ema < 22 && this.q < 1) { this.q = Math.min(1, this.q * 1.15); this.resize(); this.lastQ = now; }
   }
   setSim(sim) { this.sim = sim; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; }
   // Quarter turns of the camera. The simulation never rotates: we draw a rotated COPY of the world and map people through the same turn.
@@ -40,20 +47,21 @@ export class Renderer {
     const rw = rotWorld(sim.world, this.rot), rsim = Object.create(sim); rsim.world = rw; this.rw = rw;
     const W0 = sim.world.W, H0 = sim.world.H, mp = (x, y) => rotPt(this.rot, x, y, W0, H0), rd = (dx, dy) => { for (let i = 0; i < this.rot; i++) { const t = dx; dx = -dy; dy = t; } return [dx, dy]; };
     const c = this.cam; c.z += (c.tz - c.z) * 0.12;
-    v.dpr = this.dpr; v.zoom = c.z * this.dpr; v.cx = this.cw / 2; v.cy = this.ch / 2;
+    v.dpr = this.dpr; v.zoom = c.z * this.dpr; v.cx = this.cw / 2; v.cy = this.ch / 2; v.lod = c.z < 0.8;   // zoomed out: skip mullions, highlights and brick courses
     if ((this.follow || ui.followNow) && !ui.title) { const [px, py] = this.playerScreen(alpha); c.x += (px - c.x) * 0.09; c.y += (py - 20 - c.y) * 0.09; }
     v.camX = c.x; v.camY = c.y;
     drawSky(ctx, this.cw, this.ch, h, v, now);
     const cull = (a, b, c2, d) => Math.max(a[0], b[0], c2[0], d[0]) < -40 || Math.min(a[0], b[0], c2[0], d[0]) > this.cw + 40 || Math.max(a[1], b[1], c2[1], d[1]) < -60 || Math.min(a[1], b[1], c2[1], d[1]) > this.ch + 140;
-    drawGround(ctx, v, rsim, now, cull); drawShadows(ctx, v, rsim);
+    const T0 = performance.now(); drawGround(ctx, v, rsim, now, cull); const T1 = performance.now(); drawShadows(ctx, v, rsim); const T2 = performance.now();
     // depth-sorted objects
     const items = [];
-    for (const b of rw.bldgs) items.push({ k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => (ui.xray === b.id ? drawDollhouse(ctx, v, rsim, env, b, ui) : drawBuilding(ctx, v, rsim, env, b)) });
-    for (const t of rw.trees) items.push({ k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
-    for (const l of rw.lamps) items.push({ k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
+    const seen = (b) => { const Ht = totalHeight(b); let a = 1e9, c = -1e9, d = 1e9, e = -1e9; for (const [px, py, pz] of [[b.x, b.y, 0], [b.x + b.w, b.y, 0], [b.x + b.w, b.y + b.h, 0], [b.x, b.y + b.h, 0], [b.x, b.y, Ht + 60], [b.x + b.w, b.y + b.h, Ht + 60]]) { const [qx, qy] = v.p(px, py, pz); a = Math.min(a, qx); c = Math.max(c, qx); d = Math.min(d, qy); e = Math.max(e, qy); } return c > -80 && a < this.cw + 80 && e > -80 && d < this.ch + 80; };
+    for (const b of rw.bldgs) if (seen(b)) items.push({ L: 'bld:' + b.kind, k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => (ui.xray === b.id ? drawDollhouse(ctx, v, rsim, env, b, ui) : drawBuilding(ctx, v, rsim, env, b)) });
+    for (const t of rw.trees) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
+    for (const l of rw.lamps) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
     for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
-    for (const car of trafficAt(rsim, alpha)) items.push({ k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const n of sim.npcs) {
       if (n.in != null) continue;
       const [x, y] = mp(n.px + (n.x - n.px) * alpha, n.py + (n.y - n.py) * alpha);
@@ -61,19 +69,31 @@ export class Renderer {
       const st = this.fstate[n.id] || (this.fstate[n.id] = { dx: 0.3, dy: 0.7 });
       if (Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 1e-4) { st.dx = n.x - n.px; st.dy = n.y - n.py; }
       const [qx, qy] = rd(st.dx, st.dy), dxs = qx - qy, dys = qx + qy, nn = { ...n, face: dxs >= 0 ? 1 : -1, back: dys < 0 };
-      items.push({ k: x + y + 0.35, f: () => {
+      items.push({ L: 'npc', k: x + y + 0.35, f: () => {
         const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
-        const head = drawPerson(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
+        const head = drawPersonCached(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
         env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
         if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
     }
+    for (const pet of sim.pets) {
+      if (pet.away || pet.in != null) continue;
+      const [x, y] = mp(pet.px + (pet.x - pet.px) * alpha, pet.py + (pet.y - pet.py) * alpha), st = this.fstate['p' + pet.id] || (this.fstate['p' + pet.id] = { dx: 0.3, dy: 0.7 });
+      if (Math.abs(pet.x - pet.px) + Math.abs(pet.y - pet.py) > 1e-4) { st.dx = pet.x - pet.px; st.dy = pet.y - pet.py; }
+      const [qx, qy] = rd(st.dx, st.dy), pp = { ...pet, fc: qx - qy >= 0 ? 1 : -1, back: qx + qy < 0 }, moving = Math.abs(pet.x - pet.px) + Math.abs(pet.y - pet.py) > 1e-4;
+      items.push({ L: 'pet', k: x + y + 0.3, f: () => {
+        const [sx, sy] = v.p(x, y), head = drawPetCached(ctx, v, pp, sx, sy, { t: now, moving, selected: ui.selPet === pet.id, hover: ui.hover === 100000 + pet.id });
+        env.people.push({ id: 100000 + pet.id, x: sx, y: sy - 8 * v.zoom, top: head, pet: true });
+        if (pet.bubble && pet.bubble.until > sim.t) drawBubble(ctx, v, pet.bubble.k, head[0], head[1] - 2 * v.zoom, now);
+      } });
+    }
     items.sort((a, b) => a.k - b.k);
-    for (const it of items) it.f();
-    this.lighting(ctx, env, dk, h);
-    this.leaves(ctx, v, now);
+    const T3 = performance.now(); const byL = {}; for (const it of items) { const a = performance.now(); it.f(); const d = performance.now() - a; const key = (it.L || '?').split(':')[0] + (it.L && it.L.startsWith('bld:') && d > 4 ? ':' + it.L.slice(4) : ''); byL[key] = (byL[key] || 0) + d; } this.byL = byL; const T4 = performance.now();
+    this.lighting(ctx, env, dk, h); const T5 = performance.now();
+    this.leaves(ctx, v, now); const T6 = performance.now();
+    this.prof = { ground: T1 - T0, shadows: T2 - T1, build: T3 - T2, draw: T4 - T3, light: T5 - T4, leaves: T6 - T5, items: items.length, glows: env.glows.length, total: T6 - T0 };
     // chips
-    for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); } }
+    for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
     if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
     if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
     this.lastEnv = env;
@@ -131,6 +151,7 @@ export class Renderer {
   pick(px, py) {
     const sim = this.sim, p = sim.player;
     const best = this.people.filter(q => q.id !== p.id || true).map(q => ({ q, d: Math.hypot(q.x - px, q.y - py) })).filter(o => o.d < 20 * (p.in != null ? this.iview.zoom : this.view.zoom) * 0.9 + 6).sort((a, b) => a.d - b.d)[0];
+    if (best && best.q.id >= 100000) return { type: 'pet', id: best.q.id - 100000 };
     if (best && best.q.id !== p.id) return { type: 'npc', id: best.q.id };
     if (best && best.q.id === p.id) return { type: 'self' };
     if (p.in != null) {
@@ -150,6 +171,6 @@ export class Renderer {
     const [rx, ry] = v.inv(px, py), w0 = sim.world, [x, y] = rotPt((4 - this.rot) % 4, rx, ry, this.rw.W, this.rw.H);
     return { type: 'ground', x, y };
   }
-  zoomBy(f) { this.cam.tz = Math.max(0.55, Math.min(2.6, this.cam.tz * f)); }
+  zoomBy(f) { this.cam.tz = Math.max(0.28, Math.min(2.6, this.cam.tz * f)); }
   pan(dx, dy) { this.follow = false; this.cam.x -= dx / (this.cam.z * this.dpr) * this.dpr; this.cam.y -= dy / (this.cam.z * this.dpr) * this.dpr; }
 }

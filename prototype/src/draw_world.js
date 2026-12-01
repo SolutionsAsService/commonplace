@@ -1,6 +1,7 @@
 import { C, mix, shade, hash, skyAt, darkness } from './theme.js';
 import { poly, wpoly, box, onFace, halftone, rr } from './iso.js';
 import { T } from './world.js';
+import { drawTower } from './draw_tower.js';
 
 const FL = 30; // px per storey
 const TREE_COL = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
@@ -63,7 +64,11 @@ export function drawGround(ctx, view, sim, t, cull) {
   const sr = [view.p(W, H), view.p(W, 0), [view.p(W, 0)[0], view.p(W, 0)[1] + slab], [view.p(W, H)[0], view.p(W, H)[1] + slab]];
   poly(ctx, sr, '#a86e42', view);
   ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  // only the tiles on screen: a metropolis has 11,000 of them
+  let gx0 = 1e9, gx1 = -1e9, gy0 = 1e9, gy1 = -1e9; const cwid = ctx.canvas.width, chei = ctx.canvas.height;
+  for (const [qx, qy] of [[0, 0], [cwid, 0], [0, chei + 200], [cwid, chei + 200]]) { const [wx, wy] = view.inv(qx, qy); gx0 = Math.min(gx0, wx); gx1 = Math.max(gx1, wx); gy0 = Math.min(gy0, wy); gy1 = Math.max(gy1, wy); }
+  const X0 = Math.max(0, Math.floor(gx0) - 2), X1 = Math.min(W - 1, Math.ceil(gx1) + 2), Y0 = Math.max(0, Math.floor(gy0) - 2), Y1 = Math.min(H - 1, Math.ceil(gy1) + 2);
+  for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
     const tt = w.tiles[y * W + x], a = view.p(x, y), b = view.p(x + 1, y), c = view.p(x + 1, y + 1), d = view.p(x, y + 1);
     if (cull(a, b, c, d)) continue;
     let col;
@@ -117,7 +122,7 @@ export function drawGround(ctx, view, sim, t, cull) {
 // ---------- shadows (halftone, cast to the lower right) ----------
 export function drawShadows(ctx, view, sim) {
   for (const b of sim.world.bldgs) {
-    const L = b.kind === 'light' ? 3.5 : b.floors * 0.55 + 0.3, x1 = b.x + b.w, y1 = b.y, y2 = b.y + b.h;
+    const L = b.kind === 'light' ? 3.5 : Math.min(4.5, b.floors * 0.55 + 0.3), x1 = b.x + b.w, y1 = b.y, y2 = b.y + b.h;
     wpoly(ctx, view, [[x1, y1, 0], [x1 + L, y1 + L * 0.28, 0], [x1 + L, y2 + L * 0.28, 0], [x1, y2, 0]], 'rgba(60,40,80,0.22)', { ink: false });
   }
   for (const tr of sim.world.trees) { const p = view.p(tr.x + 0.95, tr.y + 0.75), r = 14 * tr.r * view.zoom; ctx.fillStyle = 'rgba(60,40,80,0.2)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r, r * 0.45, 0, 0, 7); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = halftone(ctx, 0.4); ctx.fillRect(p[0] - r, p[1] - r, r * 2, r * 2); ctx.restore(); }
@@ -131,6 +136,7 @@ function fq(view, b, side, u, v, w, h) { // face-local rect -> screen quad
 function win(ctx, view, env, b, side, u, v, w, h, lit, o = {}) {
   const q = fq(view, b, side, u, v, w, h);
   const glass = o.glass || mix(C.slate, env.sky[1], 0.35);
+  if (view.lod) { poly(ctx, q, lit ? '#f7b24a' : glass, view, { lw: 0.5 }); if (lit) env.glows.push(q); return; }
   poly(ctx, q, lit ? '#f7b24a' : glass, view, { lw: 0.8 });
   if (!lit) { const m = (a, c, t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; ctx.strokeStyle = 'rgba(251,220,178,0.5)'; ctx.lineWidth = view.ink * 0.6; ctx.beginPath(); const a = m(q[0], q[3], 0.2), c = m(q[1], q[2], 0.2); ctx.moveTo(...m(q[0], q[1], 0.15)); ctx.lineTo(...m(q[0], q[3], 0.7)); ctx.stroke(); }
   // mullion
@@ -153,6 +159,7 @@ export function drawBuilding(ctx, view, sim, env, b) {
   return drawBuildingCore(ctx, view, sim, env, b, { noDoor: side === 'N' || side === 'W' });
 }
 function drawBuildingCore(ctx, view, sim, env, b, opts = {}) {
+  if (b.kind === 'tower' || b.kind === 'hotel' || b.kind === 'bank') return drawTower(ctx, view, sim, env, b, opts, drawSign);
   const ink = view.ink, k = sim.kinds[b.kind], occ = env.occ.get(b.id) || 0, dk = env.dark;
   const G = b.kind === 'light' ? 0 : 36; // ground floor height
   const Hh = b.kind === 'light' ? 150 : b.kind === 'diner' ? 40 : b.kind === 'market' ? 44 : G + (b.floors - 1) * FL;
@@ -164,9 +171,9 @@ function drawBuildingCore(ctx, view, sim, env, b, opts = {}) {
   poly(ctx, Lq, wallL, view); poly(ctx, Rq, wallR, view);
   // brick courses (flat marks, no noise)
   ctx.lineWidth = ink * 0.4; ctx.strokeStyle = shade(wallL, -0.12);
-  for (let v = 5; v < Hh - 2; v += 6) { const a = p(x0, y1, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
+  if (!view.lod) for (let v = 5; v < Hh - 2; v += 6) { const a = p(x0, y1, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
   ctx.strokeStyle = shade(wallR, -0.12);
-  for (let v = 5; v < Hh - 2; v += 6) { const a = p(x1, y0, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
+  if (!view.lod) for (let v = 5; v < Hh - 2; v += 6) { const a = p(x1, y0, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
   // base band
   poly(ctx, fq(view, b, 'L', 0, 0, b.w * 32, 4), shade(b.wall, -0.35), view, { lw: 0.6 }); poly(ctx, fq(view, b, 'R', 0, 0, b.h * 32, 4), shade(b.wall, -0.5), view, { lw: 0.6 });
   const shop = k.sign && !opts.noDoor, Wl = b.w * 32, Wr = b.h * 32;
@@ -175,6 +182,11 @@ function drawBuildingCore(ctx, view, sim, env, b, opts = {}) {
   const lit = (f, c, s) => dk > 0.25 && hash(b.seed, f * 7 + c, s) < (0.16 + 0.4 * Math.min(1, occ / 3)) * Math.min(1, dk * 1.4);
   for (let f = shop ? 1 : 0; f < b.floors; f++) {
     const v = f === 0 ? 12 : G + (f - 1) * FL + 9;
+    if (view.lod && b.floors >= 5 && f > 0) {   // zoomed out: a glass strip per floor and only the lit panes
+      const gcol = mix(C.slate, env.sky[1], 0.35); poly(ctx, fq(view, b, 'L', 3, v, Wl - 6, 16), gcol, view, { lw: 0.4 }); poly(ctx, fq(view, b, 'R', 3, v, Wr - 6, 16), shade(gcol, -0.2), view, { lw: 0.4 });
+      for (let c = 0; c < b.w * 2; c++) if (lit(f, c, 1)) poly(ctx, fq(view, b, 'L', c * 16 + 4, v + 2, 8, 12), '#f7b24a', view, { ink: false });
+      continue;
+    }
     if (f === 0 && !shop) { // ground floor of houses: door and windows
       for (let c = 0; c < b.w; c++) { if (!opts.noDoor && c === b.door.x - b.x) continue; win(ctx, view, env, b, 'L', c * 32 + 7, v + 4, 18, 18, lit(0, c, 1), { sill: b.accent, shutters: b.accent2 }); }
     } else if (b.kind === 'apts') {

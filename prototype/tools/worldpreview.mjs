@@ -1,12 +1,12 @@
 // See the generator first (gdada-procgen rule 1): writes a PNG per size/seed and prints a stats table from a many-seed sweep.
 // node tools/worldpreview.mjs [outdir] [sweepSeeds]
-import { genWorld as gw, build, T, validate } from '../src/world.js';
+import { genWorld as gw, build, T, validate, SIZES } from '../src/world.js';
 const genWorld = process.env.RAW ? (s, z) => { const w = build(s, z); if (!w) throw new Error('null'); return w; } : gw;
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 const out = process.argv[2] || '/tmp/wp', sweep = +process.argv[3] || 12; mkdirSync(out, { recursive: true });
 const COL = { [T.GRASS]: '#8cc45a', [T.ROAD]: '#8d94ad', [T.WALK]: '#f6e8cc', [T.WATER]: '#5fb3d6', [T.PLAZA]: '#f3deb8', [T.BRIDGE]: '#c99a62', [T.BLDG]: '#444', [T.TREE]: '#3f8a3f', [T.PARK]: '#93cd5e' };
-const KC = { house: '#e98a5a', apts: '#b5a0d8', hall: '#c0392b', school: '#f4d078', clinic: '#7fc6c0', police: '#3a78c8', books: '#c9a078', diner: '#f4a878', ledger: '#b8c4d8', market: '#f2e0c0', bar: '#b88aa8', mill: '#777', cafe: '#f9c', bakery: '#fc8', hardware: '#9ab', light: '#fff' };
+const KC = { house: '#e98a5a', apts: '#b5a0d8', hall: '#c0392b', school: '#f4d078', clinic: '#7fc6c0', police: '#3a78c8', books: '#c9a078', diner: '#f4a878', ledger: '#b8c4d8', market: '#f2e0c0', bar: '#b88aa8', mill: '#777', cafe: '#f9c', bakery: '#fc8', hardware: '#9ab', light: '#fff', tower: '#3a78c8', hotel: '#e8b878', bank: '#d9cdb8' };
 const hex = c => [1, 3, 5].map(i => parseInt(c.length === 4 ? c[(i + 1) / 2] + c[(i + 1) / 2] : c.slice(i, i + 2), 16));
 function png(w, h, px) { const raw = Buffer.alloc((w * 4 + 1) * h); for (let y = 0; y < h; y++) { raw[y * (w * 4 + 1)] = 0; px.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4); }
   const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
@@ -21,7 +21,7 @@ function draw(world, S = 10) {
   for (const b of world.bldgs) { fill(b.x * S, b.y * S, (b.x + b.w) * S, (b.y + b.h) * S, KC[b.kind] || '#f0f'); fill(b.door.x * S + 2, (b.y + b.h) * S - 3, b.door.x * S + S - 2, (b.y + b.h) * S, '#222'); }
   return png(w, h, px);
 }
-const sizes = ['hamlet', 'small', 'large'], rows = [];
+const sizes = Object.keys(SIZES), rows = [];
 for (const sz of sizes) {
   let ok = 0, tb = 0, th = 0, tc = 0, tt = 0, minCap = 1e9, ms = 0, fail = [];
   for (let s = 1; s <= sweep; s++) {

@@ -1,15 +1,20 @@
 import { C, mix, shade, hash } from './theme.js';
 import { poly, wpoly } from './iso.js';
 import { IW, IH, layout } from './interiors.js';
-import { drawPerson, drawBubble } from './draw_people.js';
+import { drawPersonCached, drawBubble } from './draw_people.js';
+import { drawPetCached } from './draw_pets.js';
 import { drawItem } from './draw_interior.js';
+import { TOWER_GROUND, TOWER_FLOOR } from './draw_tower.js';
 
 // Look inside: the building as a dollhouse. Floors stacked, the two back walls of each storey, furniture, and the people who are in there right now.
 const FLOOR_H = 30, GROUND_H = 36;
 const WALLS = { diner: '#f4a878', books: '#e0b890', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#d6a8c8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#c4c4d0', cafe: '#f4c8a0', bakery: '#f6d8a8', hardware: '#d8d0b8' };
 const FLOORS = { diner: '#f1d9b7', books: '#c98a8a', ledger: '#9a7a5a', hall: '#d9c3a8', market: '#e6d0b0', bar: '#b87a56', police: '#8d8a92', clinic: '#e0e8e0', school: '#c79a62', mill: '#8a8590', cafe: '#e8c898', bakery: '#e8d4b0', hardware: '#c8b898' };
-export const heightsOf = b => (b.kind === 'diner' ? [40] : b.kind === 'market' ? [44] : Array.from({ length: b.floors }, (_, f) => (f === 0 ? GROUND_H : FLOOR_H)));
-export const totalHeight = b => heightsOf(b).reduce((s, h) => s + h, 0);
+const tallKind = b => b.kind === 'tower' || b.kind === 'hotel' || b.kind === 'bank';
+export const realHeights = b => (b.kind === 'diner' ? [40] : b.kind === 'market' ? [44] : tallKind(b) ? Array.from({ length: b.floors }, (_, f) => (f === 0 ? TOWER_GROUND : TOWER_FLOOR)) : Array.from({ length: b.floors }, (_, f) => (f === 0 ? GROUND_H : FLOOR_H)));
+export const totalHeight = b => realHeights(b).reduce((s, h) => s + h, 0);
+// a 28 storey tower is shown as 8 storeys of equal height in the dollhouse
+export const heightsOf = b => { const h = realHeights(b); if (h.length <= 8) return h; const t = h.reduce((s, x) => s + x, 0); return Array.from({ length: 8 }, () => t / 8); };
 const SKIP = new Set(['neon', 'flag', 'board', 'lamp']);   // these are drawn against absolute wall coordinates
 
 export function floorOf(sim, b, n, heights) {
@@ -20,7 +25,7 @@ export function floorOf(sim, b, n, heights) {
 
 export function drawDollhouse(ctx, view, sim, env, b, ui) {
   const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h, heights = heightsOf(b), kind = b.kind, homeLike = kind === 'house' || kind === 'apts';
-  const wall = homeLike ? '#f0c9b0' : (WALLS[kind] || '#e8d8c0'), flo = homeLike ? '#f0a85c' : (FLOORS[kind] || '#d9b98a'), ink = view.ink;
+  const wall = homeLike ? '#f0c9b0' : (WALLS[kind] || (kind === 'tower' ? '#dfe6f0' : kind === 'hotel' ? '#f2dcc0' : kind === 'bank' ? '#e6dcc8' : '#e8d8c0')), flo = homeLike ? '#f0a85c' : (FLOORS[kind] || '#d9b98a'), ink = view.ink;
   const people = sim.npcs.filter(p => p.in === b.id && !p.isPlayer);
   let zb = 0; const sx = b.w / IW, sy = b.h / IH;
   heights.forEach((H, f) => {
@@ -52,7 +57,13 @@ export function drawDollhouse(ctx, view, sim, env, b, ui) {
     for (const n of people) {
       if (floorOf(sim, b, n, heights) !== f) continue;
       const px = x0 + (n.ix / IW) * b.w, py = y0 + (n.iy / IH) * b.h;
-      draw.push({ k: px + py + 0.2, f: () => { const [qx, qy] = zv.p(px, py, 0); const head = drawPerson(ctx, zv, { ...n, face: hash(n.id, 2) < 0.5 ? 1 : -1, back: false }, qx, qy, { t: env.t, hover: ui.hover === n.id, selected: ui.selected === n.id }); env.people.push({ id: n.id, x: qx, y: qy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, zv, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+      draw.push({ k: px + py + 0.2, f: () => { const [qx, qy] = zv.p(px, py, 0); const head = drawPersonCached(ctx, zv, { ...n, face: hash(n.id, 2) < 0.5 ? 1 : -1, back: false }, qx, qy, { t: env.t, hover: ui.hover === n.id, selected: ui.selected === n.id }); env.people.push({ id: n.id, x: qx, y: qy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, zv, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+    }
+    for (const pet of sim.pets) {
+      if (pet.in !== b.id || pet.away) continue;
+      const pf = floorOf(sim, b, { id: pet.id + 700, unit: pet.unit, home: pet.home != null ? sim.world.bldgs[pet.home] : null }, heights); if (pf !== f) continue;
+      const px = x0 + (pet.ix / IW) * b.w, py = y0 + (pet.iy / IH) * b.h;
+      draw.push({ k: px + py + 0.1, f: () => { const [qx, qy] = zv.p(px, py, 0); drawPetCached(ctx, zv, { ...pet, fc: hash(pet.id, 2) < 0.5 ? 1 : -1, back: false }, qx, qy, { t: env.t }); } });
     }
     draw.sort((a, c) => a.k - c.k); for (const d of draw) d.f();
     zb += H;

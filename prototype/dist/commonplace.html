@@ -285,6 +285,7 @@ const ZONES = {
   riverside: { name: 'Riverside',       a: '#3a78c8', b: '#e8788a', wall: ['#8fb4e0','#b5a0d8','#e8a0b8','#7fc6c0'] },
   millrace:  { name: 'Millrace',        a: '#5b6aa8', b: '#f0a030', wall: ['#9aa6c0','#b8a89a','#8fa0b8'] },
   oldtown:   { name: 'Old Town',        a: '#e0525a', b: '#f6c91c', wall: ['#f2c48a','#f0a8a0','#a8cce8','#f4dc8a','#b8dca0'] },
+  core:      { name: 'Core',            a: '#3a78c8', b: '#7fc6c0', wall: ['#8fb4d8','#9fd0e8','#a8c8e8','#7fc6c0'] },
   larkspur:  { name: 'Larkspur',        a: '#3fa59a', b: '#e8788a', wall: ['#f6d49a','#cfe6a8','#f4b8b0'] },
 };
 
@@ -305,6 +306,10 @@ const KINDS = {
   cafe:    { title: 'Corner Cafe', hours: [7, 17], days: [0,1,2,3,4,5,6], sign: 'CAFE', price: 6 },
   bakery:  { title: 'Rise Bakery', hours: [6, 15], days: [1,2,3,4,5,6], sign: 'BAKERY', price: 5 },
   hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE' },
+  tower:   { title: 'Office Tower', hours: [8, 19], days: [1,2,3,4,5], sign: null },
+  hotel:   { title: 'Grand Hotel', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: null, price: 60 },
+  bank:    { title: 'First Bank', hours: [9, 17], days: [1,2,3,4,5], sign: null },
+  shelter: { title: 'Animal Shelter', hours: [9, 17], days: [1,2,3,4,5,6], sign: 'SHELTER' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
 
@@ -318,6 +323,10 @@ const JOBS = {
   police: [['Chief',13],['Officer',10],['Officer',10]],
   clinic: [['Doctor',16],['Nurse',10],['Nurse',10]],
   school: [['Principal',11],['Teacher',9],['Teacher',9],['Teacher',9]],
+  tower:  [['Analyst',14],['Analyst',14],['Analyst',14],['Accountant',13],['Accountant',13],['Receptionist',10],['Receptionist',10],['Manager',22]],
+  hotel:  [['Concierge',10],['Housekeeper',7],['Housekeeper',7],['Housekeeper',7],['Manager',15]],
+  bank:   [['Teller',11],['Teller',11],['Loan officer',17],['Manager',24]],
+  shelter: [['Keeper',7],['Vet tech',9]],
   cafe:   [['Owner',8],['Barista',5]],
   bakery: [['Baker',7],['Assistant',5]],
   hardware: [['Owner',8],['Clerk',5]],
@@ -466,6 +475,8 @@ const SIZES = {
   hamlet: { W: 40, H: 34, pop: 34, name: 'Hamlet', label: 'Hamlet', nc: 3, nr: 2 },
   small: { W: 56, H: 42, pop: 62, name: 'Small Town', label: 'Small town', nc: 3, nr: 3 },
   large: { W: 72, H: 50, pop: 110, name: 'Large Town', label: 'Large town', nc: 4, nr: 4 },
+  city: { W: 100, H: 66, pop: 240, name: 'City', label: 'City', nc: 6, nr: 4, core: 1.1, tall: true },
+  metropolis: { W: 132, H: 86, pop: 420, name: 'Metropolis', label: 'Metropolis', nc: 8, nr: 5, core: 1.7, tall: true },
 };
 
 // footprint specs: width range, depth range, floors
@@ -474,6 +485,7 @@ const SPEC = {
   school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
   books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
   market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
+  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] },
   cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
 };
 const REQ = [   // big footprints first so they find a lot
@@ -482,6 +494,7 @@ const REQ = [   // big footprints first so they find a lot
   ['books', ['downtown']], ['diner', ['downtown']], ['ledger', ['downtown']],
 ];
 const FILL = {
+  core: [['tower', 3], ['hotel', 1], ['bank', 1.1], ['apts', 0.9]],
   downtown: [['cafe', 2], ['bakery', 1.4], ['hardware', 1], ['apts', 1.6], ['house', 0.6]],
   founders: [['house', 1], ['apts', 0.3]], riverside: [['house', 2], ['apts', 0.8]], millrace: [['house', 2]],
   oldtown: [['house', 3]], larkspur: [['house', 3], ['apts', 0.2]],
@@ -538,6 +551,7 @@ function build(seed, sizeKey) {
   const civic = blocks.filter(b => b.r === mainRow && b.h >= 8).sort((a, b) => a.dist - b.dist)[0] || ordered[0];
   civic.zone = 'founders';
   const lastCol = cols.length - 1;
+  if (S.core) for (const b of ordered) if (!b.zone && b.dist <= S.core && b.c !== lastCol) b.zone = 'core';
   for (const b of ordered) {
     if (b.zone) continue;
     if (b.r <= mainRow && b.c === lastCol && !blocks.some(o => o.zone === 'millrace')) b.zone = 'millrace';
@@ -565,17 +579,21 @@ function build(seed, sizeKey) {
   }
   const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
   const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
-  for (const [kind, zs] of REQ) {
+  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']]]);
+  const reqAll = S.tall ? reqBase.concat([['tower', ['core']], ['tower', ['core']], ['tower', ['core']], ['hotel', ['core', 'downtown']], ['bank', ['core', 'downtown']], ['bank', ['downtown', 'core']]]) : reqBase;
+  if (S.tall) { SPEC.apts.f = [6, 10]; }
+  for (const [kind, zs] of reqAll) {
     let best = null;
     for (const z of zs) { const c = rowsAll.filter(r => r.zone === z && fitsRow(r, kind)); if (kind === 'hall') c.sort((p, q) => (q.first ? 1 : 0) - (p.first ? 1 : 0) || left(q) - left(p)); else c.sort((p, q) => left(q) - left(p) || rng.next() - 0.5); if (c.length) { best = c[0]; break; } }
     if (!best) best = rowsAll.filter(r => fitsRow(r, kind)).sort((p, q) => left(q) - left(p))[0];
     if (!best) return bail('no row for ' + kind + ' rows=' + rowsAll.length + ' lefts=' + rowsAll.map(r => left(r) + '/' + r.d + r.zone[0]).join(' '));
     best.plan.push(kind); best.used += SPEC[kind].w[0] + 1;
   }
+  if (S.tall) { FILL.oldtown = [['house', 1.2], ['apts', 2.2]]; FILL.larkspur = [['house', 1.2], ['apts', 2.2]]; FILL.riverside = [['house', 1], ['apts', 2.2]]; FILL.millrace = [['house', 1.2], ['apts', 1.6]]; FILL.downtown = [['cafe', 1.4], ['bakery', 1], ['hardware', 0.7], ['apts', 2.2], ['house', 0.3]]; }
   const pickFill = (r) => { const tbl = FILL[r.zone].filter(([k]) => fitsRow(r, k)); if (!tbl.length) return null; const tot = tbl.reduce((q, [, w]) => q + w, 0); let x = rng.next() * tot; for (const [k, w] of tbl) { x -= w; if (x <= 0) return k; } return tbl[0][0]; };
   for (const r of rowsAll) for (let g = 0; g < 12; g++) { const k = pickFill(r); if (!k) break; r.plan.push(k); r.used += SPEC[k].w[0] + 1; }
   // housing top-up: turn shop fillers into houses until the town can hold its people
-  const planCap = () => rowsAll.reduce((c, r) => c + r.plan.reduce((q, k) => q + (k === 'apts' ? 16 * 1.9 : k === 'house' ? 3.2 : 0), 0), 0);
+  const planCap = () => rowsAll.reduce((c, r) => c + r.plan.reduce((q, k) => q + (k === 'apts' ? (S.tall ? 8 : 4) * 4 * 1.9 : k === 'house' ? 3.2 : 0), 0), 0);
   for (const r of rowsAll) for (let i = 0; i < r.plan.length; i++) { if (planCap() >= S.pop * 1.15) break; if (['cafe', 'bakery', 'hardware'].includes(r.plan[i]) && r.zone !== 'downtown') r.plan[i] = 'house'; }
   const bldgs = []; let id = 0, apt = 0;
   for (const r of rowsAll) {
@@ -644,28 +662,40 @@ function build(seed, sizeKey) {
 function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
 
 // A* over tiles (4-neighbour). Returns tile centres from start (exclusive) to goal (inclusive), or null (a search that finds none returns null: it never approximates).
+// Scratch buffers are reused between searches (a stamp marks what belongs to the current search), and repeated routes are cached:
+// a commute between two door fronts is asked for again and again, and the world's walkable tiles never change.
+let SC = { n: 0, g: null, from: null, closed: null, stamp: 0 };
 function findPath(world, sx, sy, gx, gy) {
   sx |= 0; sy |= 0; gx |= 0; gy |= 0;
   if (!walkable(world, gx, gy) || !walkable(world, sx, sy)) return null;
   if (sx === gx && sy === gy) return [];
-  const W = world.W, H = world.H, N = W * H, g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
-  const open = [[0, sy * W + sx]]; g[sy * W + sx] = 0;
-  const h = (i) => Math.abs((i % W) - gx) + Math.abs(((i / W) | 0) - gy);
-  while (open.length) {
-    let bi = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[bi][0]) bi = k;
-    const [, cur] = open.splice(bi, 1)[0];
-    if (closed[cur]) continue; closed[cur] = 1;
-    const cx = cur % W, cy = (cur / W) | 0;
-    if (cx === gx && cy === gy) { const p = []; let c = cur; while (c !== sy * W + sx) { p.push({ x: c % W, y: (c / W) | 0 }); c = from[c]; } return p.reverse(); }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx, ny = cy + dy;
-      if (!walkable(world, nx, ny)) continue;
-      const ni = ny * W + nx; if (closed[ni]) continue;
-      const ng = g[cur] + COST[world.tiles[ni]];
-      if (ng < g[ni]) { g[ni] = ng; from[ni] = cur; open.push([ng + h(ni), ni]); }
+  const key = ((sy * 4096 + sx) * 4096 + gy) * 4096 + gx, cache = world._pc || (world._pc = new Map());
+  const hit = cache.get(key); if (hit !== undefined) return hit === null ? null : hit.map(q => ({ x: q.x, y: q.y }));
+  const W = world.W, H = world.H, N = W * H, tiles = world.tiles;
+  if (SC.n < N) SC = { n: N, g: new Float32Array(N), from: new Int32Array(N), closed: new Uint32Array(N), stamp: 0 };
+  const stamp = ++SC.stamp, g = SC.g, from = SC.from, closed = SC.closed, seen = new Uint32Array(0);
+  const gStamp = SC.gs || (SC.gs = new Uint32Array(SC.n)); if (gStamp.length < N) SC.gs = new Uint32Array(N);
+  const gs = SC.gs;
+  const hp = []; const push = (f, v) => { let i = hp.length; hp.push([f, v]); while (i > 0) { const p = (i - 1) >> 1; if (hp[p][0] <= hp[i][0]) break; const t = hp[p]; hp[p] = hp[i]; hp[i] = t; i = p; } };
+  const pop = () => { const top = hp[0], last = hp.pop(); if (hp.length) { hp[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hp.length && hp[l][0] < hp[m][0]) m = l; if (r < hp.length && hp[r][0] < hp[m][0]) m = r; if (m === i) break; const t = hp[m]; hp[m] = hp[i]; hp[i] = t; i = m; } } return top; };
+  const start = sy * W + sx, goal = gy * W + gx; gs[start] = stamp; g[start] = 0; push(0, start);
+  let result = null;
+  while (hp.length) {
+    const cur = pop()[1];
+    if (closed[cur] === stamp) continue; closed[cur] = stamp;
+    if (cur === goal) { const p = []; let c = cur; while (c !== start) { p.push({ x: c % W, y: (c / W) | 0 }); c = from[c]; } result = p.reverse(); break; }
+    const cx = cur % W, cy = (cur / W) | 0, gc = g[cur];
+    for (let d = 0; d < 4; d++) {
+      const nx = cx + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = cy + (d === 2 ? 1 : d === 3 ? -1 : 0);
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const ni = ny * W + nx, t = tiles[ni]; if (!WALKABLE.has(t) || closed[ni] === stamp) continue;
+      const ng = gc + COST[t];
+      if (gs[ni] !== stamp || ng < g[ni]) { gs[ni] = stamp; g[ni] = ng; from[ni] = cur; push(ng + Math.abs(nx - gx) + Math.abs(ny - gy), ni); }
     }
   }
-  return null;
+  if (cache.size > 20000) cache.clear();
+  cache.set(key, result === null ? null : result.map(q => ({ x: q.x, y: q.y })));
+  return result;
 }
 
 // Validator: required kinds present, every door reachable from the town hall, nothing overlaps, no door on a non-walkable front.
@@ -753,6 +783,7 @@ function factText(sim, f) {
   switch (f.kind) {
     case 'theft': return `${s[0]} took something from ${place} without paying`;
     case 'romance': return `${s[0]} and ${s[1]} are seeing each other`;
+    case 'lostpet': return f.headline || 'A pet was lost';
     case 'engaged': return `${s[0]} and ${s[1]} are engaged`;
     case 'wedding': return `${s[0]} and ${s[1]} got married at Town Hall`;
     case 'breakup': return `${s[0]} and ${s[1]} have split up`;
@@ -786,7 +817,7 @@ const SETS = {
   school: [F('board', 2, 0, 5, 1, 2), F('desk', 1, 2, 1, 1, .6), F('desk', 3, 2, 1, 1, .6), F('desk', 5, 2, 1, 1, .6), F('desk', 1, 4, 1, 1, .6), F('desk', 3, 4, 1, 1, .6), F('desk', 5, 4, 1, 1, .6), F('desk', 7, 3, 2, 1, .8)],
   mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4)],
 };
-SETS.apts = SETS.home; SETS.house = SETS.home; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
+SETS.apts = SETS.home; SETS.house = SETS.home; SETS.shelter = SETS.clinic; SETS.tower = SETS.ledger; SETS.hotel = SETS.hall; SETS.bank = SETS.hall; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
 
 const cache = {};
 function layout(kind) {
@@ -1273,7 +1304,7 @@ function dailyNews(sim) {
 
 // Skills, vacancies, applications, shifts, performance, promotion, quitting, and a job market that moves without the player.
 const SKILLS = [['writing', 'Writing'], ['social', 'People'], ['tech', 'Tech'], ['service', 'Service'], ['trades', 'Trades'], ['management', 'Management']];
-const JOB_REQ = { Waiter: ['service', 0], Cook: ['service', 20], Manager: ['management', 40], Clerk: ['service', 10], Cashier: ['service', 10], Barista: ['service', 12], Baker: ['trades', 15], Assistant: ['service', 5], Reporter: ['writing', 40], Teacher: ['management', 30], Nurse: ['service', 35], Officer: ['trades', 30], Worker: ['trades', 8], Foreman: ['management', 45], Bartender: ['social', 25] };
+const JOB_REQ = { Waiter: ['service', 0], Cook: ['service', 20], Manager: ['management', 40], Clerk: ['service', 10], Cashier: ['service', 10], Barista: ['service', 12], Baker: ['trades', 15], Assistant: ['service', 5], Reporter: ['writing', 40], Teacher: ['management', 30], Nurse: ['service', 35], Officer: ['trades', 30], Worker: ['trades', 8], Foreman: ['management', 45], Bartender: ['social', 25], Analyst: ['tech', 35], Accountant: ['management', 30], Receptionist: ['service', 10], Teller: ['service', 20], 'Loan officer': ['management', 35], Concierge: ['social', 25], Housekeeper: ['service', 0], Keeper: ['service', 5], 'Vet tech': ['service', 30] };
 const KEY = new Set(['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor']);
 const PROMOTE = { Waiter: 'Cook', Cook: 'Manager', Clerk: 'Senior Clerk', 'Senior Clerk': 'Manager', Cashier: 'Senior Cashier', 'Senior Cashier': 'Manager', Barista: 'Senior Barista', 'Senior Barista': 'Manager', Baker: 'Head Baker', Assistant: 'Baker', Bartender: 'Head Bartender', Worker: 'Senior Worker', 'Senior Worker': 'Foreman', Reporter: 'Senior Reporter', Teacher: 'Senior Teacher', Nurse: 'Senior Nurse', Officer: 'Sergeant' };
 const skillFor = role => JOB_REQ[role.replace(/^(Senior|Head) /, '')] || ['service', 0];
@@ -1541,7 +1572,113 @@ function initCouples(sim) { for (const n of sim.npcs) if (n.spouse != null && n.
 
 const RM = { STAGES, STAGE_LABEL, coupleOf, partnerNow, couplesOf, makeCouple, breakUp, dailyRomance, cheat, discover, date, gift, affection, official, moveIn, propose, marry, breakup, initCouples };
 
+// ---- pets.js ----
+
+
+
+
+
+// Pets are entities with an owner, needs and behaviour: dogs go where their person goes, cats roam near home, rabbits, birds and fish stay in.
+const PET_KINDS = { dog: { label: 'Dog', fee: 90, speed: 0.8 }, cat: { label: 'Cat', fee: 60, speed: 0.6 }, rabbit: { label: 'Rabbit', fee: 35, speed: 0.4 }, bird: { label: 'Bird', fee: 30, speed: 0 }, fish: { label: 'Fish', fee: 15, speed: 0 } };
+const NAMES = { dog: ['Biscuit', 'Pepper', 'Mochi', 'Rex', 'Juno', 'Waffles', 'Bruno', 'Pickle', 'Maple', 'Otis'], cat: ['Miso', 'Luna', 'Smudge', 'Pumpkin', 'Soot', 'Clementine', 'Basil', 'Ziggy'], rabbit: ['Clover', 'Nutmeg', 'Thumper', 'Bun'], bird: ['Pip', 'Sunny', 'Kiwi', 'Echo'], fish: ['Bubbles', 'Fin', 'Goldie', 'Wanda'] };
+const COATS = { dog: ['#c98a52', '#2a1a21', '#e8d8c0', '#8a5a3c', '#d8b070', '#a8a8b0'], cat: ['#d9702a', '#2a1a21', '#e8e4dc', '#a8a8b0', '#c98a52'], rabbit: ['#e8e4dc', '#a8a8b0', '#c98a52'], bird: ['#f6c91c', '#3fa59a', '#e0525a', '#3a78c8'], fish: ['#fb9045', '#e0525a', '#f6c91c'] };
+function randomPetLook(rng, kind) {
+  const coats = COATS[kind];
+  return { coat: rng.pick(coats), coat2: rng.pick(coats.concat(['#fcf3df'])), ears: rng.chance(0.5) ? 'floppy' : 'pointy', tail: rng.pick(['curl', 'long', 'short']), size: kind === 'dog' ? rng.range(0.8, 1.3) : kind === 'cat' ? rng.range(0.85, 1.05) : 0.8, pattern: rng.pick(['plain', 'patch', 'tabby']), collar: rng.pick(['#e0525a', '#3a78c8', '#f6c91c', '#3fa59a']) };
+}
+function makePet(sim, kind, owner, o = {}) {
+  const rng = sim.rng, home = owner ? owner.home : o.home, pet = { id: sim.pets.length, kind, name: o.name || rng.pick(NAMES[kind]), owner: owner ? owner.id : null, home: home ? home.id : null, unit: owner ? owner.unit : null,
+    x: 0, y: 0, px: 0, py: 0, in: null, ix: 4.5, iy: 3.5, pix: 4.5, piy: 3.5, st: 'idle', path: [], needs: { food: 85, play: 70, rest: 70 }, hungry: 0, look: o.look || randomPetLook(rng, kind), face: 1, mood: 60, away: false, born: sim.t };
+  if (home) { pet.in = home.id; pet.x = pet.px = home.front.x + 0.5; pet.y = pet.py = home.front.y + 0.5; }
+  sim.pets.push(pet); return pet;
+}
+function genPets(sim) {
+  const rng = sim.rng; sim.pets = []; sim.shelter = []; const seen = new Set();
+  for (const n of sim.npcs) {
+    if (n.isPlayer || n.age < 18) continue; const key = n.home.id + ':' + (n.unit || ''); if (seen.has(key)) continue; seen.add(key);
+    const kids = sim.npcs.some(k => k.home === n.home && k.unit === n.unit && k.age < 14), p = (n.home.kind === 'apts' ? 0.22 : 0.4) + (kids ? 0.14 : 0);
+    if (!rng.chance(p)) continue;
+    const kind = rng.pick(['dog', 'dog', 'dog', 'dog', 'cat', 'cat', 'cat', 'rabbit', 'bird', 'fish']); makePet(sim, kind, n);
+  }
+  refreshShelter(sim);
+}
+function refreshShelter(sim) {
+  const rng = sim.rng; sim.shelter = []; for (let i = 0; i < 5; i++) { const kind = rng.pick(['dog', 'dog', 'cat', 'cat', 'rabbit', 'bird']); sim.shelter.push({ kind, name: rng.pick(NAMES[kind]), fee: PET_KINDS[kind].fee, look: randomPetLook(rng, kind) }); }
+}
+const adoptionBuilding = sim => sim.world.bldgs.find(b => b.kind === 'shelter') || sim.world.bldgs.find(b => b.kind === 'clinic');
+
+function petTick(sim) {
+  const rng = sim.rng, t = sim.t, h = hourOf(t);
+  if (t % 10080 === 0 && t > 0) refreshShelter(sim);
+  for (const pet of sim.pets) {
+    if (pet.away) continue;
+    pet.px = pet.x; pet.py = pet.y; pet.pix = pet.ix; pet.piy = pet.iy;
+    const owner = pet.owner != null ? sim.byId[pet.owner] : null, home = pet.home != null ? sim.world.bldgs[pet.home] : null;
+    // needs
+    const N = pet.needs; N.food = clamp(N.food - 0.035); N.play = clamp(N.play - 0.03); N.rest = clamp(N.rest + (pet.in != null ? 0.02 : -0.02));
+    if (owner && !owner.isPlayer && t % 60 === 0 && pet.in === pet.home && (N.food < 60)) N.food = 100;     // NPC owners feed their pets
+    if (owner && !owner.isPlayer && t % 90 === 0 && N.play < 50 && pet.in != null) N.play = clamp(N.play + 30);
+    pet.mood = clamp((N.food + N.play + N.rest) / 3);
+    if (owner && owner.isPlayer) {                                                                              // a neglected pet leaves
+      pet.hungry = N.food < 8 ? pet.hungry + 1 : 0;
+      if (pet.hungry > 2 * 1440) { pet.away = true; pet.in = null; log(sim, 'pet', `${pet.name} has run away. You forgot to feed them.`, [], true); sim.alerts.push({ kind: 'pet', text: `${pet.name} has run away after days without food. People will talk.` }); const f = newFact(sim, { kind: 'lostpet', subjects: [owner.id], sev: 1, public: true, headline: `${pet.name} the ${pet.kind} was lost after neglect` }); f.pet = pet.id; learn(sim, owner, f, 1, null, { direct: true }); sim.stats.petsLost = (sim.stats.petsLost || 0) + 1; continue; }
+    }
+    // behaviour by kind
+    if (pet.kind === 'dog' && owner && !owner.arrested) {
+      if (owner.in !== pet.in && !(owner.in == null && pet.in == null)) {              // follow the owner through a door
+        if (owner.in != null) { pet.in = owner.in; const b = sim.world.bldgs[owner.in]; pet.ix = owner.ix + 0.6; pet.iy = owner.iy + 0.4; pet.x = b.front.x + 0.5; pet.y = b.front.y + 0.5; pet.path = []; }
+        else { const b = sim.world.bldgs[pet.in]; pet.in = null; pet.x = pet.px = b.front.x + 0.5; pet.y = pet.py = b.front.y + 0.5; pet.path = []; }
+      }
+      if (pet.in != null) { if (t % 13 === 0) { pet.ix = clamp(owner.ix + rng.range(-1.5, 1.5), 0.5, 8.5); pet.iy = clamp(owner.iy + rng.range(-1.2, 1.2), 0.5, 6.5); } }
+      else if (owner.in == null) followOutside(sim, pet, owner);
+    } else if (pet.kind === 'cat') {
+      if (pet.in === pet.home && home && h > 8 && h < 18 && rng.chance(0.0015)) { pet.in = null; pet.x = pet.px = home.front.x + 0.5; pet.y = pet.py = home.front.y + 0.5; pet.st = 'roam'; pet.until = t + rng.int(40, 140); }
+      else if (pet.in == null && home) {
+        if (t > pet.until || h > 19) { if (Math.hypot(pet.x - (home.front.x + 0.5), pet.y - (home.front.y + 0.5)) < 1.2) { pet.in = pet.home; pet.st = 'idle'; } else walkTo(sim, pet, home.front.x, home.front.y, 0.6); }
+        else if (!pet.path.length && rng.chance(0.1)) { const gx = Math.round(home.front.x + rng.int(-4, 4)), gy = Math.round(home.front.y + rng.int(-3, 3)); if (walkable(sim.world, gx, gy)) walkTo(sim, pet, gx, gy, 0.6); }
+        else stepAlong(pet, 0.6);
+      }
+    } else if (pet.in === pet.home && t % 29 === 0) { const L = layout('home'), s = rng.pick(L.free); pet.ix = s.x; pet.iy = s.y; }
+    if (pet.in != null && pet.kind !== 'dog' && t % 31 === 0 && pet.kind !== 'fish') { const L = layout('home'), s = rng.pick(L.free); if (Math.hypot(s.x - pet.ix, s.y - pet.iy) < 3.5) { pet.ix = s.x; pet.iy = s.y; } }
+  }
+}
+function walkTo(sim, pet, gx, gy, sp) { const p = findPath(sim.world, pet.x, pet.y, gx, gy); pet.path = p || []; stepAlong(pet, sp); }
+function stepAlong(pet, speed) {
+  let budget = speed;
+  while (budget > 0 && pet.path.length) { const tx = pet.path[0].x + 0.5, ty = pet.path[0].y + 0.5, dx = tx - pet.x, dy = ty - pet.y, d = Math.hypot(dx, dy); if (d <= budget) { pet.x = tx; pet.y = ty; pet.path.shift(); budget -= d; } else { pet.x += dx / d * budget; pet.y += dy / d * budget; budget = 0; } if (Math.abs(dx) + Math.abs(dy) > 0.01) { pet.fx = dx; pet.fy = dy; } }
+}
+function followOutside(sim, pet, owner) {
+  const d = Math.hypot(owner.x - pet.x, owner.y - pet.y);
+  if (d > 2.2) { if (!pet.path.length || sim.t % 5 === 0) { const p = findPath(sim.world, pet.x, pet.y, owner.x, owner.y); pet.path = p ? p.slice(0, Math.max(0, p.length - 1)) : []; } stepAlong(pet, PET_KINDS.dog.speed); }
+  else if (d < 1.2 && pet.path.length) pet.path = [];
+}
+
+// ---- the player's verbs ----
+const near = (sim, pet) => { const p = sim.player; if (pet.in != null || p.in != null) return pet.in === p.in; return Math.hypot(pet.x - p.x, pet.y - p.y) < 3.4; };
+const petsOf = (sim, n) => sim.pets.filter(p => p.owner === n.id && !p.away);
+function petAction(sim, what, id, extra) {
+  const p = sim.player;
+  if (what === 'starter') { const k = PET_KINDS[id] ? id : 'dog', pet = makePet(sim, k, p, { name: extra && String(extra).trim() ? String(extra).trim().slice(0, 16) : undefined }); return { ok: true, text: `${pet.name} the ${k} is yours.` }; }
+  if (what === 'adopt') {
+    const sh = adoptionBuilding(sim), here = p.in != null ? sim.world.bldgs[p.in] : null, a = sim.shelter[id];
+    if (!a || !sh || here !== sh) return { ok: false, text: `Go to ${sh ? sh.name || sh.title : 'the shelter'} to adopt.` };
+    if (p.money < a.fee) return { ok: false, text: `The adoption fee is $${a.fee}.` };
+    if (petsOf(sim, p).length >= 3) return { ok: false, text: 'Three pets is plenty for one flat.' };
+    p.money -= a.fee; sim.shelter.splice(id, 1); const pet = makePet(sim, a.kind, p, { name: a.name, look: a.look }); pet.in = p.in; pet.ix = p.ix; pet.iy = p.iy;
+    log(sim, 'pet', `You adopt ${pet.name}, a ${a.kind}. $${a.fee}.`, [], true); return { ok: true, text: `${pet.name} comes home with you.` };
+  }
+  const pet = sim.pets[id]; if (!pet || pet.away) return { ok: false, text: 'That pet is gone.' };
+  if (what === 'rename') { pet.name = String(extra || pet.name).slice(0, 16); return { ok: true, text: 'Renamed.' }; }
+  if (what === 'vet') { const b = p.in != null ? sim.world.bldgs[p.in] : null; if (!b || b.kind !== 'clinic') return { ok: false, text: 'The vet visit is at the clinic.' }; if (p.money < 40) return { ok: false, text: 'A check-up costs $40.' }; if (!near(sim, pet)) return { ok: false, text: `${pet.name} needs to be with you.` }; p.money -= 40; pet.needs = { food: 100, play: 90, rest: 100 }; pet.hungry = 0; return { ok: true, text: `${pet.name} gets a clean bill of health.` }; }
+  if (!near(sim, pet)) return { ok: false, text: `${pet.name} is not here.` };
+  if (what === 'feed') { if (p.money < 3) return { ok: false, text: 'Food costs $3.' }; p.money -= 3; pet.needs.food = 100; pet.hungry = 0; pet.bubble = { k: 'heart', until: sim.t + 20 }; return { ok: true, text: `${pet.name} wolfs it down.` }; }
+  if (what === 'pet') { pet.needs.play = clamp(pet.needs.play + 10); p.needs.fun = clamp(p.needs.fun + 6); p.needs.social = clamp(p.needs.social + 4); pet.bubble = { k: 'heart', until: sim.t + 20 }; return { ok: true, text: `${pet.name} leans into your hand.` }; }
+  if (what === 'play') { pet.needs.play = 100; p.needs.fun = clamp(p.needs.fun + 20); p.needs.energy = clamp(p.needs.energy - 4); p.act = 'relax'; p.st = 'doing'; p.actStart = sim.t; p.until = sim.t + 20; pet.bubble = { k: 'heart', until: sim.t + 30 }; return { ok: true, text: `You play with ${pet.name} for a while.` }; }
+  return { ok: false, text: '' };
+}
+
 // ---- sim.js ----
+
 
 
 
@@ -1563,7 +1700,7 @@ function createSim(seed = 1842, opts = {}) {
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  seedSecrets(sim); initCouples(sim);
+  seedSecrets(sim); initCouples(sim); genPets(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -1594,6 +1731,7 @@ function tick(sim) {
     n.px = n.x; n.py = n.y; n.pix = n.ix; n.piy = n.iy;
     if (n.isPlayer) playerTick(sim, n); else aiTick(sim, n);
   }
+  petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) hourly(sim, h);
@@ -2118,6 +2256,29 @@ const HAIR_DEF = {
   mohawk: { top: 'mohawk' }, headband: { top: 'bangs', back: 'bob', extra: 'headband' }, bald: { top: 'none' }, crest: { top: 'mohawk' }, cap: { top: 'bangs' },
 };
 
+// Sprite cache: a person is ~100 path operations, so each (look, facing, walk frame, zoom) is drawn once to a small canvas and blitted afterwards.
+// Selected and hovered people are drawn directly (they carry a highlight outline).
+const SPR = new Map(), LOOK_ID = new WeakMap(); let LOOK_N = 0;
+const spriteCacheSize = () => SPR.size;
+function drawPersonCached(ctx, view, n, sx, sy, o = {}) {
+  if (o.selected || o.hover || o.flat || typeof document === 'undefined') return drawPerson(ctx, view, n, sx, sy, o);
+  const z = view.zoom * n.look.h * 1.2, zk = Math.round(z * 6) / 6, moving = !!o.moving, FR = 8;
+  let lid = LOOK_ID.get(n.look); if (lid === undefined) { lid = ++LOOK_N; LOOK_ID.set(n.look, lid); }
+  const frame = moving ? Math.floor((((o.t || 0) * 0.016 + n.id * 1.7) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI / FR)) : -1;
+  const key = lid + '|' + (n.face || 1) + '|' + (n.back ? 1 : 0) + '|' + frame + '|' + zk + '|' + view.dpr;
+  let e = SPR.get(key);
+  if (!e) {
+    const w = Math.ceil(64 * zk), h = Math.ceil(74 * zk), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), v2 = { zoom: zk / (n.look.h * 1.2), dpr: view.dpr, ink: view.ink };
+    const t2 = moving ? ((frame + 0.5) * 2 * Math.PI / FR - n.id * 1.7) / 0.016 : 0;
+    drawPerson(g, v2, n, w / 2, h - 5 * zk, { t: t2, moving });
+    e = { c, w, h, off: 5 * zk, top: 46 * zk }; SPR.set(key, e);
+    if (SPR.size > 3000) { let k = 0; for (const kk of SPR.keys()) { SPR.delete(kk); if (++k > 600) break; } }
+  }
+  ctx.drawImage(e.c, sx - e.w / 2, sy - e.h + e.off);
+  return [sx, sy - e.top];
+}
+
 // Chibi figure after the Style Guide sheet. Feet at (sx, sy). o: { t, moving, selected, hover, flat }. n.face = +-1 (screen side), n.back = facing away from the camera.
 function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const L = n.look, d = defaultLook(), g = (k) => (L[k] === undefined || L[k] === null ? d[k] : L[k]);
@@ -2334,6 +2495,79 @@ function drawChip(ctx, view, text, x, y, sub) {
   if (sub) { ctx.font = `600 ${9.5 * z}px "Trebuchet MS", Arial, sans-serif`; ctx.fillStyle = '#6b4a3e'; ctx.fillText(sub, x, y - h + 20 * z); }
 }
 
+// ---- draw_pets.js ----
+
+
+// Pets in the same chibi ink style as people: one outline around the union of the parts, flat colour, big eyes. Facing is +-1; `back` shows the rump.
+function drawPet(ctx, view, pet, sx, sy, o = {}) {
+  const L = pet.look, z = view.zoom * (L.size || 1) * 1.15, ink = view.ink, t = o.t || 0, fc = pet.fc || 1, back = !!pet.back, moving = !!o.moving;
+  const ph = t * 0.02 + pet.id * 1.3, step = moving ? Math.sin(ph) : 0, bob = moving ? Math.abs(Math.cos(ph)) * 1.2 * z : 0, y = sy - bob, K = pet.kind;
+  const parts = [], add = (fn, fill) => parts.push([fn, fill]), coat = L.coat, coat2 = L.coat2;
+  const ell = (cx, cy, rx, ry, rot = 0) => () => { ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, rot, 0, 7); };
+  ctx.fillStyle = 'rgba(40,30,50,0.2)'; ctx.beginPath(); ctx.ellipse(sx + 1 * z, sy + 0.5 * z, 8 * z, 2.6 * z, 0, 0, 7); ctx.fill();
+  if (K === 'dog' || K === 'cat' || K === 'rabbit') {
+    const long = K === 'dog' ? 9 : K === 'cat' ? 7.5 : 6, bx = sx - fc * 1 * z, by = y - 8 * z, hx = sx + fc * (long - 1) * z * 0.9, hy = y - 13 * z;
+    // tail
+    const tw = Math.sin(t * 0.012 + pet.id) * 2.4 * z;
+    if (K === 'dog') add(() => { ctx.beginPath(); ctx.moveTo(bx - fc * (long - 1) * z, by - 1 * z); ctx.quadraticCurveTo(bx - fc * (long + 4) * z, by - 7 * z + tw, bx - fc * (long + (L.tail === 'long' ? 6 : 2)) * z, by - (L.tail === 'curl' ? 12 : 5) * z + tw); ctx.lineTo(bx - fc * (long + 0.5) * z, by - 1 * z); ctx.closePath(); }, coat);
+    if (K === 'cat') add(() => { ctx.beginPath(); ctx.moveTo(bx - fc * 5 * z, by); ctx.quadraticCurveTo(bx - fc * 11 * z, by - 3 * z, bx - fc * 9 * z, by - 12 * z + tw); ctx.lineTo(bx - fc * 7.6 * z, by - 11 * z + tw); ctx.quadraticCurveTo(bx - fc * 8 * z, by - 3 * z, bx - fc * 4 * z, by + 1 * z); ctx.closePath(); }, coat);
+    if (K === 'rabbit') add(ell(bx - fc * 5.5 * z, by + 0.5 * z, 2.2 * z, 2.2 * z), '#fcf3df');
+    // legs (two visible), swinging
+    for (const s of [-1, 1]) { const lx = bx + s * 3.6 * z + s * step * 2 * z; add(() => rr(ctx, lx - 1.5 * z, y - 5 * z, 3 * z, 5.4 * z, 1.4 * z), s < 0 ? shade(coat, -0.12) : coat); }
+    // body
+    add(ell(bx, by, long * z, (K === 'rabbit' ? 5.4 : 4.6) * z), coat);
+    if (L.pattern === 'patch' && K !== 'rabbit') add(ell(bx + fc * 1.5 * z, by - 0.5 * z, 3 * z, 2.4 * z), coat2);
+    // head, ears, snout
+    if (K === 'dog') { for (const s of [-1, 1]) add(L.ears === 'floppy' ? ell(hx + s * 3.6 * z - fc * 0.6 * z, hy + 1 * z, 2.2 * z, 4.2 * z, s * 0.2) : () => { ctx.beginPath(); ctx.moveTo(hx + s * 2 * z, hy - 3 * z); ctx.lineTo(hx + s * 4.4 * z, hy - 9 * z); ctx.lineTo(hx + s * 5.6 * z, hy - 2 * z); ctx.closePath(); }, shade(coat, -0.18)); }
+    if (K === 'cat') { for (const s of [-1, 1]) add(() => { ctx.beginPath(); ctx.moveTo(hx + s * 1.4 * z, hy - 3 * z); ctx.lineTo(hx + s * 4 * z, hy - 9 * z); ctx.lineTo(hx + s * 5.2 * z, hy - 2 * z); ctx.closePath(); }, coat); }
+    if (K === 'rabbit') { for (const s of [-1, 1]) add(ell(hx + s * 1.6 * z - fc * 0.4 * z, hy - 8 * z, 1.7 * z, 5.6 * z, s * 0.14), coat); }
+    add(ell(hx, hy, (K === 'dog' ? 5.4 : 4.8) * z, (K === 'dog' ? 4.8 : 4.6) * z), coat);
+    if (K === 'dog') add(ell(hx + fc * 4.2 * z, hy + 1.6 * z, 3 * z, 2.2 * z), coat2 === coat ? '#fcf3df' : coat2);
+    if (L.pattern === 'tabby' && K === 'cat') { /* stripes drawn below */ }
+    if (O_collar(K)) add(() => rr(ctx, hx - 3.4 * z - fc * 1.8 * z, hy + 3.6 * z, 6.8 * z, 1.8 * z, 0.8 * z), L.collar);
+    paint(ctx, parts, ink, o);
+    if (!back) {
+      ctx.fillStyle = C.ink; for (const dx of [1.2, 3.6]) { ctx.beginPath(); ctx.arc(hx + fc * dx * z, hy - 0.8 * z, 0.85 * z, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#fff'; for (const dx of [1.2, 3.6]) { ctx.beginPath(); ctx.arc(hx + fc * dx * z - 0.3 * z, hy - 1.2 * z, 0.3 * z, 0, 7); ctx.fill(); }
+      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(hx + fc * (K === 'dog' ? 6.6 : 5.2) * z, hy + (K === 'dog' ? 0.6 : 1.4) * z, 0.9 * z, 0, 7); ctx.fill();
+      if (K === 'cat') { ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.5; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(hx + fc * 5 * z, hy + 1.6 * z + s * 0.6 * z); ctx.lineTo(hx + fc * 8.6 * z, hy + 1 * z + s * 1.4 * z); } ctx.stroke(); }
+      ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.6; ctx.beginPath(); ctx.arc(hx + fc * 5.2 * z, hy + 2.2 * z, 1.1 * z, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    }
+    if (L.pattern === 'tabby' && K === 'cat') { ctx.strokeStyle = shade(coat, -0.4); ctx.lineWidth = ink * 0.9; ctx.beginPath(); for (let k = -2; k <= 2; k++) { ctx.moveTo(bx + k * 2.6 * z, by - 4.4 * z); ctx.lineTo(bx + k * 2.6 * z - 0.4 * z, by - 1.4 * z); } ctx.stroke(); }
+    return [sx, y - (K === 'rabbit' ? 24 : 20) * z];
+  }
+  if (K === 'bird') {
+    add(ell(sx, y - 5 * z, 3.6 * z, 4 * z), coat); add(ell(sx - fc * 1.2 * z, y - 5 * z, 2 * z, 2.8 * z, 0.3 * fc), coat2); add(() => { ctx.beginPath(); ctx.moveTo(sx + fc * 3.4 * z, y - 6.4 * z); ctx.lineTo(sx + fc * 6 * z, y - 5.6 * z); ctx.lineTo(sx + fc * 3.4 * z, y - 4.8 * z); ctx.closePath(); }, '#f6a02c');
+    paint(ctx, parts, ink, o); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(sx + fc * 1.6 * z, y - 6.4 * z, 0.7 * z, 0, 7); ctx.fill(); return [sx, y - 12 * z];
+  }
+  // fish: a bowl
+  ctx.fillStyle = 'rgba(160,220,240,0.7)'; ctx.strokeStyle = C.ink; ctx.lineWidth = ink; ctx.beginPath(); ctx.arc(sx, y - 6 * z, 5.4 * z, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(sx + Math.sin(t * 0.004) * 1.6 * z, y - 6 * z, 2 * z, 1.2 * z, 0, 0, 7); ctx.fill(); ctx.stroke(); return [sx, y - 13 * z];
+}
+const O_collar = K => K === 'dog' || K === 'cat';
+function paint(ctx, parts, ink, o) {
+  ctx.lineJoin = 'round';
+  if (o.selected || o.hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 2.1 + 5; for (const [fn] of parts) { fn(); ctx.stroke(); } }
+  ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 2; for (const [fn] of parts) { fn(); ctx.stroke(); }
+  for (const [fn, fill] of parts) { fn(); ctx.fillStyle = fill; ctx.fill(); }
+}
+
+// cached like people
+const PET_SPR = new Map();
+function drawPetCached(ctx, view, pet, sx, sy, o = {}) {
+  if (o.selected || o.hover || pet.kind === 'fish' || typeof document === 'undefined') return drawPet(ctx, view, pet, sx, sy, o);
+  const z = view.zoom * (pet.look.size || 1) * 1.15, zk = Math.round(z * 6) / 6, moving = !!o.moving, FR = 8;
+  const frame = moving ? Math.floor((((o.t || 0) * 0.02 + pet.id * 1.3) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI / FR)) : Math.floor(((o.t || 0) * 0.004) % 4) * -1 - 1;
+  const key = pet.id + '|' + pet.look.coat + pet.look.coat2 + '|' + (pet.fc || 1) + '|' + (pet.back ? 1 : 0) + '|' + frame + '|' + zk + '|' + view.dpr;
+  let e = PET_SPR.get(key);
+  if (!e) {
+    const w = Math.ceil(70 * zk), h = Math.ceil(52 * zk), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    const t2 = moving ? ((frame + 0.5) * 2 * Math.PI / FR - pet.id * 1.3) / 0.02 : 400 * (-frame - 1); const top = drawPet(g, { zoom: zk / ((pet.look.size || 1) * 1.15), dpr: view.dpr, ink: view.ink }, pet, w / 2, h - 4 * zk, { t: t2, moving });
+    e = { c, w, h, off: 4 * zk, top: h - 4 * zk - top[1] }; PET_SPR.set(key, e); if (PET_SPR.size > 1500) { let k = 0; for (const kk of PET_SPR.keys()) { PET_SPR.delete(kk); if (++k > 300) break; } }
+  }
+  ctx.drawImage(e.c, sx - e.w / 2, sy - e.h + e.off); return [sx, sy - e.top];
+}
+
 // ---- spritelab.js ----
 // Sprite lab (gdada-sprite-quality): a contact sheet at 3x and at game zoom, plus measured distinctness of the town's people.
 
@@ -2397,7 +2631,77 @@ function facingSheet(sim) {
   return cv;
 }
 
+// ---- draw_tower.js ----
+
+
+// Towers, hotels and banks: tiered glass shafts with setbacks, window strips, a crown and a beacon.
+const TOWER_GROUND = 40, TOWER_FLOOR = 24;
+const towerZ = f => (f <= 0 ? 0 : TOWER_GROUND + (f - 1) * TOWER_FLOOR);
+const tiersOf = n => (n >= 18 ? [[0, 6, 0], [6, 14, 0.55], [14, n, 1.1]] : n >= 10 ? [[0, 5, 0], [5, n, 0.55]] : [[0, n, 0]]);
+
+function fqT(view, tb, side, u, v, w, h) {            // face-local rect on a tier's face (32 local px per tile), like fq() for ordinary buildings
+  const g = (uu, vv) => side === 'L' ? view.p(tb.x + uu / 32, tb.y + tb.h, vv) : view.p(tb.x + tb.w, tb.y + uu / 32, vv);
+  return [g(u, v), g(u + w, v), g(u + w, v + h), g(u, v + h)];
+}
+
+function drawTower(ctx, view, sim, env, b, opts, drawSignFn) {
+  const ink = view.ink, dk = env.dark, n = b.floors, kind = b.kind;
+  const base = kind === 'bank' ? '#d9cdb8' : kind === 'hotel' ? '#e6c8a0' : b.wall;
+  const glass = kind === 'bank' ? '#8fa8c0' : kind === 'hotel' ? '#7fa8c0' : mix('#6f9ccf', b.wall, 0.4);
+  const cL = view.flip ? shade(base, -0.22) : base, cR = view.flip ? base : shade(base, -0.22);
+  const tiers = tiersOf(n), occ = env.occ.get(b.id) || 0;
+  tiers.forEach(([f0, f1, inset], ti) => {
+    const tb = { x: b.x + inset, y: b.y + inset, w: b.w - 2 * inset, h: b.h - 2 * inset }, z0 = towerZ(f0), top = Math.max(z0 + 20, towerZ(f1));
+    const x0 = tb.x, y0 = tb.y, x1 = tb.x + tb.w, y1 = tb.y + tb.h, p = (x, y, z) => view.p(x, y, z);
+    // concrete shaft, then glass strips on top of it
+    poly(ctx, [p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, top), p(x0, y1, top)], cL, view);
+    poly(ctx, [p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, top), p(x1, y0, top)], cR, view);
+    for (let f = Math.max(f0, ti === 0 ? 1 : f0); f < f1; f++) {
+      const zf = f === 0 ? 0 : towerZ(f), strip = f === 0 ? 0 : 3;
+      if (f === 0) continue;
+      for (const side of ['L', 'R']) {
+        const len = (side === 'L' ? tb.w : tb.h) * 32, q = fqT(view, tb, side, 4, zf + strip, len - 8, TOWER_FLOOR - 8);
+        poly(ctx, q, side === 'L' ? glass : shade(glass, -0.22), view, { lw: 0.5 });
+        // mullions and lit panes
+        const cols = Math.max(2, Math.floor(len / 14));
+        for (let c = 0; c < cols; c++) {
+          const lit = dk > 0.25 && hash(b.seed, f * 31 + c, side === 'L' ? 1 : 2) < (0.2 + 0.4 * Math.min(1, occ / 6)) * Math.min(1, dk * 1.4);
+          if (lit) { const pq = fqT(view, tb, side, 4 + c * (len - 8) / cols + 1, zf + strip + 1, (len - 8) / cols - 2, TOWER_FLOOR - 10); poly(ctx, pq, '#ffcf6a', view, { ink: false }); }
+        }
+        ctx.strokeStyle = 'rgba(26,20,32,0.55)'; ctx.lineWidth = ink * 0.45; ctx.beginPath();
+        if (!view.lod) for (let c = 1; c < cols; c++) { const u = 4 + c * (len - 8) / cols, a = fqT(view, tb, side, u, zf + strip, 0.1, 0)[0], d = fqT(view, tb, side, u, zf + strip, 0.1, TOWER_FLOOR - 8)[3]; ctx.moveTo(...a); ctx.lineTo(...d); }
+        ctx.stroke();
+      }
+    }
+    // slab lines between floors
+    ctx.strokeStyle = shade(base, -0.45); ctx.lineWidth = ink * 0.6; ctx.beginPath();
+    for (let f = Math.max(1, f0); f <= f1 && f < n + 1; f++) { const z = towerZ(f); if (z > top) break; ctx.moveTo(...p(x0, y1, z)); ctx.lineTo(...p(x1, y1, z)); ctx.lineTo(...p(x1, y0, z)); }
+    ctx.stroke();
+    // roof of this tier (a setback terrace, or the crown)
+    wpoly(ctx, view, [[x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top]], ti === tiers.length - 1 ? '#c8ccd8' : shade(base, 0.2), { lw: 1 });
+    wpoly(ctx, view, [[x0, y1, top], [x1, y1, top], [x1, y1, top + 3], [x0, y1, top + 3]], shade(base, -0.3), { lw: 0.6 });
+    wpoly(ctx, view, [[x1, y0, top], [x1, y1, top], [x1, y1, top + 3], [x1, y0, top + 3]], shade(base, -0.4), { lw: 0.6 });
+    if (ti === tiers.length - 1) {
+      box(ctx, view, x0 + tb.w * 0.2, y0 + tb.h * 0.25, tb.w * 0.4, tb.h * 0.4, 12, top, { top: '#d8dce8', l: '#9aa4b8', r: '#6e7890' }, { lw: 0.8 });
+      if (n >= 14) { const a = p(x0 + tb.w * 0.5, y0 + tb.h * 0.5, top + 12), c = p(x0 + tb.w * 0.5, y0 + tb.h * 0.5, top + 52); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.3; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
+        const blink = Math.sin(env.t * 0.004 + b.id) > 0; ctx.fillStyle = blink ? '#ff4a3a' : '#7a2a2a'; ctx.beginPath(); ctx.arc(c[0], c[1], 2.2 * view.zoom, 0, 7); ctx.fill(); if (dk > 0.2 && blink) env.beacons.push({ p: c, r: 40 * view.zoom, ground: c }); }
+    }
+  });
+  // street level: a stone podium, the entrance and the sign
+  const k = sim.kinds[kind], Wl = b.w * 32, dx = (b.door.x - b.x) * 32;
+  poly(ctx, fqT(view, b, 'L', 0, 0, Wl, TOWER_GROUND - 2), kind === 'bank' ? '#cfc3ab' : shade(base, -0.05), view, { lw: 0.8 });
+  poly(ctx, fqT(view, b, 'R', 0, 0, b.h * 32, TOWER_GROUND - 2), shade(kind === 'bank' ? '#cfc3ab' : base, -0.25), view, { lw: 0.8 });
+  if (!opts.noDoor) {
+    poly(ctx, fqT(view, b, 'L', dx + 4, 0, 24, 28), '#2f3a48', view, { lw: 0.9 }); poly(ctx, fqT(view, b, 'L', dx + 4, 14, 24, 14), env.open.get(b.id) ? '#ffcf6a' : '#5b6378', view, { lw: 0.6 });
+    wpoly(ctx, view, [[b.door.x - 0.1, b.y + b.h + 0.02, 31], [b.door.x + 1.1, b.y + b.h + 0.02, 31], [b.door.x + 1.1, b.y + b.h + 0.5, 28], [b.door.x - 0.1, b.y + b.h + 0.5, 28]], b.accent, { lw: 0.8 });
+    box(ctx, view, b.door.x + 0.1, b.y + b.h, 0.8, 0.28, 4, 0, { top: C.walk[0], l: C.walk[1], r: shade(C.walk[1], -0.25) }, { lw: 0.7 });
+    for (let c = 0; c < b.w; c++) { if (c === b.door.x - b.x) continue; const q = fqT(view, b, 'L', c * 32 + 3, 5, 26, 24); poly(ctx, q, dk > 0.2 && env.open.get(b.id) ? '#ffcf6a' : mix('#3c2a3a', env.sky[2], 0.25), view, { lw: 0.8 }); if (dk > 0.2 && env.open.get(b.id)) env.glows.push(q); }
+    if (kind === 'hotel' || kind === 'bank') { const kk = { ...k, sign: kind === 'hotel' ? 'HOTEL' : 'BANK' }; drawSignFn(ctx, view, env, b, kk, TOWER_GROUND, Wl, dk); }
+  }
+}
+
 // ---- draw_world.js ----
+
 
 
 
@@ -2462,7 +2766,11 @@ function drawGround(ctx, view, sim, t, cull) {
   const sr = [view.p(W, H), view.p(W, 0), [view.p(W, 0)[0], view.p(W, 0)[1] + slab], [view.p(W, H)[0], view.p(W, H)[1] + slab]];
   poly(ctx, sr, '#a86e42', view);
   ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  // only the tiles on screen: a metropolis has 11,000 of them
+  let gx0 = 1e9, gx1 = -1e9, gy0 = 1e9, gy1 = -1e9; const cwid = ctx.canvas.width, chei = ctx.canvas.height;
+  for (const [qx, qy] of [[0, 0], [cwid, 0], [0, chei + 200], [cwid, chei + 200]]) { const [wx, wy] = view.inv(qx, qy); gx0 = Math.min(gx0, wx); gx1 = Math.max(gx1, wx); gy0 = Math.min(gy0, wy); gy1 = Math.max(gy1, wy); }
+  const X0 = Math.max(0, Math.floor(gx0) - 2), X1 = Math.min(W - 1, Math.ceil(gx1) + 2), Y0 = Math.max(0, Math.floor(gy0) - 2), Y1 = Math.min(H - 1, Math.ceil(gy1) + 2);
+  for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
     const tt = w.tiles[y * W + x], a = view.p(x, y), b = view.p(x + 1, y), c = view.p(x + 1, y + 1), d = view.p(x, y + 1);
     if (cull(a, b, c, d)) continue;
     let col;
@@ -2516,7 +2824,7 @@ function drawGround(ctx, view, sim, t, cull) {
 // ---------- shadows (halftone, cast to the lower right) ----------
 function drawShadows(ctx, view, sim) {
   for (const b of sim.world.bldgs) {
-    const L = b.kind === 'light' ? 3.5 : b.floors * 0.55 + 0.3, x1 = b.x + b.w, y1 = b.y, y2 = b.y + b.h;
+    const L = b.kind === 'light' ? 3.5 : Math.min(4.5, b.floors * 0.55 + 0.3), x1 = b.x + b.w, y1 = b.y, y2 = b.y + b.h;
     wpoly(ctx, view, [[x1, y1, 0], [x1 + L, y1 + L * 0.28, 0], [x1 + L, y2 + L * 0.28, 0], [x1, y2, 0]], 'rgba(60,40,80,0.22)', { ink: false });
   }
   for (const tr of sim.world.trees) { const p = view.p(tr.x + 0.95, tr.y + 0.75), r = 14 * tr.r * view.zoom; ctx.fillStyle = 'rgba(60,40,80,0.2)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r, r * 0.45, 0, 0, 7); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = halftone(ctx, 0.4); ctx.fillRect(p[0] - r, p[1] - r, r * 2, r * 2); ctx.restore(); }
@@ -2530,6 +2838,7 @@ function fq(view, b, side, u, v, w, h) { // face-local rect -> screen quad
 function win(ctx, view, env, b, side, u, v, w, h, lit, o = {}) {
   const q = fq(view, b, side, u, v, w, h);
   const glass = o.glass || mix(C.slate, env.sky[1], 0.35);
+  if (view.lod) { poly(ctx, q, lit ? '#f7b24a' : glass, view, { lw: 0.5 }); if (lit) env.glows.push(q); return; }
   poly(ctx, q, lit ? '#f7b24a' : glass, view, { lw: 0.8 });
   if (!lit) { const m = (a, c, t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; ctx.strokeStyle = 'rgba(251,220,178,0.5)'; ctx.lineWidth = view.ink * 0.6; ctx.beginPath(); const a = m(q[0], q[3], 0.2), c = m(q[1], q[2], 0.2); ctx.moveTo(...m(q[0], q[1], 0.15)); ctx.lineTo(...m(q[0], q[3], 0.7)); ctx.stroke(); }
   // mullion
@@ -2552,6 +2861,7 @@ function drawBuilding(ctx, view, sim, env, b) {
   return drawBuildingCore(ctx, view, sim, env, b, { noDoor: side === 'N' || side === 'W' });
 }
 function drawBuildingCore(ctx, view, sim, env, b, opts = {}) {
+  if (b.kind === 'tower' || b.kind === 'hotel' || b.kind === 'bank') return drawTower(ctx, view, sim, env, b, opts, drawSign);
   const ink = view.ink, k = sim.kinds[b.kind], occ = env.occ.get(b.id) || 0, dk = env.dark;
   const G = b.kind === 'light' ? 0 : 36; // ground floor height
   const Hh = b.kind === 'light' ? 150 : b.kind === 'diner' ? 40 : b.kind === 'market' ? 44 : G + (b.floors - 1) * FL;
@@ -2563,9 +2873,9 @@ function drawBuildingCore(ctx, view, sim, env, b, opts = {}) {
   poly(ctx, Lq, wallL, view); poly(ctx, Rq, wallR, view);
   // brick courses (flat marks, no noise)
   ctx.lineWidth = ink * 0.4; ctx.strokeStyle = shade(wallL, -0.12);
-  for (let v = 5; v < Hh - 2; v += 6) { const a = p(x0, y1, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
+  if (!view.lod) for (let v = 5; v < Hh - 2; v += 6) { const a = p(x0, y1, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
   ctx.strokeStyle = shade(wallR, -0.12);
-  for (let v = 5; v < Hh - 2; v += 6) { const a = p(x1, y0, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
+  if (!view.lod) for (let v = 5; v < Hh - 2; v += 6) { const a = p(x1, y0, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
   // base band
   poly(ctx, fq(view, b, 'L', 0, 0, b.w * 32, 4), shade(b.wall, -0.35), view, { lw: 0.6 }); poly(ctx, fq(view, b, 'R', 0, 0, b.h * 32, 4), shade(b.wall, -0.5), view, { lw: 0.6 });
   const shop = k.sign && !opts.noDoor, Wl = b.w * 32, Wr = b.h * 32;
@@ -2574,6 +2884,11 @@ function drawBuildingCore(ctx, view, sim, env, b, opts = {}) {
   const lit = (f, c, s) => dk > 0.25 && hash(b.seed, f * 7 + c, s) < (0.16 + 0.4 * Math.min(1, occ / 3)) * Math.min(1, dk * 1.4);
   for (let f = shop ? 1 : 0; f < b.floors; f++) {
     const v = f === 0 ? 12 : G + (f - 1) * FL + 9;
+    if (view.lod && b.floors >= 5 && f > 0) {   // zoomed out: a glass strip per floor and only the lit panes
+      const gcol = mix(C.slate, env.sky[1], 0.35); poly(ctx, fq(view, b, 'L', 3, v, Wl - 6, 16), gcol, view, { lw: 0.4 }); poly(ctx, fq(view, b, 'R', 3, v, Wr - 6, 16), shade(gcol, -0.2), view, { lw: 0.4 });
+      for (let c = 0; c < b.w * 2; c++) if (lit(f, c, 1)) poly(ctx, fq(view, b, 'L', c * 16 + 4, v + 2, 8, 12), '#f7b24a', view, { ink: false });
+      continue;
+    }
     if (f === 0 && !shop) { // ground floor of houses: door and windows
       for (let c = 0; c < b.w; c++) { if (!opts.noDoor && c === b.door.x - b.x) continue; win(ctx, view, env, b, 'L', c * 32 + 7, v + 4, 18, 18, lit(0, c, 1), { sill: b.accent, shutters: b.accent2 }); }
     } else if (b.kind === 'apts') {
@@ -2763,6 +3078,7 @@ function drawCar(ctx, view, c) {
 
 
 
+
 const WH = 112; // wall height px
 const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
 const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
@@ -2835,6 +3151,12 @@ function drawInterior(ctx, view, sim, env, b, ui) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
     draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: n.isPlayer && n.ipath && n.ipath.length }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
   }
+  const mine = sim.player.home === b ? sim.player.unit : null;
+  for (const pet of sim.pets) {
+    if (pet.in !== b.id || pet.away) continue; if (b.kind === 'apts' && pet.unit !== mine) continue;
+    const ix = pet.pix + (pet.ix - pet.pix) * env.alpha, iy = pet.piy + (pet.iy - pet.piy) * env.alpha, mv = Math.hypot(pet.ix - pet.pix, pet.iy - pet.piy) > 0.01;
+    draw.push({ k: ix + iy + 0.1, f: () => { const [sx, sy] = p(ix, iy, 0); const pp = { ...pet, fc: (pet.ix - pet.pix) >= 0 ? 1 : -1, back: false }; const head = drawPetCached(ctx, view, pp, sx, sy, { t: env.t, moving: mv, selected: ui.selPet === pet.id, hover: ui.hover === 100000 + pet.id }); env.people.push({ id: 100000 + pet.id, x: sx, y: sy - 8 * view.zoom, top: head, pet: true }); } });
+  }
   draw.sort((a, b2) => a.k - b2.k); for (const d of draw) d.f();
   // exit mat
   const ex = [p(3.2, IH - 0.9, 0), p(5.8, IH - 0.9, 0), p(5.8, IH - 0.1, 0), p(3.2, IH - 0.1, 0)];
@@ -2882,12 +3204,17 @@ function drawItem(ctx, view, it, env, wall) {
 
 
 
+
+
 // Look inside: the building as a dollhouse. Floors stacked, the two back walls of each storey, furniture, and the people who are in there right now.
 const FLOOR_H = 30, GROUND_H = 36;
 const WALLS = { diner: '#f4a878', books: '#e0b890', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#d6a8c8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#c4c4d0', cafe: '#f4c8a0', bakery: '#f6d8a8', hardware: '#d8d0b8' };
 const FLOORS = { diner: '#f1d9b7', books: '#c98a8a', ledger: '#9a7a5a', hall: '#d9c3a8', market: '#e6d0b0', bar: '#b87a56', police: '#8d8a92', clinic: '#e0e8e0', school: '#c79a62', mill: '#8a8590', cafe: '#e8c898', bakery: '#e8d4b0', hardware: '#c8b898' };
-const heightsOf = b => (b.kind === 'diner' ? [40] : b.kind === 'market' ? [44] : Array.from({ length: b.floors }, (_, f) => (f === 0 ? GROUND_H : FLOOR_H)));
-const totalHeight = b => heightsOf(b).reduce((s, h) => s + h, 0);
+const tallKind = b => b.kind === 'tower' || b.kind === 'hotel' || b.kind === 'bank';
+const realHeights = b => (b.kind === 'diner' ? [40] : b.kind === 'market' ? [44] : tallKind(b) ? Array.from({ length: b.floors }, (_, f) => (f === 0 ? TOWER_GROUND : TOWER_FLOOR)) : Array.from({ length: b.floors }, (_, f) => (f === 0 ? GROUND_H : FLOOR_H)));
+const totalHeight = b => realHeights(b).reduce((s, h) => s + h, 0);
+// a 28 storey tower is shown as 8 storeys of equal height in the dollhouse
+const heightsOf = b => { const h = realHeights(b); if (h.length <= 8) return h; const t = h.reduce((s, x) => s + x, 0); return Array.from({ length: 8 }, () => t / 8); };
 const SKIP = new Set(['neon', 'flag', 'board', 'lamp']);   // these are drawn against absolute wall coordinates
 
 function floorOf(sim, b, n, heights) {
@@ -2898,7 +3225,7 @@ function floorOf(sim, b, n, heights) {
 
 function drawDollhouse(ctx, view, sim, env, b, ui) {
   const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h, heights = heightsOf(b), kind = b.kind, homeLike = kind === 'house' || kind === 'apts';
-  const wall = homeLike ? '#f0c9b0' : (WALLS[kind] || '#e8d8c0'), flo = homeLike ? '#f0a85c' : (FLOORS[kind] || '#d9b98a'), ink = view.ink;
+  const wall = homeLike ? '#f0c9b0' : (WALLS[kind] || (kind === 'tower' ? '#dfe6f0' : kind === 'hotel' ? '#f2dcc0' : kind === 'bank' ? '#e6dcc8' : '#e8d8c0')), flo = homeLike ? '#f0a85c' : (FLOORS[kind] || '#d9b98a'), ink = view.ink;
   const people = sim.npcs.filter(p => p.in === b.id && !p.isPlayer);
   let zb = 0; const sx = b.w / IW, sy = b.h / IH;
   heights.forEach((H, f) => {
@@ -2930,7 +3257,13 @@ function drawDollhouse(ctx, view, sim, env, b, ui) {
     for (const n of people) {
       if (floorOf(sim, b, n, heights) !== f) continue;
       const px = x0 + (n.ix / IW) * b.w, py = y0 + (n.iy / IH) * b.h;
-      draw.push({ k: px + py + 0.2, f: () => { const [qx, qy] = zv.p(px, py, 0); const head = drawPerson(ctx, zv, { ...n, face: hash(n.id, 2) < 0.5 ? 1 : -1, back: false }, qx, qy, { t: env.t, hover: ui.hover === n.id, selected: ui.selected === n.id }); env.people.push({ id: n.id, x: qx, y: qy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, zv, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+      draw.push({ k: px + py + 0.2, f: () => { const [qx, qy] = zv.p(px, py, 0); const head = drawPersonCached(ctx, zv, { ...n, face: hash(n.id, 2) < 0.5 ? 1 : -1, back: false }, qx, qy, { t: env.t, hover: ui.hover === n.id, selected: ui.selected === n.id }); env.people.push({ id: n.id, x: qx, y: qy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, zv, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+    }
+    for (const pet of sim.pets) {
+      if (pet.in !== b.id || pet.away) continue;
+      const pf = floorOf(sim, b, { id: pet.id + 700, unit: pet.unit, home: pet.home != null ? sim.world.bldgs[pet.home] : null }, heights); if (pf !== f) continue;
+      const px = x0 + (pet.ix / IW) * b.w, py = y0 + (pet.iy / IH) * b.h;
+      draw.push({ k: px + py + 0.1, f: () => { const [qx, qy] = zv.p(px, py, 0); drawPetCached(ctx, zv, { ...pet, fc: hash(pet.id, 2) < 0.5 ? 1 : -1, back: false }, qx, qy, { t: env.t }); } });
     }
     draw.sort((a, c) => a.k - c.k); for (const d of draw) d.f();
     zb += H;
@@ -2954,16 +3287,23 @@ function drawDollhouse(ctx, view, sim, env, b, ui) {
 
 
 
+
 class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
-    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null;
+    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; this.q = 1; this.adapt = !/[?&]q=/.test(location.search); this.ema = 16; this.lastQ = 0;
     const [px, py] = this.view.p(sim.player.x, sim.player.y); this.cam.x = px; this.cam.y = py;
     this.cam.z = 1.25; this.cam.tz = 1.25; this.resize();
   }
   resize() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
-    this.dpr = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); this.cw = this.cv.width; this.ch = this.cv.height;
+    this.dpr = d * (this.q || 1); this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr); this.cw = this.cv.width; this.ch = this.cv.height;
+  }
+  // Adaptive resolution: hold about 25 fps by trading internal pixels (not layout) for speed; ?q=1 locks full quality.
+  tune(dt, now) {
+    this.ema = this.ema * 0.9 + Math.min(200, dt) * 0.1; if (!this.adapt || now - this.lastQ < 2500) return;
+    if (this.ema > 45 && this.q > 0.45) { this.q = Math.max(0.45, this.q * 0.82); this.resize(); this.lastQ = now; }
+    else if (this.ema < 22 && this.q < 1) { this.q = Math.min(1, this.q * 1.15); this.resize(); this.lastQ = now; }
   }
   setSim(sim) { this.sim = sim; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; }
   // Quarter turns of the camera. The simulation never rotates: we draw a rotated COPY of the world and map people through the same turn.
@@ -2986,20 +3326,21 @@ class Renderer {
     const rw = rotWorld(sim.world, this.rot), rsim = Object.create(sim); rsim.world = rw; this.rw = rw;
     const W0 = sim.world.W, H0 = sim.world.H, mp = (x, y) => rotPt(this.rot, x, y, W0, H0), rd = (dx, dy) => { for (let i = 0; i < this.rot; i++) { const t = dx; dx = -dy; dy = t; } return [dx, dy]; };
     const c = this.cam; c.z += (c.tz - c.z) * 0.12;
-    v.dpr = this.dpr; v.zoom = c.z * this.dpr; v.cx = this.cw / 2; v.cy = this.ch / 2;
+    v.dpr = this.dpr; v.zoom = c.z * this.dpr; v.cx = this.cw / 2; v.cy = this.ch / 2; v.lod = c.z < 0.8;   // zoomed out: skip mullions, highlights and brick courses
     if ((this.follow || ui.followNow) && !ui.title) { const [px, py] = this.playerScreen(alpha); c.x += (px - c.x) * 0.09; c.y += (py - 20 - c.y) * 0.09; }
     v.camX = c.x; v.camY = c.y;
     drawSky(ctx, this.cw, this.ch, h, v, now);
     const cull = (a, b, c2, d) => Math.max(a[0], b[0], c2[0], d[0]) < -40 || Math.min(a[0], b[0], c2[0], d[0]) > this.cw + 40 || Math.max(a[1], b[1], c2[1], d[1]) < -60 || Math.min(a[1], b[1], c2[1], d[1]) > this.ch + 140;
-    drawGround(ctx, v, rsim, now, cull); drawShadows(ctx, v, rsim);
+    const T0 = performance.now(); drawGround(ctx, v, rsim, now, cull); const T1 = performance.now(); drawShadows(ctx, v, rsim); const T2 = performance.now();
     // depth-sorted objects
     const items = [];
-    for (const b of rw.bldgs) items.push({ k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => (ui.xray === b.id ? drawDollhouse(ctx, v, rsim, env, b, ui) : drawBuilding(ctx, v, rsim, env, b)) });
-    for (const t of rw.trees) items.push({ k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
-    for (const l of rw.lamps) items.push({ k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
+    const seen = (b) => { const Ht = totalHeight(b); let a = 1e9, c = -1e9, d = 1e9, e = -1e9; for (const [px, py, pz] of [[b.x, b.y, 0], [b.x + b.w, b.y, 0], [b.x + b.w, b.y + b.h, 0], [b.x, b.y + b.h, 0], [b.x, b.y, Ht + 60], [b.x + b.w, b.y + b.h, Ht + 60]]) { const [qx, qy] = v.p(px, py, pz); a = Math.min(a, qx); c = Math.max(c, qx); d = Math.min(d, qy); e = Math.max(e, qy); } return c > -80 && a < this.cw + 80 && e > -80 && d < this.ch + 80; };
+    for (const b of rw.bldgs) if (seen(b)) items.push({ L: 'bld:' + b.kind, k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => (ui.xray === b.id ? drawDollhouse(ctx, v, rsim, env, b, ui) : drawBuilding(ctx, v, rsim, env, b)) });
+    for (const t of rw.trees) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
+    for (const l of rw.lamps) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
     for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
-    for (const car of trafficAt(rsim, alpha)) items.push({ k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const n of sim.npcs) {
       if (n.in != null) continue;
       const [x, y] = mp(n.px + (n.x - n.px) * alpha, n.py + (n.y - n.py) * alpha);
@@ -3007,19 +3348,31 @@ class Renderer {
       const st = this.fstate[n.id] || (this.fstate[n.id] = { dx: 0.3, dy: 0.7 });
       if (Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 1e-4) { st.dx = n.x - n.px; st.dy = n.y - n.py; }
       const [qx, qy] = rd(st.dx, st.dy), dxs = qx - qy, dys = qx + qy, nn = { ...n, face: dxs >= 0 ? 1 : -1, back: dys < 0 };
-      items.push({ k: x + y + 0.35, f: () => {
+      items.push({ L: 'npc', k: x + y + 0.35, f: () => {
         const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
-        const head = drawPerson(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
+        const head = drawPersonCached(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
         env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
         if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
     }
+    for (const pet of sim.pets) {
+      if (pet.away || pet.in != null) continue;
+      const [x, y] = mp(pet.px + (pet.x - pet.px) * alpha, pet.py + (pet.y - pet.py) * alpha), st = this.fstate['p' + pet.id] || (this.fstate['p' + pet.id] = { dx: 0.3, dy: 0.7 });
+      if (Math.abs(pet.x - pet.px) + Math.abs(pet.y - pet.py) > 1e-4) { st.dx = pet.x - pet.px; st.dy = pet.y - pet.py; }
+      const [qx, qy] = rd(st.dx, st.dy), pp = { ...pet, fc: qx - qy >= 0 ? 1 : -1, back: qx + qy < 0 }, moving = Math.abs(pet.x - pet.px) + Math.abs(pet.y - pet.py) > 1e-4;
+      items.push({ L: 'pet', k: x + y + 0.3, f: () => {
+        const [sx, sy] = v.p(x, y), head = drawPetCached(ctx, v, pp, sx, sy, { t: now, moving, selected: ui.selPet === pet.id, hover: ui.hover === 100000 + pet.id });
+        env.people.push({ id: 100000 + pet.id, x: sx, y: sy - 8 * v.zoom, top: head, pet: true });
+        if (pet.bubble && pet.bubble.until > sim.t) drawBubble(ctx, v, pet.bubble.k, head[0], head[1] - 2 * v.zoom, now);
+      } });
+    }
     items.sort((a, b) => a.k - b.k);
-    for (const it of items) it.f();
-    this.lighting(ctx, env, dk, h);
-    this.leaves(ctx, v, now);
+    const T3 = performance.now(); const byL = {}; for (const it of items) { const a = performance.now(); it.f(); const d = performance.now() - a; const key = (it.L || '?').split(':')[0] + (it.L && it.L.startsWith('bld:') && d > 4 ? ':' + it.L.slice(4) : ''); byL[key] = (byL[key] || 0) + d; } this.byL = byL; const T4 = performance.now();
+    this.lighting(ctx, env, dk, h); const T5 = performance.now();
+    this.leaves(ctx, v, now); const T6 = performance.now();
+    this.prof = { ground: T1 - T0, shadows: T2 - T1, build: T3 - T2, draw: T4 - T3, light: T5 - T4, leaves: T6 - T5, items: items.length, glows: env.glows.length, total: T6 - T0 };
     // chips
-    for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); } }
+    for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
     if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
     if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
     this.lastEnv = env;
@@ -3077,6 +3430,7 @@ class Renderer {
   pick(px, py) {
     const sim = this.sim, p = sim.player;
     const best = this.people.filter(q => q.id !== p.id || true).map(q => ({ q, d: Math.hypot(q.x - px, q.y - py) })).filter(o => o.d < 20 * (p.in != null ? this.iview.zoom : this.view.zoom) * 0.9 + 6).sort((a, b) => a.d - b.d)[0];
+    if (best && best.q.id >= 100000) return { type: 'pet', id: best.q.id - 100000 };
     if (best && best.q.id !== p.id) return { type: 'npc', id: best.q.id };
     if (best && best.q.id === p.id) return { type: 'self' };
     if (p.in != null) {
@@ -3096,11 +3450,12 @@ class Renderer {
     const [rx, ry] = v.inv(px, py), w0 = sim.world, [x, y] = rotPt((4 - this.rot) % 4, rx, ry, this.rw.W, this.rw.H);
     return { type: 'ground', x, y };
   }
-  zoomBy(f) { this.cam.tz = Math.max(0.55, Math.min(2.6, this.cam.tz * f)); }
+  zoomBy(f) { this.cam.tz = Math.max(0.28, Math.min(2.6, this.cam.tz * f)); }
   pan(dx, dy) { this.follow = false; this.cam.x -= dx / (this.cam.z * this.dpr) * this.dpr; this.cam.y -= dy / (this.cam.z * this.dpr) * this.dpr; }
 }
 
 // ---- ui.js ----
+
 
 
 
@@ -3138,7 +3493,7 @@ function relLabel(r, n) { if (!r) return 'Stranger'; if (r.state === 'married') 
 
 class UI {
   constructor(game) {
-    this.g = game; this.state = { selected: null, hover: null, hoverBld: null, hoverExit: false }; this.tab = 'life'; this.person = null; this.more = false; this.sig = ''; this.lastEv = 0; this.lastPanel = -1; this.lastNeeds = 0;
+    this.g = game; this.state = { selected: null, selPet: null, hover: null, hoverBld: null, hoverExit: false }; this.tab = 'life'; this.person = null; this.more = false; this.sig = ''; this.lastEv = 0; this.lastPanel = -1; this.lastNeeds = 0;
     this.$ = id => document.getElementById(id);
     this.buildTabs(); this.bind();
   }
@@ -3148,8 +3503,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet]'); if (!t) return;
       const d = t.dataset;
+      if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
       if (d.cam) { this.g.camera(d.cam); return; }
       if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
       if (d.cr) { this.crSet(d.cr); return; }
@@ -3175,7 +3531,7 @@ class UI {
       case 'leave': g.exec({ k: 'exit' }); break;
       case 'xenter': { const id = this.state.xray; this.state.xray = null; this.state.xrayMode = false; g.camera('none'); g.renderer.follow = true; g.exec({ k: 'enter', bid: id }); break; }
       case 'xclose': this.state.xray = null; this.update(true); break;
-      case 'select': this.state.selected = null; this.person = null; this.renderActions(true); break;
+      case 'select': this.state.selPet = null; this.state.selected = null; this.person = null; this.renderActions(true); break;
     }
     this.renderNeeds(true);
   }
@@ -3199,7 +3555,7 @@ class UI {
     this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     this.renderXray();
-    const sig = [this.state.selected, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
+    const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
@@ -3223,6 +3579,7 @@ class UI {
     else if (k === 'walk') c.walk = !c.walk;
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
     else if (k === 'size') c.size = v;
+    else if (k === 'pet') c.pet = v;
     else if (k === 'dice') c.seed = Math.floor(Math.random() * 90000) + 1000;
     else if (k === 'rand') { c.look = { ...c.look, ...randomLook({ next: Math.random }, Math.random() < 0.5 ? 'f' : 'm', 28), outfit: L.outfit, h: 1, wide: 1 }; }
     else if (k === 'reset') c.look = { ...defaultLook(), ...this.sim.player.look };
@@ -3235,12 +3592,13 @@ class UI {
   crSaved() { try { return JSON.parse(localStorage.getItem('commonplace.looks') || '[]'); } catch (e) { return []; } }
   crGo(w) {
     if (w === 'cancel') { this.$('creator').classList.add('hidden'); clearInterval(this._crT); return; }
+    const pn = this.$('crpet'); if (pn) this.cr.petName = pn.value;
     const nm = this.$('crname'), sd = this.$('crseed'); if (nm) this.cr.name = nm.value; if (sd && sd.value) this.cr.seed = Math.max(1, Math.floor(+sd.value) || this.g.seed);
     this.$('creator').classList.add('hidden'); clearInterval(this._crT); this.g.startWithLook(this.cr);
   }
   renderCreator(keep) {
     const c = this.cr, L = c.look, el = this.$('creator');
-    if (keep) { const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
+    if (keep) { const pn = this.$('crpet'); if (pn) c.petName = pn.value; const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
     const on = (a, b) => a === b;
     const choice = (key, list) => `<div class="sw-row">${list.map(([id, lab]) => `<button class="sw-b ${on(L[key] ?? list[0][0], id) ? 'on' : ''}" data-cr="${key}:${id}" aria-pressed="${on(L[key] ?? list[0][0], id)}">${lab}</button>`).join('')}</div>`;
     const color = (key, list, extra) => `<div class="sw-row">${extra === 'none' ? `<button class="sw-b ${!L[key] ? 'on' : ''}" data-cr="${key}:none">None</button>` : ''}${list.map(s => `<button class="sw-b sw-c ${L[key] === s ? 'on' : ''}" style="background:${s}" data-cr="${key}:${s}" aria-label="${key} ${s}"></button>`).join('')}<input class="crcolor" type="color" data-key="${key}" value="${/^#[0-9a-f]{6}$/i.test(L[key] || '') ? L[key] : '#888888'}" aria-label="Custom ${key} colour" title="Any colour"></div>`;
@@ -3253,7 +3611,7 @@ class UI {
       body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
       outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
       extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
-      world: () => row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
+      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
     };
     const saved = this.crSaved();
     el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div class="crside"><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas>
@@ -3300,6 +3658,13 @@ class UI {
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
     let h = '';
     const btn = (cmd, cls, ico, label, extra = '', dis = false, small = '') => `<button class="act" data-cmd="${cmd}" ${extra} ${dis ? 'disabled' : ''}><span aria-hidden="true">${ico}</span>${esc(label)}${small ? `<small>${esc(small)}</small>` : ''}</button>`;
+    const pe = this.state.selPet != null ? sim.pets[this.state.selPet] : null;
+    if (pe && !pe.away) {
+      const mine = pe.owner === p.id, own = pe.owner != null ? sim.byId[pe.owner] : null, at = p.in != null ? sim.world.bldgs[p.in] : null;
+      el.innerHTML = `<h3>${esc(pe.name)}</h3><p class="hint">${esc(PET_KINDS[pe.kind].label)} · ${mine ? 'yours' : own ? esc(first(own.name)) + "'s" : 'stray'} · food ${Math.round(pe.needs.food)} · play ${Math.round(pe.needs.play)}</p>` +
+        btn('pet', '', '🤚', 'Pet them', `data-pet="pet:${pe.id}"`) + btn('pet', '', '🎾', 'Play', `data-pet="play:${pe.id}"`) + (mine ? btn('pet', '', '🍖', 'Feed', `data-pet="feed:${pe.id}"`, false, '$3') + (at && at.kind === 'clinic' ? btn('pet', '', '💉', 'Vet check-up', `data-pet="vet:${pe.id}"`, false, '$40') : '') : '') + `<button class="act" data-cmd="select">✕ Deselect</button>`;
+      return;
+    }
     if (p.arrested) { el.innerHTML = '<h3>In custody</h3><p class="hint">You are being held at Maplewood PD. Time passes until release.</p>'; return; }
     if (sel && sel !== p) {
       const r = rel(p, sel, false);
@@ -3385,6 +3750,13 @@ class UI {
       ${this.romanceBlock(n)}
       <div class="sec">What they remember about you</div>${mems.length ? mems.map(m => `<div class="ev"><time>${fmtDate(m.t)} ${fmtTime(m.t)}</time>${esc(m.text)}</div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
   }
+  petsBlock() {
+    const sim = this.sim, p = sim.player, mine = petsOf(sim, p), sh = adoptionBuilding(sim), here = p.in != null && sim.world.bldgs[p.in] === sh;
+    const bar = (l, v, c) => `<div class="meter"><span>${l}</span><div class="bar"><i style="width:${Math.round(v)}%;--c1:${c}"></i></div><b>${Math.round(v)}</b></div>`;
+    let h = '<div class="sec">Your pets</div>' + (mine.length ? mine.map(x => `<div class="lead"><p>${esc(x.name)} <small>(${esc(PET_KINDS[x.kind].label)})</small></p>${bar('Food', x.needs.food, '#e0b24a')}${bar('Play', x.needs.play, '#3fa59a')}${bar('Rest', x.needs.rest, '#8a7ad6')}<div class="btns"><button class="btn" data-pet="feed:${x.id}">Feed $3</button><button class="btn dim" data-pet="play:${x.id}">Play</button><button class="btn dim" data-pet="pet:${x.id}">Pet</button></div></div>`).join('') : '<p class="hint">No pets yet. A pet gives you something to talk about with strangers and a reason to walk. Forget to feed one for two days and it runs away.</p>');
+    h += `<div class="sec">${esc(sh ? (sh.name || sh.title) : 'Adoption')} (${sim.shelter.length} animals)</div>` + sim.shelter.map((a, i) => `<div class="row" style="cursor:default"><span class="sw" style="background:${a.look.coat}"></span><span><b>${esc(a.name)}</b><small>${esc(PET_KINDS[a.kind].label)}</small></span><span class="r"><button class="btn" data-pet="adopt:${i}" ${here ? '' : 'disabled title="Go to the shelter first"'}>Adopt $${a.fee}</button></span></div>`).join('') + (here ? '' : '<p class="hint">Visit the shelter to adopt (the clinic is used where a town has no shelter).</p>');
+    return h;
+  }
   romanceBlock(n) {
     const sim = this.sim, p = sim.player;
     if (n.age < 18 || n === p) return '';
@@ -3431,6 +3803,7 @@ class UI {
     return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(n.role || '')}</small></span></button>`).join('')}
+      ${this.petsBlock()}
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
   }
   business() {
@@ -3473,6 +3846,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -3496,7 +3870,7 @@ class Game {
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
     const r = this.renderer; r.sim = this.sim;
-    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = this.size === 'large' ? 0.55 : 0.7; }
+    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = ({ large: 0.55, city: 0.42, metropolis: 0.32 })[this.size] || 0.7; }
     else { r.follow = true; r.cam.z = r.cam.tz = 1.3; }
   }
   // every player input goes through exec(), so a save is just (seed, commands) and loading replays it
@@ -3518,6 +3892,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
+      case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
     }
   }
   replay(cmds, upto) {
@@ -3526,7 +3901,7 @@ class Game {
     while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
   }
   hash() { return snapshotHash(this.sim); }
-  townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
+  townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
   save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
@@ -3550,6 +3925,7 @@ class Game {
     if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size);
     this.styled = true;
     this.exec({ k: 'look', look: cr.look, name: cr.name });
+    if (cr.pet && cr.pet !== 'none') this.exec({ k: 'pet', what: 'starter', id: cr.pet, extra: cr.petName });
     this.titleAction('play');
   }
   camera(a) {
@@ -3573,7 +3949,7 @@ class Game {
     const dt = Math.min(250, now - this.last); this.last = now;
     const ms = MS[this.speed]; let alpha = 1;
     if (ms) { this.acc += dt; let n = 0; while (this.acc >= ms && n < 40) { this.acc -= ms; tick(this.sim); n++; } if (n >= 40) this.acc = 0; alpha = Math.min(1, this.acc / ms); }
-    this.renderer.frame(now, alpha, this.ui.state);
+    this.renderer.frame(now, alpha, this.ui.state); this.renderer.tune(dt, now);
     if (!this._u || now - this._u > 140) { this._u = now; this.ui.update(); }
     requestAnimationFrame(t => this.loop(t));
   }
@@ -3584,13 +3960,14 @@ class Game {
     cv.addEventListener('pointermove', e => {
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
-      ui.state.hover = h.type === 'npc' ? h.id : null; ui.state.hoverBld = h.type === 'bld' && this.playing ? h.id : null; ui.state.hoverExit = h.type === 'exit';
+      ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && this.playing ? h.id : null; ui.state.hoverExit = h.type === 'exit';
       cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
       const d = drag; drag = null; if (!d || d.moved || !this.playing || d.btn > 0) return;
       const [x, y] = pos(e), h = r.pick(x, y), p = this.sim.player;
-      if (h.type === 'npc') { ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
+      if (h.type === 'pet') { ui.state.selPet = h.id; ui.state.selected = null; ui.renderActions(true); }
+      else if (h.type === 'npc') { ui.state.selPet = null; ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
       else if (h.type === 'self') { ui.state.selected = null; ui.renderActions(true); }
       else if (h.type === 'bld' && ui.state.xrayMode) { ui.state.xray = ui.state.xray === h.id ? null : h.id; ui.update(true); }
       else if (h.type === 'bld') { r.follow = true; this.exec({ k: 'enter', bid: h.id }); ui.state.selected = null; }

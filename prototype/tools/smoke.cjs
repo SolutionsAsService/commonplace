@@ -6,7 +6,7 @@ const path = require('path');
   const url = 'file://' + path.resolve(__dirname, '../dist/commonplace.html');
   const b = await chromium.launch(); const errs = []; let fails = 0;
   const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
-  for (const size of ['hamlet', 'small', 'large']) {
+  for (const size of ['hamlet', 'small', 'large', 'city', 'metropolis']) {
     const p = await b.newPage({ viewport: { width: 1200, height: 800 } }); p.on('pageerror', e => errs.push(`${size}: ${e.message}`)); p.on('console', m => { if (m.type() === 'error') errs.push(`${size} console: ${m.text()}`); });
     await p.goto(`${url}?play=1&size=${size}&seed=1842`); await p.waitForTimeout(700);
     const r = await p.evaluate(async () => {

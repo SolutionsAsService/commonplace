@@ -45,6 +45,7 @@ export function factText(sim, f) {
   switch (f.kind) {
     case 'theft': return `${s[0]} took something from ${place} without paying`;
     case 'romance': return `${s[0]} and ${s[1]} are seeing each other`;
+    case 'lostpet': return f.headline || 'A pet was lost';
     case 'engaged': return `${s[0]} and ${s[1]} are engaged`;
     case 'wedding': return `${s[0]} and ${s[1]} got married at Town Hall`;
     case 'breakup': return `${s[0]} and ${s[1]} have split up`;

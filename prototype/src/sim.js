@@ -8,6 +8,7 @@ import { newFact, learn, converse, theft, policeTick, interview, release, dailyN
 import { interiorStep, pendingTick } from './player.js';
 import { dailyJobs, resolveHire, finishShift, SKILLS } from './career.js';
 import { dailyRomance, discover, initCouples } from './romance.js';
+import { genPets, petTick } from './pets.js';
 
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
@@ -20,7 +21,7 @@ export function createSim(seed = 1842, opts = {}) {
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  seedSecrets(sim); initCouples(sim);
+  seedSecrets(sim); initCouples(sim); genPets(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -51,6 +52,7 @@ export function tick(sim) {
     n.px = n.x; n.py = n.y; n.pix = n.ix; n.piy = n.iy;
     if (n.isPlayer) playerTick(sim, n); else aiTick(sim, n);
   }
+  petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) hourly(sim, h);
