@@ -28,7 +28,8 @@ export function poly(ctx, pts, fill, view, o = {}) {
 // world-space polygon
 export function wpoly(ctx, view, pts3, fill, o) { poly(ctx, pts3.map(([x, y, z]) => view.p(x, y, z)), fill, view, o); }
 // A box in world space. cols = {top, l, r}. Visible faces: +y (left) lit, +x (right) in shade, top.
-export function box(ctx, view, x, y, w, d, h, z0, cols, o = {}) {
+export function box(ctx, view, x, y, w, d, h, z0, cols0, o = {}) {
+  const cols = view.flip ? { top: cols0.top, l: cols0.r, r: cols0.l } : cols0;
   const p = (a, b, c) => view.p(a, b, z0 + c);
   const L = [p(x, y + d, 0), p(x + w, y + d, 0), p(x + w, y + d, h), p(x, y + d, h)];
   const R = [p(x + w, y, 0), p(x + w, y + d, 0), p(x + w, y + d, h), p(x + w, y, h)];
@@ -37,7 +38,7 @@ export function box(ctx, view, x, y, w, d, h, z0, cols, o = {}) {
 }
 // Draw in face-local px (32 local px = 1 tile). side 'L' = plane y=const facing +y, 'R' = plane x=const facing +x.
 export function onFace(ctx, view, side, x, y, z, fn) {
-  const [ox, oy] = view.p(x, y, z), k = view.zoom;
-  ctx.save(); ctx.transform(side === 'L' ? k : -k, 0.5 * k, 0, -k, ox, oy); fn(1 / k * view.ink); ctx.restore();
+  const [ox, oy] = view.p(x, y, z), k = view.zoom, a = ((side === 'L') !== !!view.flip) ? k : -k;
+  ctx.save(); ctx.transform(a, 0.5 * k, 0, -k, ox, oy); fn(1 / k * view.ink, a < 0); ctx.restore();
 }
 export function rr(ctx, x, y, w, h, r = 0) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }

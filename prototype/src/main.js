@@ -3,7 +3,7 @@ import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, pub
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { hourOf } from './state.js';
-import { spriteSheet, spriteMetrics, optionSheet } from './spritelab.js';
+import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
 
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
@@ -68,6 +68,7 @@ class Game {
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
+  facingSheet() { const c = facingSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   spriteMetrics() { return spriteMetrics(this.sim); }
   newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
@@ -82,6 +83,13 @@ class Game {
     this.styled = true;
     this.exec({ k: 'look', look: cr.look, name: cr.name });
     this.titleAction('play');
+  }
+  camera(a) {
+    const r = this.renderer, ui = this.ui;
+    if (a === 'left') r.rotateBy(-1); else if (a === 'right') r.rotateBy(1);
+    else if (a === 'xray') { ui.state.xrayMode = !ui.state.xrayMode; if (!ui.state.xrayMode) ui.state.xray = null; }
+    const b = document.getElementById('xraybtn'); if (b) { b.classList.toggle('on', !!ui.state.xrayMode); b.setAttribute('aria-pressed', String(!!ui.state.xrayMode)); }
+    ui.update(true);
   }
   focus(id) { const n = this.sim.byId[id]; if (!n) return; const r = this.renderer; r.follow = false; const x = n.x, y = n.y; r.cam.x = (x - y) * 32; r.cam.y = (x + y) * 16 - 20; }
   setting(s) {
@@ -116,6 +124,7 @@ class Game {
       const [x, y] = pos(e), h = r.pick(x, y), p = this.sim.player;
       if (h.type === 'npc') { ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
       else if (h.type === 'self') { ui.state.selected = null; ui.renderActions(true); }
+      else if (h.type === 'bld' && ui.state.xrayMode) { ui.state.xray = ui.state.xray === h.id ? null : h.id; ui.update(true); }
       else if (h.type === 'bld') { r.follow = true; this.exec({ k: 'enter', bid: h.id }); ui.state.selected = null; }
       else if (h.type === 'ground') { r.follow = true; this.exec({ k: 'walk', x: h.x, y: h.y }); ui.state.selected = null; }
       else if (h.type === 'exit') this.exec({ k: 'exit' });
@@ -131,8 +140,9 @@ class Game {
       if (k === ' ') { e.preventDefault(); this.setSpeed(this.speed ? 0 : 1); }
       else if (k === '1' || k === '2' || k === '3') this.setSpeed(+k);
       else if (k === '+' || k === '=') r.zoomBy(1.15); else if (k === '-') r.zoomBy(0.87);
-      else if (k === 'Escape') { ui.state.selected = null; ui.closePanel(); document.getElementById('dialog').classList.add('hidden'); ui.renderActions(true); }
+      else if (k === 'Escape') { ui.state.xray = null; ui.state.selected = null; ui.closePanel(); document.getElementById('dialog').classList.add('hidden'); ui.renderActions(true); }
       else if (k === 'f' || k === 'F') r.follow = !r.follow;
+      else if (k === 'q' || k === 'Q') this.camera('left'); else if (k === 'e' || k === 'E') this.camera('right'); else if (k === 'x' || k === 'X') this.camera('xray');
       else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
     });
     addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });

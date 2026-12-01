@@ -50,3 +50,13 @@ export function optionSheet() {
   row(HATS, 'hat', 730, { hair: 'short' }); row(GLASSES, 'glasses', 855, { hair: 'short' });
   return cv;
 }
+
+// The four isometric facings of the same people: down-right, down-left (front views), up-right, up-left (back views), standing and walking.
+export function facingSheet(sim) {
+  const list = pick(sim).slice(0, 8), cv = document.createElement('canvas'); cv.width = 1000; cv.height = 640; const x = cv.getContext('2d');
+  x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, 1000, 640);
+  const view = z => ({ zoom: z, dpr: 1, ink: 2.3 }), F = [[1, false], [-1, false], [1, true], [-1, true]];
+  list.forEach((n, i) => { F.forEach(([f, bk], k) => { drawPerson(x, view(2.1), { ...n, face: f, back: bk }, 70 + i * 122, 120 + k * 150, { t: 0 }); }); });
+  x.fillStyle = '#1c1420'; x.font = '13px sans-serif'; ['down-right', 'down-left', 'up-right (back)', 'up-left (back)'].forEach((l, k) => x.fillText(l, 6, 130 + k * 150 - 100));
+  return cv;
+}

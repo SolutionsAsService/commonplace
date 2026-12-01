@@ -85,7 +85,7 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
   env.interiorTitle = b.name || b.title;
 }
 
-function drawItem(ctx, view, it, env, wall) {
+export function drawItem(ctx, view, it, env, wall) {
   const [cT, cL] = it.c ? [it.c, shade(it.c, -0.25)] : (ITEM[it.k] || ['#a9684a', '#7a4a34']);
   const cols = { top: shade(cT, 0.1), l: cT, r: shade(cT, -0.32) }, ink = view.ink;
   const p = (x, y, z) => view.p(x, y, z);

@@ -1,16 +1,17 @@
 import { C, mix, hash, darkness, skyAt } from './theme.js';
 import { View, poly } from './iso.js';
-import { T } from './world.js';
+import { T, rotWorld, rotPt } from './world.js';
 import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawFountain, drawCar, trafficAt } from './draw_world.js';
 import { drawPerson, drawBubble, drawChip } from './draw_people.js';
 import { drawInterior } from './draw_interior.js';
+import { drawDollhouse, totalHeight } from './draw_dollhouse.js';
 import { IW, IH } from './interiors.js';
 import { hourOf } from './state.js';
 
 export class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
-    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true;
+    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null;
     const [px, py] = this.view.p(sim.player.x, sim.player.y); this.cam.x = px; this.cam.y = py;
     this.cam.z = 1.25; this.cam.tz = 1.25; this.resize();
   }
@@ -18,7 +19,14 @@ export class Renderer {
     const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
     this.dpr = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); this.cw = this.cv.width; this.ch = this.cv.height;
   }
-  setSim(sim) { this.sim = sim; }
+  setSim(sim) { this.sim = sim; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; }
+  // Quarter turns of the camera. The simulation never rotates: we draw a rotated COPY of the world and map people through the same turn.
+  rotateBy(d) {
+    const sim = this.sim, v = this.view, r0 = this.rot, r1 = (((r0 + d) % 4) + 4) % 4; if (r1 === r0) return;
+    if (this.cv && this.cw) { const f = document.createElement('canvas'); f.width = this.cw; f.height = this.ch; f.getContext('2d').drawImage(this.cv, 0, 0); this.fade = { img: f, t: performance.now() }; }
+    const rw0 = rotWorld(sim.world, r0), [x, y] = v.inv(v.cx, v.cy), [bx, by] = rotPt((4 - r0) % 4, x, y, rw0.W, rw0.H), [nx, ny] = rotPt(r1, bx, by, sim.world.W, sim.world.H);
+    this.rot = r1; this.cam.x = (nx - ny) * 32; this.cam.y = (nx + ny) * 16;
+  }
   frame(now, alpha, ui) {
     const sim = this.sim, ctx = this.ctx, v = this.view, p = sim.player, h = hourOf(sim.t + alpha);
     const dk = darkness(h);
@@ -28,28 +36,34 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.people = env.people;
     if (p.in != null && !ui.title) return this.interior(ctx, env, ui, now);
-    // camera
+    // the rotated view of the world; people and cars are mapped through the same turn
+    const rw = rotWorld(sim.world, this.rot), rsim = Object.create(sim); rsim.world = rw; this.rw = rw;
+    const W0 = sim.world.W, H0 = sim.world.H, mp = (x, y) => rotPt(this.rot, x, y, W0, H0), rd = (dx, dy) => { for (let i = 0; i < this.rot; i++) { const t = dx; dx = -dy; dy = t; } return [dx, dy]; };
     const c = this.cam; c.z += (c.tz - c.z) * 0.12;
     v.dpr = this.dpr; v.zoom = c.z * this.dpr; v.cx = this.cw / 2; v.cy = this.ch / 2;
     if ((this.follow || ui.followNow) && !ui.title) { const [px, py] = this.playerScreen(alpha); c.x += (px - c.x) * 0.09; c.y += (py - 20 - c.y) * 0.09; }
     v.camX = c.x; v.camY = c.y;
     drawSky(ctx, this.cw, this.ch, h, v, now);
     const cull = (a, b, c2, d) => Math.max(a[0], b[0], c2[0], d[0]) < -40 || Math.min(a[0], b[0], c2[0], d[0]) > this.cw + 40 || Math.max(a[1], b[1], c2[1], d[1]) < -60 || Math.min(a[1], b[1], c2[1], d[1]) > this.ch + 140;
-    drawGround(ctx, v, sim, now, cull); drawShadows(ctx, v, sim);
+    drawGround(ctx, v, rsim, now, cull); drawShadows(ctx, v, rsim);
     // depth-sorted objects
     const items = [];
-    for (const b of sim.world.bldgs) items.push({ k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => drawBuilding(ctx, v, sim, env, b) });
-    for (const t of sim.world.trees) items.push({ k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
-    for (const l of sim.world.lamps) items.push({ k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
-    for (const b of sim.world.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
-    items.push({ k: sim.world.fountain.x + sim.world.fountain.y + 1, f: () => drawFountain(ctx, v, sim.world.fountain, now) });
-    for (const car of trafficAt(sim, alpha)) items.push({ k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    for (const b of rw.bldgs) items.push({ k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => (ui.xray === b.id ? drawDollhouse(ctx, v, rsim, env, b, ui) : drawBuilding(ctx, v, rsim, env, b)) });
+    for (const t of rw.trees) items.push({ k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
+    for (const l of rw.lamps) items.push({ k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
+    for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
+    for (const car of trafficAt(rsim, alpha)) items.push({ k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const n of sim.npcs) {
       if (n.in != null) continue;
-      const x = n.isPlayer ? n.px + (n.x - n.px) * alpha : n.px + (n.x - n.px) * alpha, y = n.py + (n.y - n.py) * alpha;
+      const [x, y] = mp(n.px + (n.x - n.px) * alpha, n.py + (n.y - n.py) * alpha);
+      // isometric facing: from the step in SCREEN space (after the turn), remembered while standing still
+      const st = this.fstate[n.id] || (this.fstate[n.id] = { dx: 0.3, dy: 0.7 });
+      if (Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 1e-4) { st.dx = n.x - n.px; st.dy = n.y - n.py; }
+      const [qx, qy] = rd(st.dx, st.dy), dxs = qx - qy, dys = qx + qy, nn = { ...n, face: dxs >= 0 ? 1 : -1, back: dys < 0 };
       items.push({ k: x + y + 0.35, f: () => {
         const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
-        const head = drawPerson(ctx, v, n, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
+        const head = drawPerson(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
         env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
         if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
@@ -60,10 +74,11 @@ export class Renderer {
     this.leaves(ctx, v, now);
     // chips
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); } }
-    if (ui.hoverBld != null) { const b = sim.world.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, b.floors * 30 + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, 'Click to enter'); }
+    if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
+    if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
     this.lastEnv = env;
   }
-  playerScreen(alpha) { const p = this.sim.player; const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha; return [(x - y) * 32, (x + y) * 16]; }
+  playerScreen(alpha) { const p = this.sim.player, w = this.sim.world; const [x, y] = rotPt(this.rot, p.px + (p.x - p.px) * alpha, p.py + (p.y - p.py) * alpha, w.W, w.H); return [(x - y) * 32, (x + y) * 16]; }
   lighting(ctx, env, dk, h) {
     const v = this.view;
     // dusk (warm) then night (plum): multiply the whole scene
@@ -125,14 +140,14 @@ export class Renderer {
       return { type: 'none' };
     }
     const v = this.view, hit = (poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
-    const order = sim.world.bldgs.slice().sort((a, b) => (b.x + b.y + b.w / 2 + b.h / 2) - (a.x + a.y + a.w / 2 + a.h / 2));
+    const order = this.rw.bldgs.slice().sort((a, b) => (b.x + b.y + b.w / 2 + b.h / 2) - (a.x + a.y + a.w / 2 + a.h / 2));
     for (const b of order) {
       if (b.kind === 'light') continue;
-      const Hh = (b.kind === 'diner' ? 40 : b.kind === 'market' ? 44 : 36 + (b.floors - 1) * 30);
+      const Hh = totalHeight(b);
       const pp = (x, y, z) => v.p(x, y, z);
       if (hit([pp(b.x, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)]) || hit([pp(b.x + b.w, b.y, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x + b.w, b.y, Hh)]) || hit([pp(b.x, b.y, Hh), pp(b.x + b.w, b.y, Hh), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)])) return { type: 'bld', id: b.id };
     }
-    const [x, y] = v.inv(px, py);
+    const [rx, ry] = v.inv(px, py), w0 = sim.world, [x, y] = rotPt((4 - this.rot) % 4, rx, ry, this.rw.W, this.rw.H);
     return { type: 'ground', x, y };
   }
   zoomBy(f) { this.cam.tz = Math.max(0.55, Math.min(2.6, this.cam.tz * f)); }

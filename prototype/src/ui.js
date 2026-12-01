@@ -46,8 +46,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam]'); if (!t) return;
       const d = t.dataset;
+      if (d.cam) { this.g.camera(d.cam); return; }
       if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
       if (d.cr) { this.crSet(d.cr); return; }
       if (d.crgo) { this.crGo(d.crgo); return; }
@@ -70,6 +71,8 @@ export class UI {
       case 'verb': { const r = g.exec({ k: 'act', verb: d.verb, tid: +d.tid, arg: d.arg !== undefined ? +d.arg : undefined }); if (r && r.pending) this.toast(r.text); break; }
       case 'here': { const r = g.exec({ k: 'here', what: d.what }); if (r && r.text) this.toast(r.text); break; }
       case 'leave': g.exec({ k: 'exit' }); break;
+      case 'xenter': { const id = this.state.xray; this.state.xray = null; this.state.xrayMode = false; g.camera('none'); g.renderer.follow = true; g.exec({ k: 'enter', bid: id }); break; }
+      case 'xclose': this.state.xray = null; this.update(true); break;
       case 'select': this.state.selected = null; this.person = null; this.renderActions(true); break;
     }
     this.renderNeeds(true);
@@ -93,6 +96,7 @@ export class UI {
     const zone = b ? b.zone : this.nearZone(p);
     this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
+    this.renderXray();
     const sig = [this.state.selected, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
@@ -163,6 +167,14 @@ export class UI {
     x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(210, 506, 120, 22, 0, 0, 7); x.fill();
     const tt = performance.now(), turn = this.cr.turn, n = { id: 1, face: turn % 2 === 0 ? 1 : -1, back: turn >= 2, cast: true, age: 30, look: { ...defaultLook(), ...this.cr.look, outfit: this.cr.look.outfit } };
     drawPerson(x, { zoom: 7.4, dpr: 1.5, ink: 4.2 }, n, 210, 506, { t: tt, moving: this.cr.walk });
+  }
+  renderXray() {
+    const el = this.$('xray'), id = this.state.xray, sim = this.sim, key = id == null ? '' : id + ':' + sim.npcs.filter(n => n.in === id).map(n => n.id).join(',') + ':' + Math.floor(sim.t / 5);
+    if (key === this._xk) return; this._xk = key;
+    if (id == null || p_in(sim)) { el.classList.add('hidden'); return; }
+    const b = sim.world.bldgs[id], who = sim.npcs.filter(n => n.in === id && !n.isPlayer);
+    el.innerHTML = `<h3>${esc(b.name || b.title)}</h3><div class="who2">${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${who.length} inside${who.length ? ': ' + who.slice(0, 8).map(n => esc(first(n.name)) + ' <i>(' + esc((n.label || n.act || '').toLowerCase()) + ')</i>').join(', ') + (who.length > 8 ? '…' : '') : ''}</div><div class="btns"><button class="btn" data-cmd="xenter">Go in</button><button class="btn dim" data-cmd="xclose">Close</button></div>`;
+    el.classList.remove('hidden');
   }
   nearZone() { return null; }
   nearBuilding(p) { const sim = this.sim; for (const b of sim.world.bldgs) if (Math.abs(p.x - (b.x + b.w / 2)) < b.w / 2 + 2 && Math.abs(p.y - (b.y + b.h / 2)) < b.h / 2 + 1.6 && b.kind !== 'light') return `Outside ${b.name || b.title}`; return null; }
@@ -349,3 +361,5 @@ export class UI {
   }
 }
 const short = s => (s.length > 42 ? s.slice(0, 40) + '…' : s);
+
+const p_in = sim => sim.player.in != null;

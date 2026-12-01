@@ -128,7 +128,7 @@ export function build(seed, sizeKey) {
     for (const o of ks) {
       const s = SPEC[o.k], d = Math.min(r.d, s.d[1]), y = r.yb - d + 1, z = ZONES[r.zone];
       const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
-        door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d },
+        door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d }, side: 'S',
         wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
         roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
       if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
@@ -174,7 +174,7 @@ export function build(seed, sizeKey) {
   if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
   // lighthouse on the far bank
   const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
-  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
   // crosswalks at every intersection, lane marks along the streets between them
   const cross = [], marks = [];
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
@@ -224,4 +224,25 @@ export function validate(world) {
   const cap = homes.reduce((s, b) => s + (b.kind === 'apts' ? b.floors * 4 * 1.9 : 3.2), 0);
   if (cap < world.pop * 1.0) errs.push(`housing ${cap.toFixed(0)} < pop ${world.pop}`);
   return { ok: errs.length === 0, errs, homes: homes.length, cap, unreachable };
+}
+
+// ---------- camera rotation: a rotated COPY of the world, drawn exactly like the original ----------
+// One quarter turn maps a point (x, y) in a W x H world to (H - y, x) in an H x W world; a tile (x, y) to (H - 1 - y, x).
+const SIDE_ROT = { S: 'W', W: 'N', N: 'E', E: 'S' };
+export function rotCell(r, x, y, W, H) { for (let i = 0; i < r; i++) { const nx = H - 1 - y, ny = x; x = nx; y = ny; const t = W; W = H; H = t; } return [x, y, W, H]; }
+export function rotPt(r, x, y, W, H) { for (let i = 0; i < r; i++) { const nx = H - y, ny = x; x = nx; y = ny; const t = W; W = H; H = t; } return [x, y]; }
+function rotRect(r, x, y, w, h, W, H) { const [ax, ay] = rotCell(r, x, y, W, H), [bx, by] = rotCell(r, x + w - 1, y + h - 1, W, H); return { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(ax - bx) + 1, h: Math.abs(ay - by) + 1 }; }
+export function rotWorld(world, r) {
+  r = ((r % 4) + 4) % 4; if (r === 0) return world;
+  world._rot = world._rot || {}; if (world._rot[r]) return world._rot[r];
+  const { W, H } = world, [, , W2, H2] = rotCell(r, 0, 0, W, H), tiles = new Uint8Array(W2 * H2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [nx, ny] = rotCell(r, x, y, W, H); tiles[ny * W2 + nx] = world.tiles[y * W + x]; }
+  const cell = c => { const [nx, ny] = rotCell(r, c.x, c.y, W, H); return { x: nx, y: ny }; };
+  let side = s => { for (let i = 0; i < r; i++) s = SIDE_ROT[s]; return s; };
+  const bldgs = world.bldgs.map(b => { const q = rotRect(r, b.x, b.y, b.w, b.h, W, H); return { ...b, x: q.x, y: q.y, w: q.w, h: q.h, door: cell(b.door), front: cell(b.front), side: side(b.side || 'S') }; });
+  const roads = world.roads.map(rd => { const q = rd.o === 'h' ? rotRect(r, rd.x0, rd.y, rd.x1 - rd.x0 + 1, 2, W, H) : rotRect(r, rd.x, rd.y0, 2, rd.y1 - rd.y0 + 1, W, H); return q.w > q.h ? { o: 'h', y: q.y, x0: q.x, x1: q.x + q.w - 1 } : { o: 'v', x: q.x, y0: q.y, y1: q.y + q.h - 1 }; });
+  const crosswalks = world.crosswalks.map(c => { const q = c.o === 'v' ? rotRect(r, c.x, c.y, 1, 2, W, H) : rotRect(r, c.x, c.y, 2, 1, W, H); return { x: q.x, y: q.y, o: q.w > q.h ? 'h' : 'v' }; });
+  const marks = world.marks.map(([x1, y1, x2, y2]) => { const [a, b] = rotPt(r, x1, y1, W, H), [c, d] = rotPt(r, x2, y2, W, H); return [a, b, c, d]; });
+  const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
+  return (world._rot[r] = out);
 }

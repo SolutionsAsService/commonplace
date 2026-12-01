@@ -174,6 +174,15 @@ input.crcolor { width: 44px; height: 44px; padding: 0; border: 3px solid var(--i
 @media (max-width: 760px) { .crside { width: 100%; } #crprev { height: 220px; } .cr { grid-template-columns: 1fr; } }
 @media (pointer: coarse), (max-width: 760px) { .sw-c { min-width: 44px; width: 44px; height: 44px; } .crtab { min-height: 44px; } input.crcolor { width: 44px; height: 44px; } }
 
+#camctl { position: absolute; right: 228px; top: 12px; display: flex; gap: 6px; padding: calc(var(--edge) + 5px); }
+#camctl button { min-width: 44px; height: 44px; padding: 0 10px; background: #2b3042; color: var(--paper); border: 2px solid var(--ink); border-radius: 8px; font-weight: 900; font-size: 20px; }
+#camctl button[data-cam=xray] { font-size: 13px; letter-spacing: .4px; }
+#camctl button.on { background: var(--amber); color: var(--ink); }
+body:not(.playing) #camctl { display: none; }
+#xray { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); z-index: 3; }
+#xray h3 { margin: 0 0 4px; font-size: 16px; } #xray .who2 { font-size: 13px; line-height: 1.4; margin: 4px 0 8px; }
+@media (max-width: 820px) { #camctl { right: 8px; top: 52px; } #xray { bottom: 82px; } }
+
 </style>
 </head>
 <body>
@@ -200,6 +209,12 @@ input.crcolor { width: 44px; height: 44px; padding: 0; border: 3px solid var(--i
     </div>
   </section>
 
+  <section id="camctl" class="plate small" aria-label="Camera">
+    <button data-cam="left" aria-label="Rotate left (Q)" title="Rotate left (Q)">&#8634;</button>
+    <button data-cam="right" aria-label="Rotate right (E)" title="Rotate right (E)">&#8635;</button>
+    <button data-cam="xray" id="xraybtn" aria-pressed="false" aria-label="Look inside buildings (X)" title="Look inside buildings (X)">Inside</button>
+  </section>
+
   <aside id="left">
     <div id="card" class="plate">
       <div class="who"><canvas id="portrait" width="96" height="96" aria-hidden="true"></canvas>
@@ -211,6 +226,7 @@ input.crcolor { width: 44px; height: 44px; padding: 0; border: 3px solid var(--i
 
   <section id="panel" class="plate hidden" role="dialog" aria-label="Panel"></section>
   <div id="feed" aria-live="polite"></div>
+  <section id="xray" class="plate hidden" aria-live="polite"></section>
   <section id="dialog" class="plate hidden" role="dialog"></section>
   <section id="modal" class="hidden" role="alertdialog"><div class="plate"></div></section>
 
@@ -425,7 +441,8 @@ function poly(ctx, pts, fill, view, o = {}) {
 // world-space polygon
 function wpoly(ctx, view, pts3, fill, o) { poly(ctx, pts3.map(([x, y, z]) => view.p(x, y, z)), fill, view, o); }
 // A box in world space. cols = {top, l, r}. Visible faces: +y (left) lit, +x (right) in shade, top.
-function box(ctx, view, x, y, w, d, h, z0, cols, o = {}) {
+function box(ctx, view, x, y, w, d, h, z0, cols0, o = {}) {
+  const cols = view.flip ? { top: cols0.top, l: cols0.r, r: cols0.l } : cols0;
   const p = (a, b, c) => view.p(a, b, z0 + c);
   const L = [p(x, y + d, 0), p(x + w, y + d, 0), p(x + w, y + d, h), p(x, y + d, h)];
   const R = [p(x + w, y, 0), p(x + w, y + d, 0), p(x + w, y + d, h), p(x + w, y, h)];
@@ -434,8 +451,8 @@ function box(ctx, view, x, y, w, d, h, z0, cols, o = {}) {
 }
 // Draw in face-local px (32 local px = 1 tile). side 'L' = plane y=const facing +y, 'R' = plane x=const facing +x.
 function onFace(ctx, view, side, x, y, z, fn) {
-  const [ox, oy] = view.p(x, y, z), k = view.zoom;
-  ctx.save(); ctx.transform(side === 'L' ? k : -k, 0.5 * k, 0, -k, ox, oy); fn(1 / k * view.ink); ctx.restore();
+  const [ox, oy] = view.p(x, y, z), k = view.zoom, a = ((side === 'L') !== !!view.flip) ? k : -k;
+  ctx.save(); ctx.transform(a, 0.5 * k, 0, -k, ox, oy); fn(1 / k * view.ink, a < 0); ctx.restore();
 }
 function rr(ctx, x, y, w, h, r = 0) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
@@ -569,7 +586,7 @@ function build(seed, sizeKey) {
     for (const o of ks) {
       const s = SPEC[o.k], d = Math.min(r.d, s.d[1]), y = r.yb - d + 1, z = ZONES[r.zone];
       const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
-        door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d },
+        door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d }, side: 'S',
         wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
         roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
       if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
@@ -615,7 +632,7 @@ function build(seed, sizeKey) {
   if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
   // lighthouse on the far bank
   const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
-  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
   // crosswalks at every intersection, lane marks along the streets between them
   const cross = [], marks = [];
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
@@ -665,6 +682,27 @@ function validate(world) {
   const cap = homes.reduce((s, b) => s + (b.kind === 'apts' ? b.floors * 4 * 1.9 : 3.2), 0);
   if (cap < world.pop * 1.0) errs.push(`housing ${cap.toFixed(0)} < pop ${world.pop}`);
   return { ok: errs.length === 0, errs, homes: homes.length, cap, unreachable };
+}
+
+// ---------- camera rotation: a rotated COPY of the world, drawn exactly like the original ----------
+// One quarter turn maps a point (x, y) in a W x H world to (H - y, x) in an H x W world; a tile (x, y) to (H - 1 - y, x).
+const SIDE_ROT = { S: 'W', W: 'N', N: 'E', E: 'S' };
+function rotCell(r, x, y, W, H) { for (let i = 0; i < r; i++) { const nx = H - 1 - y, ny = x; x = nx; y = ny; const t = W; W = H; H = t; } return [x, y, W, H]; }
+function rotPt(r, x, y, W, H) { for (let i = 0; i < r; i++) { const nx = H - y, ny = x; x = nx; y = ny; const t = W; W = H; H = t; } return [x, y]; }
+function rotRect(r, x, y, w, h, W, H) { const [ax, ay] = rotCell(r, x, y, W, H), [bx, by] = rotCell(r, x + w - 1, y + h - 1, W, H); return { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(ax - bx) + 1, h: Math.abs(ay - by) + 1 }; }
+function rotWorld(world, r) {
+  r = ((r % 4) + 4) % 4; if (r === 0) return world;
+  world._rot = world._rot || {}; if (world._rot[r]) return world._rot[r];
+  const { W, H } = world, [, , W2, H2] = rotCell(r, 0, 0, W, H), tiles = new Uint8Array(W2 * H2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [nx, ny] = rotCell(r, x, y, W, H); tiles[ny * W2 + nx] = world.tiles[y * W + x]; }
+  const cell = c => { const [nx, ny] = rotCell(r, c.x, c.y, W, H); return { x: nx, y: ny }; };
+  let side = s => { for (let i = 0; i < r; i++) s = SIDE_ROT[s]; return s; };
+  const bldgs = world.bldgs.map(b => { const q = rotRect(r, b.x, b.y, b.w, b.h, W, H); return { ...b, x: q.x, y: q.y, w: q.w, h: q.h, door: cell(b.door), front: cell(b.front), side: side(b.side || 'S') }; });
+  const roads = world.roads.map(rd => { const q = rd.o === 'h' ? rotRect(r, rd.x0, rd.y, rd.x1 - rd.x0 + 1, 2, W, H) : rotRect(r, rd.x, rd.y0, 2, rd.y1 - rd.y0 + 1, W, H); return q.w > q.h ? { o: 'h', y: q.y, x0: q.x, x1: q.x + q.w - 1 } : { o: 'v', x: q.x, y0: q.y, y1: q.y + q.h - 1 }; });
+  const crosswalks = world.crosswalks.map(c => { const q = c.o === 'v' ? rotRect(r, c.x, c.y, 1, 2, W, H) : rotRect(r, c.x, c.y, 2, 1, W, H); return { x: q.x, y: q.y, o: q.w > q.h ? 'h' : 'v' }; });
+  const marks = world.marks.map(([x1, y1, x2, y2]) => { const [a, b] = rotPt(r, x1, y1, W, H), [c, d] = rotPt(r, x2, y2, W, H); return [a, b, c, d]; });
+  const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
+  return (world._rot[r] = out);
 }
 
 // ---- state.js ----
@@ -1352,6 +1390,8 @@ function dailyJobs(sim) {
   }
 }
 
+const CR = { SKILLS, JOB_REQ, KEY, skillFor, slotsOf, vacancies, odds, applyJob, resolveHire, canStartShift, startShift, finishShift, abandonShift, quitJob, study, dailyJobs };
+
 // ---- romance.js ----
 
 
@@ -1498,6 +1538,8 @@ function breakup(sim, p, n) {
   breakUp(sim, p, n, 'split', p.id); return R([{ who: p.id, text: 'I think we should stop.' }, { who: n.id, text: 'I... okay. I will remember you were kind about it.' }], { aff: -30, stage: 'ended' });
 }
 function initCouples(sim) { for (const n of sim.npcs) if (n.spouse != null && n.id < n.spouse && !coupleOf(sim, n, sim.byId[n.spouse])) makeCouple(sim, n, sim.byId[n.spouse], 'married', true); for (const n of sim.npcs) if (n.partner != null && n.spouse == null && n.id < n.partner && !coupleOf(sim, n, sim.byId[n.partner])) makeCouple(sim, n, sim.byId[n.partner], 'official', true); }
+
+const RM = { STAGES, STAGE_LABEL, coupleOf, partnerNow, couplesOf, makeCouple, breakUp, dailyRomance, cheat, discover, date, gift, affection, official, moveIn, propose, marry, breakup, initCouples };
 
 // ---- sim.js ----
 
@@ -2089,7 +2131,8 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const parts = [], add = (fn, fill) => parts.push([fn, fill]);
   const hatId = OF.cap ? 'police' : g('hat'), hatCol = g('hatCol');
   // ---- behind the body ----
-  if (g('bag') === 'backpack' || OF.pack) add(() => rr(ctx, sx - 7.4 * z * wd - fc * 1.2 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z), L.bagCol || '#e0525a');
+  const hasPack = g('bag') === 'backpack' || OF.pack, packFn = () => (back ? rr(ctx, sx - 6.6 * z * wd, shY + 1.5 * z, 13.2 * z * wd, 11 * z, 3 * z) : rr(ctx, sx - 7.4 * z * wd - fc * 1.2 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z));
+  if (hasPack && !back) add(packFn, L.bagCol || '#e0525a');
   if (OF.hood) add(() => { ctx.beginPath(); ctx.ellipse(hx, shY - 0.5 * z, 8 * z, 3.6 * z, 0, 0, 7); }, shade(jacket, -0.1));
   if (HS.top === 'afro') add(() => { ctx.beginPath(); ctx.arc(hx, hy - 2.4 * z, R * 1.5, 0, 7); }, hairCol);
   if (HS.back === 'short') add(() => rr(ctx, hx - R * 0.9, hy + 1 * z, R * 1.8, 8 * z, 3 * z), hairCol);
@@ -2128,6 +2171,7 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
     else { add(() => rr(ctx, ax - 2 * z, top + 3 * z, 4 * z, 5.6 * z + swing * 0.3, 2 * z), skin); if (sleeve === 'short') add(() => rr(ctx, ax - 2.4 * z, top, 4.8 * z, 3.8 * z, 1.8 * z), s < 0 ? shade(sl, -0.1) : sl); }
     add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, 2.3 * z, 0, 7); }, skin);
   }
+  if (hasPack && back) add(packFn, L.bagCol || '#e0525a');
   if (g('bag') === 'shoulder') add(() => rr(ctx, sx + tw * 0.5, hipY - 1 * z, 6 * z, 6 * z, 1.6 * z), L.bagCol || '#8a5a2a');
   // ---- neck, ears, head ----
   add(() => rr(ctx, hx - 2.4 * z, shY - 3 * z, 4.8 * z, 5 * z, 1.5 * z), shade(skin, -0.1));
@@ -2181,6 +2225,7 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   // ---- detail lines ----
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const ln = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  if (!back) {
   ln(sx, shY + 1 * z, sx, shY + 12.4 * z);
   if (!OF.dress && bottom !== 'skirt') ln(sx - tw, hipY + 0.2 * z, sx + tw, hipY + 0.2 * z);
   const tie = OF.tie || g('neck') === 'tie';
@@ -2193,6 +2238,7 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   if (OF.vneck) { ln(sx - 2.4 * z, shY, sx, shY + 3.4 * z); ln(sx + 2.4 * z, shY, sx, shY + 3.4 * z); }
   if (OF.apron) { ln(sx - tw * 0.6, shY + 1 * z, sx - tw * 0.2, shY - 1 * z); ln(sx + tw * 0.6, shY + 1 * z, sx + tw * 0.2, shY - 1 * z); }
   if (OF.cardigan || OF.coat) { ctx.fillStyle = '#f6c91c'; for (const k of [0.25, 0.55, 0.8]) { ctx.beginPath(); ctx.arc(sx + 1.4 * z, shY + k * 12 * z, 0.7 * z, 0, 7); ctx.fill(); } }
+  }
   // ---- face ----
   if (!back) {
     const ex = [hx + fc * 4.4 * z, hx - fc * 0.9 * z], ey = hy + 1.2 * z, es = g('eyeShape'), age = n.age || 30;
@@ -2341,6 +2387,16 @@ function optionSheet() {
   return cv;
 }
 
+// The four isometric facings of the same people: down-right, down-left (front views), up-right, up-left (back views), standing and walking.
+function facingSheet(sim) {
+  const list = pick(sim).slice(0, 8), cv = document.createElement('canvas'); cv.width = 1000; cv.height = 640; const x = cv.getContext('2d');
+  x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, 1000, 640);
+  const view = z => ({ zoom: z, dpr: 1, ink: 2.3 }), F = [[1, false], [-1, false], [1, true], [-1, true]];
+  list.forEach((n, i) => { F.forEach(([f, bk], k) => { drawPerson(x, view(2.1), { ...n, face: f, back: bk }, 70 + i * 122, 120 + k * 150, { t: 0 }); }); });
+  x.fillStyle = '#1c1420'; x.font = '13px sans-serif'; ['down-right', 'down-left', 'up-right (back)', 'up-left (back)'].forEach((l, k) => x.fillText(l, 6, 130 + k * 150 - 100));
+  return cv;
+}
+
 // ---- draw_world.js ----
 
 
@@ -2483,12 +2539,23 @@ function win(ctx, view, env, b, side, u, v, w, h, lit, o = {}) {
   if (o.shutters) { for (const [uu, c] of [[u - 4, o.shutters], [u + w, o.shutters]]) poly(ctx, fq(view, b, side, uu, v, 4, h), c, view, { lw: 0.7 }); }
 }
 
+// A building whose door faces +x (the right-hand face) is drawn by the same code with the building and the view transposed: the facade lands on the right face.
+// A building whose door faces away from the camera is drawn as a plain facade (windows where the door would be).
 function drawBuilding(ctx, view, sim, env, b) {
+  if (b.kind === 'light') return drawLighthouse(ctx, view, sim, env, b);
+  const side = b.side || 'S';
+  if (side === 'E') {
+    const tb = { ...b, x: b.y, y: b.x, w: b.h, h: b.w, door: { x: b.door.y, y: b.door.x }, front: { x: b.front.y, y: b.front.x } };
+    const tv = Object.create(view); tv.p = (x, y, z = 0) => view.p(y, x, z); tv.flip = true;
+    return drawBuildingCore(ctx, tv, sim, env, tb, {});
+  }
+  return drawBuildingCore(ctx, view, sim, env, b, { noDoor: side === 'N' || side === 'W' });
+}
+function drawBuildingCore(ctx, view, sim, env, b, opts = {}) {
   const ink = view.ink, k = sim.kinds[b.kind], occ = env.occ.get(b.id) || 0, dk = env.dark;
   const G = b.kind === 'light' ? 0 : 36; // ground floor height
   const Hh = b.kind === 'light' ? 150 : b.kind === 'diner' ? 40 : b.kind === 'market' ? 44 : G + (b.floors - 1) * FL;
-  const wallL = b.wall, wallR = shade(b.wall, -0.22);
-  if (b.kind === 'light') return drawLighthouse(ctx, view, sim, env, b);
+  const wallL = view.flip ? shade(b.wall, -0.22) : b.wall, wallR = view.flip ? b.wall : shade(b.wall, -0.22);
   const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
   const p = (x, y, z) => view.p(x, y, z);
   // faces
@@ -2501,14 +2568,14 @@ function drawBuilding(ctx, view, sim, env, b) {
   for (let v = 5; v < Hh - 2; v += 6) { const a = p(x1, y0, v), c = p(x1, y1, v); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke(); }
   // base band
   poly(ctx, fq(view, b, 'L', 0, 0, b.w * 32, 4), shade(b.wall, -0.35), view, { lw: 0.6 }); poly(ctx, fq(view, b, 'R', 0, 0, b.h * 32, 4), shade(b.wall, -0.5), view, { lw: 0.6 });
-  const shop = k.sign, Wl = b.w * 32, Wr = b.h * 32;
+  const shop = k.sign && !opts.noDoor, Wl = b.w * 32, Wr = b.h * 32;
   const dx = (b.door.x - b.x) * 32;
   // upper windows
   const lit = (f, c, s) => dk > 0.25 && hash(b.seed, f * 7 + c, s) < (0.16 + 0.4 * Math.min(1, occ / 3)) * Math.min(1, dk * 1.4);
   for (let f = shop ? 1 : 0; f < b.floors; f++) {
     const v = f === 0 ? 12 : G + (f - 1) * FL + 9;
     if (f === 0 && !shop) { // ground floor of houses: door and windows
-      for (let c = 0; c < b.w; c++) { if (c === b.door.x - b.x) continue; win(ctx, view, env, b, 'L', c * 32 + 7, v + 4, 18, 18, lit(0, c, 1), { sill: b.accent, shutters: b.accent2 }); }
+      for (let c = 0; c < b.w; c++) { if (!opts.noDoor && c === b.door.x - b.x) continue; win(ctx, view, env, b, 'L', c * 32 + 7, v + 4, 18, 18, lit(0, c, 1), { sill: b.accent, shutters: b.accent2 }); }
     } else if (b.kind === 'apts') {
       for (let c = 0; c < b.w * 2; c++) win(ctx, view, env, b, 'L', c * 16 + 3, v, 10, 16, lit(f, c, 1), { sill: shade(b.wall, 0.25) });
     } else {
@@ -2516,6 +2583,7 @@ function drawBuilding(ctx, view, sim, env, b) {
     }
     const nr = Math.max(1, Math.floor(b.h)); for (let c = 0; c < nr; c++) if (f > 0 || shop) win(ctx, view, env, b, 'R', c * 32 + 9, v, 14, 16, lit(f, c, 3), { sill: shade(b.wall, 0.1) }); else if (c % 2 === 0) win(ctx, view, env, b, 'R', c * 32 + 9, v + 4, 14, 16, lit(0, c, 3));
   }
+  if (!opts.noDoor) {
   // storefront / door
   const doorQ = fq(view, b, 'L', dx + 7, 0, 18, 27);
   if (shop || b.kind === 'apts') {
@@ -2525,6 +2593,7 @@ function drawBuilding(ctx, view, sim, env, b) {
   poly(ctx, doorQ, mix('#3a2018', b.accent, 0.25), view, { lw: 0.9 });
   ctx.fillStyle = C.paper; const kb = view.p(b.door.x + 0.68, b.y + b.h, 13); ctx.beginPath(); ctx.arc(kb[0], kb[1], 1.4 * view.zoom, 0, 7); ctx.fill();
   box(ctx, view, b.door.x + 0.1, b.y + b.h, 0.8, 0.28, 4, 0, { top: C.walk[0], l: C.walk[1], r: shade(C.walk[1], -0.25) }, { lw: 0.7 });
+  }
   // cornice
   poly(ctx, fq(view, b, 'L', -2, Hh - 4, Wl + 4, 5), b.accent, view, { lw: 0.8 }); poly(ctx, fq(view, b, 'R', -2, Hh - 4, Wr + 2, 5), shade(b.accent, -0.3), view, { lw: 0.8, ht: 0.3 });
   // awning and sign on shops
@@ -2534,8 +2603,8 @@ function drawBuilding(ctx, view, sim, env, b) {
     wpoly(ctx, view, [[x0, y1 + 0.42, 25], [x0 + b.w, y1 + 0.42, 25], [x0 + b.w, y1 + 0.42, 22], [x0, y1 + 0.42, 22]], mix(sc[0], '#000', 0.25), { lw: 0.6 });
   }
   if (shop && b.kind !== 'hall' && b.kind !== 'school') drawSign(ctx, view, env, b, k, Hh, Wl, dk);
-  if (b.kind === 'hall') drawHallFront(ctx, view, env, b, Hh, Wl);
-  if (b.kind === 'apts') { ctx.fillStyle = C.paper; const lp = view.p(b.door.x + 0.1, b.y + b.h, 33); ctx.font = `bold ${7 * view.zoom}px Arial`; ctx.fillStyle = C.paper; ctx.fillText('3B', lp[0] - 3, lp[1]); }
+  if (b.kind === 'hall' && !opts.noDoor) drawHallFront(ctx, view, env, b, Hh, Wl);
+  if (b.kind === 'apts' && !opts.noDoor) { ctx.fillStyle = C.paper; const lp = view.p(b.door.x + 0.1, b.y + b.h, 33); ctx.font = `bold ${7 * view.zoom}px Arial`; ctx.fillStyle = C.paper; ctx.fillText('3B', lp[0] - 3, lp[1]); }
   // roof
   drawRoof(ctx, view, sim, env, b, Hh);
 }
@@ -2548,11 +2617,12 @@ function drawSign(ctx, view, env, b, k, Hh, Wl, dk) {
   const word = k.sign, lines = word.length > 9 ? word.split(' ') : [word];
   poly(ctx, q, neon ? '#2a1626' : mix(b.accent, '#2a1626', 0.55), view, { lw: 0.9 });
   const lw = view.ink / view.zoom;
-  onFace(ctx, view, 'L', b.x, b.y + b.h, 0, () => {
-    ctx.save(); ctx.scale(1, -1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  onFace(ctx, view, 'L', b.x, b.y + b.h, 0, (lw0, mir) => {
+    const sg = mir ? -1 : 1;
+    ctx.save(); ctx.scale(sg, -1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const fs = lines.length > 1 ? 6.6 : Math.min(10, (Wl - 14) / (word.length * 0.62));
     ctx.font = `900 ${fs}px "Arial Black", Impact, sans-serif`; ctx.lineJoin = 'round';
-    lines.forEach((ln, i) => { const y = -(vSign + 1 + Math.max(10, sh) / 2) + (i - (lines.length - 1) / 2) * (fs + 0.8); ctx.lineWidth = lw * 1.3; ctx.strokeStyle = C.ink; ctx.strokeText(ln, Wl / 2, y); ctx.fillStyle = neon ? (b.kind === 'bar' ? '#ffb15a' : '#ff6a4a') : C.paper; ctx.fillText(ln, Wl / 2, y); });
+    lines.forEach((ln, i) => { const y = -(vSign + 1 + Math.max(10, sh) / 2) + (i - (lines.length - 1) / 2) * (fs + 0.8); ctx.lineWidth = lw * 1.3; ctx.strokeStyle = C.ink; ctx.strokeText(ln, sg * Wl / 2, y); ctx.fillStyle = neon ? (b.kind === 'bar' ? '#ffb15a' : '#ff6a4a') : C.paper; ctx.fillText(ln, sg * Wl / 2, y); });
     ctx.restore();
   });
   if (neon && dk > 0.2) env.glows.push(q);
@@ -2594,7 +2664,7 @@ function drawRoof(ctx, view, sim, env, b, Hh) {
     const cx = (x0 + x1) / 2 - 0.9, cy = y0 + 0.9;
     box(ctx, view, cx, cy, 1.8, 1.8, 62, Hh, { top: shade(b.wall, 0.1), l: b.wall, r: shade(b.wall, -0.3) }, { lw: 1.1 });
     // clock faces
-    for (const [side, ox, oy] of [['L', cx, cy + 1.8], ['R', cx + 1.8, cy]]) onFace(ctx, view, side, ox, oy, Hh + 36, (lw) => { const u = 28.8; ctx.fillStyle = C.paper; ctx.strokeStyle = C.ink; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.arc(u, 0, 12, 0, 7); ctx.fill(); ctx.stroke(); const ang = (sim.t / 60 % 12) / 12 * 6.283 - 1.57, am = (sim.t % 60) / 60 * 6.283 - 1.57; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(u, 0); ctx.lineTo(u + Math.cos(ang) * 7, -Math.sin(ang) * -7 * -1); ctx.moveTo(u, 0); ctx.lineTo(u + Math.cos(am) * 10, Math.sin(am) * 10); ctx.stroke(); });
+    for (const [side, ox, oy] of [['L', cx, cy + 1.8], ['R', cx + 1.8, cy]]) onFace(ctx, view, side, ox, oy, Hh + 36, (lw, mir) => { const sg = mir ? -1 : 1; const u = 28.8; ctx.fillStyle = C.paper; ctx.strokeStyle = C.ink; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.arc(u, 0, 12, 0, 7); ctx.fill(); ctx.stroke(); const ang = (sim.t / 60 % 12) / 12 * 6.283 - 1.57, am = (sim.t % 60) / 60 * 6.283 - 1.57; ctx.lineWidth = lw * 1.4; ctx.beginPath(); ctx.moveTo(u, 0); ctx.lineTo(u + sg * Math.cos(ang) * 7, -Math.sin(ang) * 7); ctx.moveTo(u, 0); ctx.lineTo(u + sg * Math.cos(am) * 10, -Math.sin(am) * 10); ctx.stroke(); });
     const apex = [(cx + 0.9), (cy + 0.9)]; const t0 = Hh + 62;
     wpoly(ctx, view, [[cx - .1, cy + 1.9, t0], [cx + 1.9, cy + 1.9, t0], [apex[0], apex[1], t0 + 34]], C.slate);
     wpoly(ctx, view, [[cx + 1.9, cy - .1, t0], [cx + 1.9, cy + 1.9, t0], [apex[0], apex[1], t0 + 34]], shade(C.slate, -0.35), { ht: 0.4 });
@@ -2806,7 +2876,76 @@ function drawItem(ctx, view, it, env, wall) {
   }
 }
 
+// ---- draw_dollhouse.js ----
+
+
+
+
+
+// Look inside: the building as a dollhouse. Floors stacked, the two back walls of each storey, furniture, and the people who are in there right now.
+const FLOOR_H = 30, GROUND_H = 36;
+const WALLS = { diner: '#f4a878', books: '#e0b890', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#d6a8c8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#c4c4d0', cafe: '#f4c8a0', bakery: '#f6d8a8', hardware: '#d8d0b8' };
+const FLOORS = { diner: '#f1d9b7', books: '#c98a8a', ledger: '#9a7a5a', hall: '#d9c3a8', market: '#e6d0b0', bar: '#b87a56', police: '#8d8a92', clinic: '#e0e8e0', school: '#c79a62', mill: '#8a8590', cafe: '#e8c898', bakery: '#e8d4b0', hardware: '#c8b898' };
+const heightsOf = b => (b.kind === 'diner' ? [40] : b.kind === 'market' ? [44] : Array.from({ length: b.floors }, (_, f) => (f === 0 ? GROUND_H : FLOOR_H)));
+const totalHeight = b => heightsOf(b).reduce((s, h) => s + h, 0);
+const SKIP = new Set(['neon', 'flag', 'board', 'lamp']);   // these are drawn against absolute wall coordinates
+
+function floorOf(sim, b, n, heights) {
+  if (b.kind === 'apts' && n.unit && n.home === b) return Math.min(heights.length - 1, Math.max(0, parseInt(String(n.unit).slice(1), 10) - 1 || 0));
+  if (b.kind === 'house') return Math.floor(hash(n.id, 3) * heights.length) % heights.length;
+  return hash(n.id, 5) < 0.7 ? 0 : Math.floor(hash(n.id, 9) * heights.length) % heights.length;
+}
+
+function drawDollhouse(ctx, view, sim, env, b, ui) {
+  const x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h, heights = heightsOf(b), kind = b.kind, homeLike = kind === 'house' || kind === 'apts';
+  const wall = homeLike ? '#f0c9b0' : (WALLS[kind] || '#e8d8c0'), flo = homeLike ? '#f0a85c' : (FLOORS[kind] || '#d9b98a'), ink = view.ink;
+  const people = sim.npcs.filter(p => p.in === b.id && !p.isPlayer);
+  let zb = 0; const sx = b.w / IW, sy = b.h / IH;
+  heights.forEach((H, f) => {
+    const zv = Object.create(view); zv.p = (x, y, z = 0) => view.p(x, y, z + zb);
+    const sky = env.sky || ['#9fd0f0', '#cfe3ef', '#ffeccd'];
+    // slab and its front edge
+    wpoly(ctx, zv, [[x0, y1, 0], [x1, y1, 0], [x1, y1, -3], [x0, y1, -3]], shade(flo, -0.45), { lw: 0.8 });
+    wpoly(ctx, zv, [[x1, y0, 0], [x1, y1, 0], [x1, y1, -3], [x1, y0, -3]], shade(flo, -0.6), { lw: 0.8 });
+    for (let yy = 0; yy < b.h; yy++) for (let xx = 0; xx < b.w; xx++) wpoly(ctx, zv, [[x0 + xx, y0 + yy, 0], [x0 + xx + 1, y0 + yy, 0], [x0 + xx + 1, y0 + yy + 1, 0], [x0 + xx, y0 + yy + 1, 0]], (xx + yy) & 1 ? flo : shade(flo, -0.07), { ink: false });
+    // the two back walls of this storey
+    wpoly(ctx, zv, [[x0, y0, 0], [x1, y0, 0], [x1, y0, H], [x0, y0, H]], wall, { lw: 1 });
+    wpoly(ctx, zv, [[x0, y0, 0], [x0, y1, 0], [x0, y1, H], [x0, y0, H]], shade(wall, -0.18), { lw: 1 });
+    wpoly(ctx, zv, [[x0, y0, 0], [x1, y0, 0], [x1, y0, 7], [x0, y0, 7]], shade(wall, -0.4), { lw: 0.6 });
+    wpoly(ctx, zv, [[x0, y0, 0], [x0, y1, 0], [x0, y1, 7], [x0, y0, 7]], shade(wall, -0.5), { lw: 0.6 });
+    // a window on each wall, dusk sky in it
+    const wy = Math.min(H - 8, 14), wh = Math.max(10, H - 22);
+    for (let k = 0; k < Math.max(1, Math.floor(b.w / 3)); k++) { const u = x0 + 0.5 + k * 3; if (u + 1.4 < x1) wpoly(ctx, zv, [[u, y0, wy], [u + 1.4, y0, wy], [u + 1.4, y0, wy + wh], [u, y0, wy + wh]], sky[1], { lw: 0.9 }); }
+    for (let k = 0; k < Math.max(1, Math.floor(b.h / 3)); k++) { const u = y0 + 0.5 + k * 3; if (u + 1.4 < y1) wpoly(ctx, zv, [[x0, u, wy], [x0, u + 1.4, wy], [x0, u + 1.4, wy + wh], [x0, u, wy + wh]], shade(sky[1], -0.1), { lw: 0.9 }); }
+    wpoly(ctx, zv, [[x0 - 0.2, y0 - 0.2, H], [x1, y0 - 0.2, H], [x1, y0, H], [x0 - 0.2, y0, H]], C.paper, { lw: 0.9 });
+    wpoly(ctx, zv, [[x0 - 0.2, y0 - 0.2, H], [x0, y0 - 0.2, H], [x0, y1, H], [x0 - 0.2, y1, H]], mix(C.paper, '#8a6a58', 0.2), { lw: 0.9 });
+    // furniture and people, back to front
+    const set = f === 0 ? layout(kind) : layout(homeLike ? 'home' : 'ledger'), draw = [];
+    for (const it of set.items) {
+      if (SKIP.has(it.k)) continue;
+      const q = { ...it, x: x0 + it.x * sx, y: y0 + it.y * sy, w: Math.max(0.5, it.w * sx), h: Math.max(0.5, it.h * sy), z: it.z * Math.max(0.55, (sx + sy) / 2) };
+      if (q.x + q.w > x1) q.x = x1 - q.w; if (q.y + q.h > y1) q.y = y1 - q.h;
+      draw.push({ k: q.x + q.w / 2 + q.y + q.h / 2 + (q.z === 0 ? -9 : 0), f: () => drawItem(ctx, zv, q, env, wall) });
+    }
+    for (const n of people) {
+      if (floorOf(sim, b, n, heights) !== f) continue;
+      const px = x0 + (n.ix / IW) * b.w, py = y0 + (n.iy / IH) * b.h;
+      draw.push({ k: px + py + 0.2, f: () => { const [qx, qy] = zv.p(px, py, 0); const head = drawPerson(ctx, zv, { ...n, face: hash(n.id, 2) < 0.5 ? 1 : -1, back: false }, qx, qy, { t: env.t, hover: ui.hover === n.id, selected: ui.selected === n.id }); env.people.push({ id: n.id, x: qx, y: qy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, zv, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+    }
+    draw.sort((a, c) => a.k - c.k); for (const d of draw) d.f();
+    zb += H;
+  });
+  // the glass shell: faint front faces, corner posts and the roofline
+  const top = zb, glass = 'rgba(190,225,255,0.10)', line = 'rgba(26,20,32,0.55)';
+  wpoly(ctx, view, [[x0, y1, 0], [x1, y1, 0], [x1, y1, top], [x0, y1, top]], glass, { lw: 0.8, stroke: line });
+  wpoly(ctx, view, [[x1, y0, 0], [x1, y1, 0], [x1, y1, top], [x1, y0, top]], glass, { lw: 0.8, stroke: line });
+  ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.2; ctx.lineJoin = 'round'; ctx.beginPath();
+  for (const [x, y] of [[x1, y1], [x1, y0], [x0, y1]]) { ctx.moveTo(...view.p(x, y, 0)); ctx.lineTo(...view.p(x, y, top)); }
+  ctx.moveTo(...view.p(x0, y1, top)); ctx.lineTo(...view.p(x1, y1, top)); ctx.lineTo(...view.p(x1, y0, top)); ctx.stroke();
+}
+
 // ---- render.js ----
+
 
 
 
@@ -2818,7 +2957,7 @@ function drawItem(ctx, view, it, env, wall) {
 class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
-    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true;
+    this.cam = { x: 0, y: 0, z: 1, tz: 1 }; this.people = []; this.lastEnv = null; this.follow = true; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null;
     const [px, py] = this.view.p(sim.player.x, sim.player.y); this.cam.x = px; this.cam.y = py;
     this.cam.z = 1.25; this.cam.tz = 1.25; this.resize();
   }
@@ -2826,7 +2965,14 @@ class Renderer {
     const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
     this.dpr = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); this.cw = this.cv.width; this.ch = this.cv.height;
   }
-  setSim(sim) { this.sim = sim; }
+  setSim(sim) { this.sim = sim; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; }
+  // Quarter turns of the camera. The simulation never rotates: we draw a rotated COPY of the world and map people through the same turn.
+  rotateBy(d) {
+    const sim = this.sim, v = this.view, r0 = this.rot, r1 = (((r0 + d) % 4) + 4) % 4; if (r1 === r0) return;
+    if (this.cv && this.cw) { const f = document.createElement('canvas'); f.width = this.cw; f.height = this.ch; f.getContext('2d').drawImage(this.cv, 0, 0); this.fade = { img: f, t: performance.now() }; }
+    const rw0 = rotWorld(sim.world, r0), [x, y] = v.inv(v.cx, v.cy), [bx, by] = rotPt((4 - r0) % 4, x, y, rw0.W, rw0.H), [nx, ny] = rotPt(r1, bx, by, sim.world.W, sim.world.H);
+    this.rot = r1; this.cam.x = (nx - ny) * 32; this.cam.y = (nx + ny) * 16;
+  }
   frame(now, alpha, ui) {
     const sim = this.sim, ctx = this.ctx, v = this.view, p = sim.player, h = hourOf(sim.t + alpha);
     const dk = darkness(h);
@@ -2836,28 +2982,34 @@ class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.people = env.people;
     if (p.in != null && !ui.title) return this.interior(ctx, env, ui, now);
-    // camera
+    // the rotated view of the world; people and cars are mapped through the same turn
+    const rw = rotWorld(sim.world, this.rot), rsim = Object.create(sim); rsim.world = rw; this.rw = rw;
+    const W0 = sim.world.W, H0 = sim.world.H, mp = (x, y) => rotPt(this.rot, x, y, W0, H0), rd = (dx, dy) => { for (let i = 0; i < this.rot; i++) { const t = dx; dx = -dy; dy = t; } return [dx, dy]; };
     const c = this.cam; c.z += (c.tz - c.z) * 0.12;
     v.dpr = this.dpr; v.zoom = c.z * this.dpr; v.cx = this.cw / 2; v.cy = this.ch / 2;
     if ((this.follow || ui.followNow) && !ui.title) { const [px, py] = this.playerScreen(alpha); c.x += (px - c.x) * 0.09; c.y += (py - 20 - c.y) * 0.09; }
     v.camX = c.x; v.camY = c.y;
     drawSky(ctx, this.cw, this.ch, h, v, now);
     const cull = (a, b, c2, d) => Math.max(a[0], b[0], c2[0], d[0]) < -40 || Math.min(a[0], b[0], c2[0], d[0]) > this.cw + 40 || Math.max(a[1], b[1], c2[1], d[1]) < -60 || Math.min(a[1], b[1], c2[1], d[1]) > this.ch + 140;
-    drawGround(ctx, v, sim, now, cull); drawShadows(ctx, v, sim);
+    drawGround(ctx, v, rsim, now, cull); drawShadows(ctx, v, rsim);
     // depth-sorted objects
     const items = [];
-    for (const b of sim.world.bldgs) items.push({ k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => drawBuilding(ctx, v, sim, env, b) });
-    for (const t of sim.world.trees) items.push({ k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
-    for (const l of sim.world.lamps) items.push({ k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
-    for (const b of sim.world.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
-    items.push({ k: sim.world.fountain.x + sim.world.fountain.y + 1, f: () => drawFountain(ctx, v, sim.world.fountain, now) });
-    for (const car of trafficAt(sim, alpha)) items.push({ k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    for (const b of rw.bldgs) items.push({ k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => (ui.xray === b.id ? drawDollhouse(ctx, v, rsim, env, b, ui) : drawBuilding(ctx, v, rsim, env, b)) });
+    for (const t of rw.trees) items.push({ k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
+    for (const l of rw.lamps) items.push({ k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
+    for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
+    for (const car of trafficAt(rsim, alpha)) items.push({ k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const n of sim.npcs) {
       if (n.in != null) continue;
-      const x = n.isPlayer ? n.px + (n.x - n.px) * alpha : n.px + (n.x - n.px) * alpha, y = n.py + (n.y - n.py) * alpha;
+      const [x, y] = mp(n.px + (n.x - n.px) * alpha, n.py + (n.y - n.py) * alpha);
+      // isometric facing: from the step in SCREEN space (after the turn), remembered while standing still
+      const st = this.fstate[n.id] || (this.fstate[n.id] = { dx: 0.3, dy: 0.7 });
+      if (Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 1e-4) { st.dx = n.x - n.px; st.dy = n.y - n.py; }
+      const [qx, qy] = rd(st.dx, st.dy), dxs = qx - qy, dys = qx + qy, nn = { ...n, face: dxs >= 0 ? 1 : -1, back: dys < 0 };
       items.push({ k: x + y + 0.35, f: () => {
         const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
-        const head = drawPerson(ctx, v, n, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
+        const head = drawPerson(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
         env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
         if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
@@ -2868,10 +3020,11 @@ class Renderer {
     this.leaves(ctx, v, now);
     // chips
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); } }
-    if (ui.hoverBld != null) { const b = sim.world.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, b.floors * 30 + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, 'Click to enter'); }
+    if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
+    if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
     this.lastEnv = env;
   }
-  playerScreen(alpha) { const p = this.sim.player; const x = p.px + (p.x - p.px) * alpha, y = p.py + (p.y - p.py) * alpha; return [(x - y) * 32, (x + y) * 16]; }
+  playerScreen(alpha) { const p = this.sim.player, w = this.sim.world; const [x, y] = rotPt(this.rot, p.px + (p.x - p.px) * alpha, p.py + (p.y - p.py) * alpha, w.W, w.H); return [(x - y) * 32, (x + y) * 16]; }
   lighting(ctx, env, dk, h) {
     const v = this.view;
     // dusk (warm) then night (plum): multiply the whole scene
@@ -2933,14 +3086,14 @@ class Renderer {
       return { type: 'none' };
     }
     const v = this.view, hit = (poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
-    const order = sim.world.bldgs.slice().sort((a, b) => (b.x + b.y + b.w / 2 + b.h / 2) - (a.x + a.y + a.w / 2 + a.h / 2));
+    const order = this.rw.bldgs.slice().sort((a, b) => (b.x + b.y + b.w / 2 + b.h / 2) - (a.x + a.y + a.w / 2 + a.h / 2));
     for (const b of order) {
       if (b.kind === 'light') continue;
-      const Hh = (b.kind === 'diner' ? 40 : b.kind === 'market' ? 44 : 36 + (b.floors - 1) * 30);
+      const Hh = totalHeight(b);
       const pp = (x, y, z) => v.p(x, y, z);
       if (hit([pp(b.x, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)]) || hit([pp(b.x + b.w, b.y, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x + b.w, b.y, Hh)]) || hit([pp(b.x, b.y, Hh), pp(b.x + b.w, b.y, Hh), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)])) return { type: 'bld', id: b.id };
     }
-    const [x, y] = v.inv(px, py);
+    const [rx, ry] = v.inv(px, py), w0 = sim.world, [x, y] = rotPt((4 - this.rot) % 4, rx, ry, this.rw.W, this.rw.H);
     return { type: 'ground', x, y };
   }
   zoomBy(f) { this.cam.tz = Math.max(0.55, Math.min(2.6, this.cam.tz * f)); }
@@ -2995,8 +3148,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam]'); if (!t) return;
       const d = t.dataset;
+      if (d.cam) { this.g.camera(d.cam); return; }
       if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
       if (d.cr) { this.crSet(d.cr); return; }
       if (d.crgo) { this.crGo(d.crgo); return; }
@@ -3019,6 +3173,8 @@ class UI {
       case 'verb': { const r = g.exec({ k: 'act', verb: d.verb, tid: +d.tid, arg: d.arg !== undefined ? +d.arg : undefined }); if (r && r.pending) this.toast(r.text); break; }
       case 'here': { const r = g.exec({ k: 'here', what: d.what }); if (r && r.text) this.toast(r.text); break; }
       case 'leave': g.exec({ k: 'exit' }); break;
+      case 'xenter': { const id = this.state.xray; this.state.xray = null; this.state.xrayMode = false; g.camera('none'); g.renderer.follow = true; g.exec({ k: 'enter', bid: id }); break; }
+      case 'xclose': this.state.xray = null; this.update(true); break;
       case 'select': this.state.selected = null; this.person = null; this.renderActions(true); break;
     }
     this.renderNeeds(true);
@@ -3042,6 +3198,7 @@ class UI {
     const zone = b ? b.zone : this.nearZone(p);
     this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
+    this.renderXray();
     const sig = [this.state.selected, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
@@ -3112,6 +3269,14 @@ class UI {
     x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(210, 506, 120, 22, 0, 0, 7); x.fill();
     const tt = performance.now(), turn = this.cr.turn, n = { id: 1, face: turn % 2 === 0 ? 1 : -1, back: turn >= 2, cast: true, age: 30, look: { ...defaultLook(), ...this.cr.look, outfit: this.cr.look.outfit } };
     drawPerson(x, { zoom: 7.4, dpr: 1.5, ink: 4.2 }, n, 210, 506, { t: tt, moving: this.cr.walk });
+  }
+  renderXray() {
+    const el = this.$('xray'), id = this.state.xray, sim = this.sim, key = id == null ? '' : id + ':' + sim.npcs.filter(n => n.in === id).map(n => n.id).join(',') + ':' + Math.floor(sim.t / 5);
+    if (key === this._xk) return; this._xk = key;
+    if (id == null || p_in(sim)) { el.classList.add('hidden'); return; }
+    const b = sim.world.bldgs[id], who = sim.npcs.filter(n => n.in === id && !n.isPlayer);
+    el.innerHTML = `<h3>${esc(b.name || b.title)}</h3><div class="who2">${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${who.length} inside${who.length ? ': ' + who.slice(0, 8).map(n => esc(first(n.name)) + ' <i>(' + esc((n.label || n.act || '').toLowerCase()) + ')</i>').join(', ') + (who.length > 8 ? '…' : '') : ''}</div><div class="btns"><button class="btn" data-cmd="xenter">Go in</button><button class="btn dim" data-cmd="xclose">Close</button></div>`;
+    el.classList.remove('hidden');
   }
   nearZone() { return null; }
   nearBuilding(p) { const sim = this.sim; for (const b of sim.world.bldgs) if (Math.abs(p.x - (b.x + b.w / 2)) < b.w / 2 + 2 && Math.abs(p.y - (b.y + b.h / 2)) < b.h / 2 + 1.6 && b.kind !== 'light') return `Outside ${b.name || b.title}`; return null; }
@@ -3299,6 +3464,8 @@ class UI {
 }
 const short = s => (s.length > 42 ? s.slice(0, 40) + '…' : s);
 
+const p_in = sim => sim.player.in != null;
+
 // ---- main.js ----
 
 
@@ -3369,6 +3536,7 @@ class Game {
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
+  facingSheet() { const c = facingSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   spriteMetrics() { return spriteMetrics(this.sim); }
   newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
@@ -3383,6 +3551,13 @@ class Game {
     this.styled = true;
     this.exec({ k: 'look', look: cr.look, name: cr.name });
     this.titleAction('play');
+  }
+  camera(a) {
+    const r = this.renderer, ui = this.ui;
+    if (a === 'left') r.rotateBy(-1); else if (a === 'right') r.rotateBy(1);
+    else if (a === 'xray') { ui.state.xrayMode = !ui.state.xrayMode; if (!ui.state.xrayMode) ui.state.xray = null; }
+    const b = document.getElementById('xraybtn'); if (b) { b.classList.toggle('on', !!ui.state.xrayMode); b.setAttribute('aria-pressed', String(!!ui.state.xrayMode)); }
+    ui.update(true);
   }
   focus(id) { const n = this.sim.byId[id]; if (!n) return; const r = this.renderer; r.follow = false; const x = n.x, y = n.y; r.cam.x = (x - y) * 32; r.cam.y = (x + y) * 16 - 20; }
   setting(s) {
@@ -3417,6 +3592,7 @@ class Game {
       const [x, y] = pos(e), h = r.pick(x, y), p = this.sim.player;
       if (h.type === 'npc') { ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
       else if (h.type === 'self') { ui.state.selected = null; ui.renderActions(true); }
+      else if (h.type === 'bld' && ui.state.xrayMode) { ui.state.xray = ui.state.xray === h.id ? null : h.id; ui.update(true); }
       else if (h.type === 'bld') { r.follow = true; this.exec({ k: 'enter', bid: h.id }); ui.state.selected = null; }
       else if (h.type === 'ground') { r.follow = true; this.exec({ k: 'walk', x: h.x, y: h.y }); ui.state.selected = null; }
       else if (h.type === 'exit') this.exec({ k: 'exit' });
@@ -3432,8 +3608,9 @@ class Game {
       if (k === ' ') { e.preventDefault(); this.setSpeed(this.speed ? 0 : 1); }
       else if (k === '1' || k === '2' || k === '3') this.setSpeed(+k);
       else if (k === '+' || k === '=') r.zoomBy(1.15); else if (k === '-') r.zoomBy(0.87);
-      else if (k === 'Escape') { ui.state.selected = null; ui.closePanel(); document.getElementById('dialog').classList.add('hidden'); ui.renderActions(true); }
+      else if (k === 'Escape') { ui.state.xray = null; ui.state.selected = null; ui.closePanel(); document.getElementById('dialog').classList.add('hidden'); ui.renderActions(true); }
       else if (k === 'f' || k === 'F') r.follow = !r.follow;
+      else if (k === 'q' || k === 'Q') this.camera('left'); else if (k === 'e' || k === 'E') this.camera('right'); else if (k === 'x' || k === 'X') this.camera('xray');
       else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
     });
     addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });

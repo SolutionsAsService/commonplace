@@ -12,8 +12,8 @@ Planned in accordance with [VISION.md](VISION.md) and the design docs (`design/m
 | Character customisation (Style Guide sheet) | **built (slice 4)**: 28 hairstyles, 9 facial hair, 7 eye shapes, 6 brows, 8 mouths, 8 hats, 6 glasses, 12 outfits, free colours, saved looks |
 | Careers: skills, vacancies, applications, shifts, promotion, firing, job market (§6) | **built (slice 4)** for 15 roles; no business ownership, no politics, no courts |
 | Romance: stages, dates, gifts, move in, propose, marry, breakup, cheating, neglect, NPC couples (§5) | **built (slice 4)**; no children, no family tree, no divorce settlement |
-| Camera: rotate, tilt, look inside buildings (world-design §10) | **planned (slice 5)** |
-| Isometric people (4 facings under rotation) | **planned (slice 5)**; today 2 facings plus a back view |
+| Camera: rotate, look inside buildings (world-design §10) | **built (slice 5)**; no tilt |
+| Isometric people (4 facings under rotation) | **built (slice 5)** |
 | City and Metropolis with skyscrapers (§2, §6) | **planned (slice 6)** |
 | Pets and animals | **planned (slice 7)** |
 | World themes, history, editor, mods (§13, §14, §20) | planned (slices 8 to 10) |
@@ -23,6 +23,7 @@ Planned in accordance with [VISION.md](VISION.md) and the design docs (`design/m
 ```mermaid
 flowchart TD
   S4["Slice 4 DONE: customiser, careers, romance"] --> S5
+  S5DONE["Slice 5 DONE: rotate, 4-facing people, look inside"]
   subgraph S5["Slice 5: the camera"]
     R1["rotWorld: 4 rotated copies of the world<br/>(tiles, buildings, trees, lamps, marks)"] --> R2["View.rot 0..3, Q/E keys, snap + ease"]
     R2 --> R3["Isometric people: facing from the screen-space step,<br/>4 facings, back and front art"]
@@ -96,7 +97,7 @@ gantt
 
 ## Standing quality checks (every slice)
 
-- `node tools/headless.mjs`, `node tools/scenario.mjs`, `node tools/scenario2.mjs`, `node tools/sizes.mjs`, `node tools/worldpreview.mjs` exit 0.
+- `node tools/headless.mjs`, `scenario.mjs`, `scenario2.mjs`, `sizes.mjs`, `rotate.mjs`, `worldpreview.mjs` exit 0, and `node tools/smoke.cjs` (the bundled page, all sizes, real commands) exits 0.
 - `node tools/build.mjs` refuses to build if two modules declare the same top-level name (it caught three in slice 4).
 - Phone floor at 390 px: no target under 44 px, no text under 12 px.
 - Independent critic round on the art after each look change; self-measured sprite and theme numbers are labelled self-measured.

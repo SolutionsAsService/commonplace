@@ -30,7 +30,8 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const parts = [], add = (fn, fill) => parts.push([fn, fill]);
   const hatId = OF.cap ? 'police' : g('hat'), hatCol = g('hatCol');
   // ---- behind the body ----
-  if (g('bag') === 'backpack' || OF.pack) add(() => rr(ctx, sx - 7.4 * z * wd - fc * 1.2 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z), L.bagCol || '#e0525a');
+  const hasPack = g('bag') === 'backpack' || OF.pack, packFn = () => (back ? rr(ctx, sx - 6.6 * z * wd, shY + 1.5 * z, 13.2 * z * wd, 11 * z, 3 * z) : rr(ctx, sx - 7.4 * z * wd - fc * 1.2 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z));
+  if (hasPack && !back) add(packFn, L.bagCol || '#e0525a');
   if (OF.hood) add(() => { ctx.beginPath(); ctx.ellipse(hx, shY - 0.5 * z, 8 * z, 3.6 * z, 0, 0, 7); }, shade(jacket, -0.1));
   if (HS.top === 'afro') add(() => { ctx.beginPath(); ctx.arc(hx, hy - 2.4 * z, R * 1.5, 0, 7); }, hairCol);
   if (HS.back === 'short') add(() => rr(ctx, hx - R * 0.9, hy + 1 * z, R * 1.8, 8 * z, 3 * z), hairCol);
@@ -69,6 +70,7 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
     else { add(() => rr(ctx, ax - 2 * z, top + 3 * z, 4 * z, 5.6 * z + swing * 0.3, 2 * z), skin); if (sleeve === 'short') add(() => rr(ctx, ax - 2.4 * z, top, 4.8 * z, 3.8 * z, 1.8 * z), s < 0 ? shade(sl, -0.1) : sl); }
     add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, 2.3 * z, 0, 7); }, skin);
   }
+  if (hasPack && back) add(packFn, L.bagCol || '#e0525a');
   if (g('bag') === 'shoulder') add(() => rr(ctx, sx + tw * 0.5, hipY - 1 * z, 6 * z, 6 * z, 1.6 * z), L.bagCol || '#8a5a2a');
   // ---- neck, ears, head ----
   add(() => rr(ctx, hx - 2.4 * z, shY - 3 * z, 4.8 * z, 5 * z, 1.5 * z), shade(skin, -0.1));
@@ -122,6 +124,7 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   // ---- detail lines ----
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const ln = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  if (!back) {
   ln(sx, shY + 1 * z, sx, shY + 12.4 * z);
   if (!OF.dress && bottom !== 'skirt') ln(sx - tw, hipY + 0.2 * z, sx + tw, hipY + 0.2 * z);
   const tie = OF.tie || g('neck') === 'tie';
@@ -134,6 +137,7 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   if (OF.vneck) { ln(sx - 2.4 * z, shY, sx, shY + 3.4 * z); ln(sx + 2.4 * z, shY, sx, shY + 3.4 * z); }
   if (OF.apron) { ln(sx - tw * 0.6, shY + 1 * z, sx - tw * 0.2, shY - 1 * z); ln(sx + tw * 0.6, shY + 1 * z, sx + tw * 0.2, shY - 1 * z); }
   if (OF.cardigan || OF.coat) { ctx.fillStyle = '#f6c91c'; for (const k of [0.25, 0.55, 0.8]) { ctx.beginPath(); ctx.arc(sx + 1.4 * z, shY + k * 12 * z, 0.7 * z, 0, 7); ctx.fill(); } }
+  }
   // ---- face ----
   if (!back) {
     const ex = [hx + fc * 4.4 * z, hx - fc * 0.9 * z], ey = hy + 1.2 * z, es = g('eyeShape'), age = n.age || 30;

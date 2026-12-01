@@ -31,6 +31,12 @@
     </div>
   </section>
 
+  <section id="camctl" class="plate small" aria-label="Camera">
+    <button data-cam="left" aria-label="Rotate left (Q)" title="Rotate left (Q)">&#8634;</button>
+    <button data-cam="right" aria-label="Rotate right (E)" title="Rotate right (E)">&#8635;</button>
+    <button data-cam="xray" id="xraybtn" aria-pressed="false" aria-label="Look inside buildings (X)" title="Look inside buildings (X)">Inside</button>
+  </section>
+
   <aside id="left">
     <div id="card" class="plate">
       <div class="who"><canvas id="portrait" width="96" height="96" aria-hidden="true"></canvas>
@@ -42,6 +48,7 @@
 
   <section id="panel" class="plate hidden" role="dialog" aria-label="Panel"></section>
   <div id="feed" aria-live="polite"></div>
+  <section id="xray" class="plate hidden" aria-live="polite"></section>
   <section id="dialog" class="plate hidden" role="dialog"></section>
   <section id="modal" class="hidden" role="alertdialog"><div class="plate"></div></section>
 
