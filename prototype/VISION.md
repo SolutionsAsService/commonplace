@@ -36,6 +36,9 @@ Walk, enter, talk, flirt, hang out, discuss work, ask for help, tell a lead, ask
 
 10. Procedural towns from a seed in three sizes (`owner`, 1 Dec 2026: "city generation need lots of fixing"). Check: `tools/worldpreview.mjs` (preview PNGs and a many-seed stats table), `tools/sizes.mjs`.
 11. People who read as individuals at game zoom, dressed by what they do (`owner`, 1 Dec 2026: "good people sprites ... need fixing"). Check: `game.spriteSheet()`, `game.spriteMetrics()`.
+12. Deep character customisation in a tabbed menu: face, hair, body, outfit, extras, world; free colours; saved looks (`owner`, 1 Dec 2026: "way more hair options facial options etc much more customization and more expansive menu"). Check: `shots/v4-option-sheet.png`, phone floor on the creator.
+13. Career depth: skills, vacancies, applications, shifts, performance, promotion, firing, a moving job market (`owner`: "Add career depth next"). Check: `tools/scenario2.mjs` A.
+14. Romance depth: stages, dates, gifts, move in, propose, marry, breakup, cheating and neglect, NPC couples (`owner`: "and romance as well"). Check: `tools/scenario2.mjs` B and C.
 
 ## Will not do (in this slice)
 Godot, Rust, Lua, Prolog (the doc's stack): this slice is plain JavaScript so it opens anywhere; the sim is kept separate so it can be ported. World themes (coastal, desert...) and the editor (Milestones 4 and 6); world sizes are built. Weather beyond falling leaves and a day/night cycle. Audio.
@@ -51,5 +54,6 @@ Port target: Godot 4 + Rust per the docs? (owner, before Milestone 2). Is Evelyn
 
 ## Change log
 - 2026-11-30 created from the brief and the two design docs.
+- 2026-12-01 "Yes much better but new way more hair options facial options etc much more customization and more expansive menu. Add career depth next and romance as well. Continue to run gdada to chart and plan more improvements in accordance with vision. Add a city options skyscrapers etc we will need to be able to rotate camera and look inside buildings, people need to be isometric too etc. Also gonna need pets and whatnot" `owner`: Must-haves 12 to 14 built; rotating camera, isometric people, look inside, skyscraper city and pets planned in ROADMAP.md.
 - 2026-12-01 "No keep bubble need new things that's good people sprites and city generation need lots of fixing build next slice" `owner`: bubbles stay (no plumbob); Must-haves 10 and 11; world sizes Hamlet / Small town / Large town.
 - 2026-11-30 "Nice build next slice push main and make art look more like this pic, add this pic to design folder and use it" `owner`: Style Guide sheet added to `design/`; look moved to v2 (THEME.md); Must-have 9: a character customiser. Player character creation is no longer in "Will not do".

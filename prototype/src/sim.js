@@ -6,6 +6,8 @@ import { layout } from './interiors.js';
 import { DAY, hourOf, dowOf, dayOf, clamp, rel, bld, onShift, log, remember, NEEDS, roomOf } from './state.js';
 import { newFact, learn, converse, theft, policeTick, interview, release, dailyNews, nearPlayer } from './social.js';
 import { interiorStep, pendingTick } from './player.js';
+import { dailyJobs, resolveHire, finishShift, SKILLS } from './career.js';
+import { dailyRomance, discover, initCouples } from './romance.js';
 
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
@@ -13,12 +15,12 @@ const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 export function createSim(seed = 1842, opts = {}) {
   const size = opts.size || 'small';
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
-    results: [], nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
+    results: [], couples: {}, nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
   sim.size = size; sim.world = genWorld(seed, size);
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
-  genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false;
+  genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  seedSecrets(sim);
+  seedSecrets(sim); initCouples(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -53,7 +55,7 @@ export function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) hourly(sim, h);
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; }
+  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -74,7 +76,7 @@ function playerTick(sim, n) {
   interiorStep(sim); pendingTick(sim);
   if (n.arrested) { if (sim.t >= n.arrested) release(sim, n); return; }
   if (n.st === 'moving') moveStep(sim, n);
-  else if (n.st === 'doing') { applyAct(sim, n); if (sim.t >= n.until) { n.st = 'idle'; n.act = 'idle'; } }
+  else if (n.st === 'doing') { applyAct(sim, n); if (sim.t >= n.until) { if (n.shiftOn) finishShift(sim, n); n.st = 'idle'; n.act = 'idle'; } }
   if (n.needs.energy <= 0 && n.act !== 'sleep') { n.act = 'sleep'; n.st = 'doing'; n.until = sim.t + 240; log(sim, 'faint', 'You pass out from exhaustion and sleep where you are.', [], true); }
 }
 
@@ -283,6 +285,7 @@ function crimeTick(sim) {
 }
 function hourly(sim, h) {
   const rng = sim.rng;
+  for (const p of sim.pending.slice()) if ((p.kind === 'hire' || p.kind === 'discover') && p.t <= sim.t) { sim.pending.splice(sim.pending.indexOf(p), 1); if (p.kind === 'hire') resolveHire(sim, p); else discover(sim, p); }
   for (const p of sim.pending.slice()) if (p.kind === 'follow' && p.t <= sim.t) {
     sim.pending.splice(sim.pending.indexOf(p), 1);
     const f = sim.facts[p.fact], mayor = sim.byId[f.subjects[0]];

@@ -24,14 +24,21 @@ Things worth trying: ask people about work; hear a rumour; ask a second person a
 ```
 node tools/worldpreview.mjs /tmp/wp 20   # generator PNGs + stats table over 20 seeds per size
 node tools/sizes.mjs 4         # generation, validation and a 2-day run per size
+node tools/scenario2.mjs       # career and romance arcs, driven by the player's verbs
 node tools/headless.mjs 7      # determinism, liveness, balance, rumours, uneven knowledge
 node tools/scenario.mjs        # player journalism chain, player crime chain, emergence without input
 node tools/build.mjs           # rebuild dist/commonplace.html
 ```
 Saving stores the seed plus your commands; loading replays them (the sim is deterministic).
 
+## Careers and romance
+Career tab: skills, vacancies with printed odds, applications, shifts you must attend, performance, promotions, strikes. People sheet: a romance ladder (Crush, Dating, Official, Engaged, Married) with dates, gifts, affection, move in, propose, marry, break up; flirting with someone else while taken is a secret that comes out.
+
 ## World generation
 `src/world.js` `genWorld(seed, size)`: river with bridges, street grid, zoned blocks, parks, a founders' plaza, buildings planned per row (required institutions first, then zone fillers, housing topped up to the population), trees, lamps, crosswalks, a forest border, validated (retry up to 12 seeds). `?size=hamlet|small|large&seed=N` in the URL, or the World size row in the character customiser.
+
+## Customisation
+28 hairstyles, 9 facial hair styles, 4 face shapes, 7 eye shapes, 6 brows, 8 mouths, 8 hats, 6 glasses, earrings, neckwear, bags, 12 outfits, free colours and saved looks, in a tabbed menu (`src/looks.js`).
 
 ## People
 Twelve outfits chosen by role (police uniform and cap, doctor coat, nurse scrubs, diner apron, mill hi-vis vest, suit and tie, cardigan, dress, student pack, kid, hoodie, casual), nine hairstyles, hats, glasses, beards, five expressions, a walk cycle and a back view.
@@ -41,4 +48,4 @@ v2 follows `design/Commonplace_ Style Guide.png`: bright, cream and orange, chib
 [THEME.md](THEME.md) and [theme.json](theme.json) hold the rules (T1 to T9), the palette and the measured gap to the concept art. Screenshots are in [shots/](shots/). The theme tool is `gdada-find-gaming-theme` in the DADA repository.
 
 ## Scope against the design docs
-Done: §25 first playable (50 to 100 autonomous people, the player verbs, emergent situations), §13 decision layers, memory, rumour, §21 determinism and fixed ticks, §10 interior view, §7 and §8 art direction at one neighbourhood-set scale. Not done: Godot/Rust/Lua/Prolog stack, world themes, history generation, editor, mods, weather, audio, character creation, career applications, property purchase. See [GDADA-LOG.md](GDADA-LOG.md).
+Done: §25 first playable (50 to 100 autonomous people, the player verbs, emergent situations), §13 decision layers, memory, rumour, §21 determinism and fixed ticks, §10 interior view, §7 and §8 art direction at one neighbourhood-set scale. Not done: Godot/Rust/Lua/Prolog stack, world themes, history generation, editor, mods, weather, audio, character creation, career applications, property purchase. See [GDADA-LOG.md](GDADA-LOG.md) and the plan in [ROADMAP.md](ROADMAP.md) (rotating camera, isometric people, look inside, skyscraper city, pets).

@@ -1,9 +1,9 @@
 import { createSim, tick, snapshotHash } from './sim.js';
-import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, publish, launchDispatch, setLook } from './player.js';
+import { walkOutdoors, enterBuilding, exitBuilding, walkInside, act, doHere, publish, launchDispatch, setLook, jobAction } from './player.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { hourOf } from './state.js';
-import { spriteSheet, spriteMetrics } from './spritelab.js';
+import { spriteSheet, spriteMetrics, optionSheet } from './spritelab.js';
 
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
@@ -48,7 +48,8 @@ class Game {
       case 'here': return doHere(sim, cmd.what);
       case 'publish': return publish(sim, cmd.fid, cmd.mode);
       case 'launch': return launchDispatch(sim);
-      case 'look': return setLook(sim, cmd.look, cmd.name, cmd.glasses);
+      case 'look': return setLook(sim, cmd.look, cmd.name);
+      case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
     }
   }
   replay(cmds, upto) {
@@ -66,6 +67,7 @@ class Game {
     this.boot(s.seed, s.cmds, s.t, s.size || 'small'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
+  optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   spriteMetrics() { return spriteMetrics(this.sim); }
   newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
@@ -78,7 +80,7 @@ class Game {
   startWithLook(cr) {
     if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size);
     this.styled = true;
-    this.exec({ k: 'look', look: cr.look, name: cr.name, glasses: cr.glasses });
+    this.exec({ k: 'look', look: cr.look, name: cr.name });
     this.titleAction('play');
   }
   focus(id) { const n = this.sim.byId[id]; if (!n) return; const r = this.renderer; r.follow = false; const x = n.x, y = n.y; r.cam.x = (x - y) * 32; r.cam.y = (x + y) * 16 - 20; }

@@ -161,6 +161,19 @@ body:not(.playing) #left, body:not(.playing) #tabs, body:not(.playing) #where, b
 .cr input[type=text], .cr input[type=number] { font: inherit; font-weight: 700; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 10px; background: #fff; width: 100%; min-height: 44px; }
 @media (max-width: 640px) { .cr { grid-template-columns: 1fr; } #crprev { width: 100%; height: 200px; } .cr .opt { grid-template-columns: 1fr; } }
 
+.crtabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.crtab { min-height: 44px; padding: 0 16px; font-weight: 900; letter-spacing: .5px; background: var(--plum); color: var(--paper); border: 3px solid var(--ink); border-radius: 12px 12px 4px 4px; }
+.crtab.on { background: var(--amber); color: var(--ink); }
+.crpage { max-height: min(52vh, 470px); overflow: auto; padding-right: 6px; }
+.sw-c { min-width: 36px; width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+input.crcolor { width: 44px; height: 44px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: none; cursor: pointer; }
+.crside { width: 210px; }
+.cr { grid-template-columns: 210px 1fr; }
+#creator { width: min(900px, calc(100vw - 16px)); }
+.cr .opt { grid-template-columns: 112px 1fr; }
+@media (max-width: 760px) { .crside { width: 100%; } #crprev { height: 220px; } .cr { grid-template-columns: 1fr; } }
+@media (pointer: coarse), (max-width: 760px) { .sw-c { min-width: 44px; width: 44px; height: 44px; } .crtab { min-height: 44px; } input.crcolor { width: 44px; height: 44px; } }
+
 </style>
 </head>
 <body>
@@ -296,6 +309,60 @@ const JOBS = {
 };
 
 const D = { FIRST_F, FIRST_M, LAST, HAIR, HAIR_COL, SKIN, JACKET, PANTS, ZONES, KINDS, JOBS };
+
+// ---- looks.js ----
+// Every customisable part of a person. The customiser, the NPC generator and the sprite renderer all read these lists.
+const SKINS = ['#fde0c8', '#f1c9a5', '#e8b88f', '#d9a27a', '#c68a62', '#a8714c', '#8a5a3c', '#6f4430', '#523024', '#f6d9bf', '#e9c5b0', '#c9a58f'];
+const HAIR_COLS = ['#1c1418', '#2a1a21', '#4a2c1a', '#6b4226', '#8a5a2a', '#b8793a', '#d9a441', '#f0d070', '#e8e4dc', '#a8a8b0', '#a1362b', '#d9702a', '#3a6fd0', '#7a4ad0', '#d96b8a', '#3fa59a'];
+const EYE_COLS = ['#2a1a22', '#6b3a1a', '#8a6a2a', '#3f9a4a', '#3a78c8', '#6a8ba9', '#8a3fb0', '#c0392b'];
+const CLOTH_COLS = ['#e0525a', '#fb9045', '#f6c91c', '#8cc45a', '#3fa59a', '#3a78c8', '#7a4ad0', '#e8788a', '#fcf3df', '#a8a8b0', '#5a6a86', '#3a3f52', '#2f4a7a', '#8a5a2a', '#1c1418', '#bb4d24'];
+const HAIR_STYLES = [['short', 'Short'], ['crop', 'Side part'], ['buzz', 'Buzz'], ['spiky', 'Spiky'], ['flattop', 'Flat top'], ['slick', 'Slick'], ['curtains', 'Curtains'], ['messy', 'Messy'], ['undercut', 'Undercut'], ['mullet', 'Mullet'], ['pixie', 'Pixie'], ['bob', 'Bob'], ['long', 'Long'], ['xlong', 'Extra long'], ['wavy', 'Wavy'], ['pony', 'Ponytail'], ['hpony', 'High pony'], ['twin', 'Twin tails'], ['pigtail', 'Braids'], ['bun', 'Bun'], ['topknot', 'Top knot'], ['dbuns', 'Double buns'], ['afro', 'Afro'], ['curls', 'Curls'], ['dreads', 'Dreads'], ['mohawk', 'Mohawk'], ['headband', 'Headband'], ['bald', 'Bald']];
+const FACE_SHAPES = [['round', 'Round'], ['oval', 'Oval'], ['square', 'Square'], ['heart', 'Heart']];
+const EYE_SHAPES = [['round', 'Round'], ['almond', 'Almond'], ['wide', 'Wide'], ['sleepy', 'Sleepy'], ['sparkle', 'Sparkle'], ['small', 'Small'], ['lash', 'Lashes']];
+const BROWS = [['thin', 'Thin'], ['thick', 'Thick'], ['arched', 'Arched'], ['straight', 'Straight'], ['bushy', 'Bushy'], ['none', 'None']];
+const NOSES = [['dot', 'Dot'], ['button', 'Button'], ['long', 'Long'], ['none', 'None']];
+const MOUTHS = [['smile', 'Smile'], ['grin', 'Grin'], ['neutral', 'Neutral'], ['smirk', 'Smirk'], ['open', 'Open'], ['pout', 'Pout'], ['angry', 'Cross'], ['sleepy', 'Sleepy']];
+const FACIAL = [['none', 'None'], ['stubble', 'Stubble'], ['stache', 'Moustache'], ['handlebar', 'Handlebar'], ['goatee', 'Goatee'], ['soul', 'Soul patch'], ['beard', 'Beard'], ['full', 'Full beard'], ['chops', 'Mutton chops']];
+const GLASSES = [['none', 'None'], ['round', 'Round'], ['square', 'Square'], ['shades', 'Sunglasses'], ['half', 'Half rim'], ['cat', 'Cat eye']];
+const HATS = [['none', 'None'], ['beanie', 'Beanie'], ['cap', 'Cap'], ['beret', 'Beret'], ['cowboy', 'Cowboy'], ['headphones', 'Headphones'], ['bandana', 'Bandana'], ['party', 'Party hat']];
+const EARRINGS = [['none', 'None'], ['stud', 'Studs'], ['hoop', 'Hoops'], ['drop', 'Drops']];
+const NECK = [['none', 'None'], ['scarf', 'Scarf'], ['necklace', 'Necklace'], ['tie', 'Tie']];
+const BAGS = [['none', 'None'], ['backpack', 'Backpack'], ['shoulder', 'Shoulder bag']];
+const SHOES = [['sneakers', 'Sneakers'], ['boots', 'Boots'], ['flats', 'Flats'], ['heels', 'Heels']];
+const BOTTOMS = [['pants', 'Pants'], ['shorts', 'Shorts'], ['skirt', 'Skirt'], ['joggers', 'Joggers']];
+const SLEEVES = [['long', 'Long'], ['short', 'Short'], ['none', 'Sleeveless']];
+const OUTFIT_LIST = [['casual', 'Jacket and tee'], ['hoodie', 'Hoodie'], ['dress', 'Dress'], ['suit', 'Suit'], ['uniform', 'Uniform'], ['coat', 'Lab coat'], ['scrubs', 'Scrubs'], ['apron', 'Apron'], ['overall', 'Hi-vis vest'], ['student', 'Student'], ['senior', 'Cardigan'], ['kid', 'Kid']];
+const BODIES = [['0.9,0.88', 'Petite'], ['0.96,0.94', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['1.1,1.28', 'Broad']];
+
+// A complete default look; the customiser edits a copy.
+function defaultLook() {
+  return { faceShape: 'round', eyeShape: 'round', brows: 'thin', nose: 'dot', mouth: 'smile', freckles: false, mole: false, scar: false, blush: true, lip: null, shadow: null,
+    beard: 'none', beardCol: null, glasses: 'none', hat: 'none', hatCol: '#e0525a', ear: 'none', neck: 'none', neckCol: '#e0525a', bag: 'none', outfit: 'casual',
+    jacket: '#8a6b3a', shirt: '#fcf3df', pants: '#2a1a21', shoeStyle: 'sneakers', shoeCol: '#fcf3df', bottom: 'pants', sleeve: 'long', hair: 'bun', hairCol: '#2a1a21', skin: '#c68a62', eyes: '#6b3a1a', h: 1, wide: 1 };
+}
+const pk = (rng, a) => a[Math.floor(rng.next() * a.length)];
+const ids = list => list.map(x => x[0]);
+// Random but plausible look for an NPC (sex and age steer a few choices).
+function randomLook(rng, sex, age) {
+  const f = sex === 'f', L = defaultLook(), kid = age < 13, teen = age < 18;
+  L.skin = pk(rng, SKINS); L.hairCol = age > 62 ? pk(rng, ['#e8e4dc', '#a8a8b0', '#e8e4dc', '#6b4226']) : pk(rng, HAIR_COLS); L.eyes = pk(rng, EYE_COLS);
+  const male = ['short', 'crop', 'buzz', 'spiky', 'flattop', 'slick', 'curtains', 'messy', 'undercut', 'mullet', 'afro', 'curls', 'mohawk', 'bald', 'dreads'];
+  const fem = ['bob', 'long', 'xlong', 'wavy', 'pony', 'hpony', 'twin', 'pigtail', 'bun', 'topknot', 'dbuns', 'pixie', 'afro', 'curls', 'headband', 'short', 'messy'];
+  L.hair = kid ? pk(rng, ['short', 'messy', 'pigtail', 'twin', 'pony', 'curls']) : pk(rng, f ? fem : male); if (age > 70 && rng.chance(0.4)) L.hair = f ? 'bun' : 'bald';
+  L.faceShape = pk(rng, ids(FACE_SHAPES)); L.eyeShape = pk(rng, ids(EYE_SHAPES)); L.brows = pk(rng, ids(BROWS).filter(b => b !== 'none')); L.nose = pk(rng, ids(NOSES)); L.mouth = pk(rng, ['smile', 'smile', 'grin', 'neutral', 'smirk', 'open', 'pout']);
+  L.freckles = rng.chance(0.18); L.mole = rng.chance(0.1); L.scar = rng.chance(0.04); L.blush = rng.chance(0.6); L.lip = f && rng.chance(0.4) ? pk(rng, ['#d9402a', '#c0392b', '#e8788a', '#8a3b4e']) : null;
+  L.beard = !f && age > 18 && rng.chance(0.38) ? pk(rng, ids(FACIAL).filter(b => b !== 'none')) : 'none'; L.beardCol = null;
+  L.glasses = rng.chance(0.2) ? pk(rng, ['round', 'square', 'half', 'cat', 'shades']) : 'none';
+  L.hat = rng.chance(0.12) ? pk(rng, ['beanie', 'cap', 'beret', 'bandana']) : 'none'; L.hatCol = pk(rng, CLOTH_COLS);
+  L.ear = f ? pk(rng, ['none', 'stud', 'hoop', 'drop', 'none']) : rng.chance(0.1) ? 'stud' : 'none';
+  L.neck = rng.chance(0.18) ? pk(rng, ['scarf', 'necklace']) : 'none'; L.neckCol = pk(rng, CLOTH_COLS);
+  L.bag = teen && rng.chance(0.6) ? 'backpack' : rng.chance(0.12) ? pk(rng, ['backpack', 'shoulder']) : 'none';
+  L.jacket = pk(rng, CLOTH_COLS); L.shirt = pk(rng, ['#fcf3df', '#fcf3df', '#e8788a', '#f6c91c', '#3fa59a', '#a8c8f0']); L.pants = pk(rng, ['#2a1a21', '#392424', '#4e3041', '#2f3a48', '#574d4b', '#1f2a2e', '#3a78c8', '#8a5a2a']);
+  L.shoeStyle = pk(rng, ['sneakers', 'sneakers', 'boots', 'flats']); L.shoeCol = pk(rng, ['#fcf3df', '#2a1a21', '#8a5a2a', '#e0525a']);
+  L.bottom = f && rng.chance(0.2) ? 'skirt' : kid && rng.chance(0.5) ? 'shorts' : 'pants'; L.sleeve = rng.chance(0.2) ? 'short' : 'long';
+  L.h = kid ? rng.range(0.68, 0.78) : teen ? rng.range(0.86, 0.96) : rng.range(0.9, 1.1); L.wide = kid ? 0.9 : rng.range(0.9, 1.15);
+  return L;
+}
 
 // ---- theme.js ----
 // Palette tokens, mirrored in ../theme.json and checked by gdada-find-gaming-theme/scripts/check_theme.py.
@@ -648,6 +715,9 @@ function factText(sim, f) {
   switch (f.kind) {
     case 'theft': return `${s[0]} took something from ${place} without paying`;
     case 'romance': return `${s[0]} and ${s[1]} are seeing each other`;
+    case 'engaged': return `${s[0]} and ${s[1]} are engaged`;
+    case 'wedding': return `${s[0]} and ${s[1]} got married at Town Hall`;
+    case 'breakup': return `${s[0]} and ${s[1]} have split up`;
     case 'cheating': return `${s[0]} has been seeing ${s[1]} behind ${s[2]}'s back`;
     case 'stake': return `Mayor ${s[0]} holds a stake in Mill Works while voting on its permit`;
     case 'debt': return `${s[0]} owes a lot of money to a gambling ring`;
@@ -694,6 +764,7 @@ function inteWalk(kind, x, y) { const L = layout(kind); return x >= 0 && y >= 0 
 // ---- people.js ----
 
 
+
 let NEXT = 0;
 function trait(rng) { return rng.trait(); }
 function makeNpc(sim, o) {
@@ -702,7 +773,7 @@ function makeNpc(sim, o) {
     id: NEXT++, name: o.name, sex: o.sex, age: o.age, isPlayer: !!o.player,
     stage: o.age < 13 ? 'child' : o.age < 18 ? 'teen' : o.age < 30 ? 'young adult' : o.age < 50 ? 'adult' : o.age < 65 ? 'middle-aged' : 'senior',
     tr: { extra: trait(rng), agree: trait(rng), consc: trait(rng), open: trait(rng), neuro: trait(rng), ambition: trait(rng), impulse: trait(rng), empathy: trait(rng) },
-    look: { hair: o.hair || rng.pick(D.HAIR), hairCol: o.hairCol || rng.pick(D.HAIR_COL), skin: rng.pick(D.SKIN), jacket: o.jacket || rng.pick(D.JACKET), pants: rng.pick(D.PANTS), h: o.age < 13 ? rng.range(0.68, 0.78) : o.age < 18 ? rng.range(0.86, 0.96) : rng.range(0.9, 1.1), wide: o.age < 13 ? 0.9 : rng.range(0.9, 1.15), hat: rng.chance(0.12) ? rng.pick(['#e0525a', '#3fa59a', '#f6c91c', '#8a6ad0']) : null, f },
+    look: { ...randomLook(rng, o.sex, o.age), f, ...(o.hair ? { hair: o.hair } : {}), ...(o.hairCol ? { hairCol: o.hairCol } : {}), ...(o.jacket ? { jacket: o.jacket } : {}) },
     home: null, hh: null, job: null, role: o.role || null, money: o.money ?? rng.int(40, 600),
     needs: { hunger: rng.range(45, 90), energy: rng.range(45, 90), social: rng.range(35, 85), fun: rng.range(35, 85), hygiene: rng.range(50, 95) },
     mood: 60, x: 0, y: 0, px: 0, py: 0, in: null, ix: 4, iy: 3, pix: 4, piy: 3,
@@ -756,6 +827,7 @@ function genPeople(sim) {
   const take = (pred) => { const i = homes.findIndex(pred); return i < 0 ? null : homes.splice(i, 1)[0]; };
   // player
   const ev = makeNpc(sim, { name: 'Evelyn Carter', sex: 'f', age: 31, player: true, hair: 'bun', hairCol: '#2a1a21', jacket: '#8a6b3a', money: 640 });
+  ev.look = { ...ev.look, hair: 'bun', hairCol: '#2a1a21', skin: '#c68a62', eyes: '#6b3a1a', jacket: '#8a6b3a', shirt: '#fcf3df', pants: '#2a1a21', outfit: 'casual', hat: 'none', glasses: 'none', beard: 'none', mouth: 'smile', brows: 'thin', h: 1, wide: 1, f: true };
   ev.tr = { extra: .55, agree: .6, consc: .7, open: .85, neuro: .45, ambition: .75, impulse: .4, empathy: .7 };
   ev.job = null; ev.role = 'Freelance Journalist'; ev.level = 4; ev.cred = 52; ev.xp = 40;
   const h3b = take(h => h.b.name === 'Riverside Apts' && h.unit && h.unit.label === '#3B'); place(ev, h3b, [ev]); people.push(ev);
@@ -810,12 +882,13 @@ function genPeople(sim) {
     D.JOBS[kind].forEach(([role, wage], idx) => {
       let who = people.find(p => p.role === role && p.cast && !p.job && CAST.find(c => c.name === p.name)?.role[0] === kind);
       if (!who) {
+        if (!['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor'].includes(role) && rng.chance(0.28)) return;           // left open: a vacancy
         const pool = people.filter(p => !p.job && !p.isPlayer && !p.cast && p.age >= 19 && p.age < 66 && !used.has(p.id));
         if (!pool.length) return;
         who = rng.pick(pool);
         who.role = role;
       }
-      who.job = { bid: b.id, role, wage, shift: shiftFor(kind, role, idx) }; used.add(who.id);
+      who.job = { bid: b.id, slot: idx, role, wage, shift: shiftFor(kind, role, idx) }; used.add(who.id);
     });
   }
   // outfits say what a person does
@@ -835,7 +908,7 @@ function genPeople(sim) {
     else if (p.age >= 66) o = 'senior';
     else if (L.f && sim.rng.chance(0.38)) o = 'dress';
     else if (!L.f && sim.rng.chance(0.3)) o = 'hoodie';
-    L.outfit = o; if (!p.isPlayer && sim.rng.chance(0.14)) p.glasses = true;
+    L.outfit = o;
   }
   for (const p of people) {
     if (p.age >= 66) p.role = 'Retired'; else if (!p.job && !p.isPlayer) p.role = p.age < 6 ? 'Toddler' : p.age < 18 ? 'Student' : 'Between jobs';
@@ -873,6 +946,7 @@ function genPeople(sim) {
 }
 
 // ---- social.js ----
+
 
 // ---------- facts and knowledge ----------
 function newFact(sim, o) {
@@ -997,15 +1071,21 @@ function converse(sim, a, b, topic, o = {}) {
       res.eff.success = ok; res.eff.p = p;
       if (ok) {
         say(a.id, rng.pick(LINES.flirt.yes)); say(b.id, 'Yes. I would like that. Quietly, for now.');
-        rab.state = rba.state = 'dating'; a.partner = b.id; b.partner = a.id; rab.aff = clamp(rab.aff + 10); rba.aff = clamp(rba.aff + 10); rab.attr = clamp(rab.attr + 12); rba.attr = clamp(rba.attr + 12);
-        val = 0.9; sim.stats.romances++;
-        const pa = partnerOf(sim, a) !== b ? null : null; // (partner overwritten above)
-        const f = newFact(sim, { kind: 'romance', subjects: [a.id, b.id], place: where, sev: 1 });
-        for (const w of [a, b]) learn(sim, w, f, 0.97, w.id, { direct: true });
-        for (const w of witnesses()) if (rng.chance(0.55)) learn(sim, w, f, 0.78, null, { direct: true });
+        const pa0 = partnerOf(sim, a), pb0 = partnerOf(sim, b);
+        rab.aff = clamp(rab.aff + 10); rba.aff = clamp(rba.aff + 10); rab.attr = clamp(rab.attr + 12); rba.attr = clamp(rba.attr + 12);
+        if ((pa0 && pa0 !== b) || (pb0 && pb0 !== a)) {           // someone is already taken: a secret, until it is not
+          const cheater = pa0 && pa0 !== b ? a : b; cheat(sim, cheater, cheater === a ? b : a, witnesses());
+          val = 0.5; text = `${first(a.name)} and ${first(b.name)} were a little too close`;
+          if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} share a secret. It may not stay one.`, [a.id, b.id], true);
+        } else {
+          makeCouple(sim, a, b, 'dating'); val = 0.9;
+          const f = newFact(sim, { kind: 'romance', subjects: [a.id, b.id], place: where, sev: 1 });
+          for (const w of [a, b]) learn(sim, w, f, 0.97, w.id, { direct: true });
+          for (const w of witnesses()) if (rng.chance(0.55)) learn(sim, w, f, 0.78, null, { direct: true });
+          text = `${first(a.name)} and ${first(b.name)} started seeing each other`;
+          if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are seeing each other.`, [a.id, b.id], true);
+        }
         a.bubble = { k: 'heart', until: sim.t + 40 }; b.bubble = { k: 'heart', until: sim.t + 40 };
-        text = `${first(a.name)} and ${first(b.name)} started seeing each other`;
-        if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are seeing each other.`, [a.id, b.id], true);
       } else {
         say(a.id, rng.pick(LINES.flirt.yes)); say(b.id, rng.pick(LINES.flirt.no));
         rab.aff = clamp(rab.aff - 1.5); rab.attr = clamp(rab.attr - 4); val = -0.35; text = `${first(a.name)} was turned down by ${first(b.name)}`;
@@ -1149,7 +1229,279 @@ function dailyNews(sim) {
   log(sim, 'news', `Morning edition of the Ledger: ${heads.join('; ')}.`, [], true);
 }
 
+// ---- career.js ----
+
+
+
+// Skills, vacancies, applications, shifts, performance, promotion, quitting, and a job market that moves without the player.
+const SKILLS = [['writing', 'Writing'], ['social', 'People'], ['tech', 'Tech'], ['service', 'Service'], ['trades', 'Trades'], ['management', 'Management']];
+const JOB_REQ = { Waiter: ['service', 0], Cook: ['service', 20], Manager: ['management', 40], Clerk: ['service', 10], Cashier: ['service', 10], Barista: ['service', 12], Baker: ['trades', 15], Assistant: ['service', 5], Reporter: ['writing', 40], Teacher: ['management', 30], Nurse: ['service', 35], Officer: ['trades', 30], Worker: ['trades', 8], Foreman: ['management', 45], Bartender: ['social', 25] };
+const KEY = new Set(['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor']);
+const PROMOTE = { Waiter: 'Cook', Cook: 'Manager', Clerk: 'Senior Clerk', 'Senior Clerk': 'Manager', Cashier: 'Senior Cashier', 'Senior Cashier': 'Manager', Barista: 'Senior Barista', 'Senior Barista': 'Manager', Baker: 'Head Baker', Assistant: 'Baker', Bartender: 'Head Bartender', Worker: 'Senior Worker', 'Senior Worker': 'Foreman', Reporter: 'Senior Reporter', Teacher: 'Senior Teacher', Nurse: 'Senior Nurse', Officer: 'Sergeant' };
+const skillFor = role => JOB_REQ[role.replace(/^(Senior|Head) /, '')] || ['service', 0];
+
+function slotsOf(sim) {
+  const out = [];
+  for (const b of sim.world.bldgs) {
+    const list = JOBS[b.kind]; if (!list) continue;
+    list.forEach(([role, wage], slot) => {
+      const holder = sim.npcs.find(n => n.job && n.job.bid === b.id && n.job.slot === slot);
+      out.push({ bid: b.id, slot, role, wage, holder: holder ? holder.id : null, shift: shiftFor(b.kind, role, slot) });
+    });
+  }
+  return out;
+}
+const vacancies = sim => slotsOf(sim).filter(s => s.holder == null && !KEY.has(s.role));
+function odds(sim, s) {
+  const p = sim.player, [sk, min] = JOB_REQ[s.role] || ['service', 0], fit = clamp(((p.skills[sk] || 0) - min + 25) / 50, 0, 1);
+  const boss = sim.npcs.find(n => n.job && n.job.bid === s.bid && (KEY.has(n.job.role) || n.job.role === 'Manager')), aff = boss && boss.rel[p.id] ? boss.rel[p.id].aff : 0;
+  return clamp(0.15 + 0.55 * fit + (p.cred - 50) / 400 + aff / 300, 0.05, 0.92);
+}
+
+function applyJob(sim, bid, slot) {
+  const p = sim.player;
+  if (p.job) return { ok: false, text: `You already work as ${p.job.role} at ${bname(sim, p.job.bid)}. Quit first.` };
+  if (p.apps.some(a => a.bid === bid && a.slot === slot)) return { ok: false, text: 'You already applied for that one.' };
+  const s = slotsOf(sim).find(x => x.bid === bid && x.slot === slot); if (!s || s.holder != null) return { ok: false, text: 'That position is no longer open.' };
+  const o = odds(sim, s), next = (Math.floor(sim.t / DAY) + 1) * DAY + 11 * 60;
+  p.apps.push({ bid, slot, role: s.role, odds: o, t: next }); sim.pending.push({ t: next, kind: 'hire', bid, slot });
+  log(sim, 'job', `You applied for ${s.role} at ${bname(sim, bid)} (about ${Math.round(o * 100)}% odds). They will call tomorrow.`, [], true);
+  return { ok: true, text: `Applied for ${s.role} at ${bname(sim, bid)}.` };
+}
+function resolveHire(sim, pend) {
+  const p = sim.player, app = p.apps.find(a => a.bid === pend.bid && a.slot === pend.slot); if (!app) return;
+  p.apps.splice(p.apps.indexOf(app), 1);
+  const s = slotsOf(sim).find(x => x.bid === pend.bid && x.slot === pend.slot);
+  if (p.job || !s || s.holder != null) { log(sim, 'job', `${bname(sim, pend.bid)} filled the ${app.role} position.`, [], true); return; }
+  if (sim.rng.chance(app.odds)) {
+    p.job = { bid: s.bid, slot: s.slot, role: s.role, wage: s.wage, shift: s.shift, perf: 55, shifts: 0, strikes: 0, doneDay: -1, since: sim.t };
+    log(sim, 'job', `You got the job: ${s.role} at ${bname(sim, s.bid)}, $${s.wage}/h, shift ${fmtH(s.shift[0])} to ${fmtH(s.shift[1])}.`, [], true);
+    sim.alerts.push({ kind: 'hired', text: `${bname(sim, s.bid)} offers you the ${s.role} position: $${s.wage} an hour, ${fmtH(s.shift[0])} to ${fmtH(s.shift[1])}. Go to work, open the Career tab and press Start shift.` });
+  } else {
+    const [sk, min] = JOB_REQ[app.role] || ['service', 0];
+    log(sim, 'job', `${bname(sim, pend.bid)} went with someone else for ${app.role}.${(p.skills[sk] || 0) < min ? ` They wanted ${sk} ${min}+; you have ${Math.round(p.skills[sk] || 0)}.` : ''}`, [], true);
+  }
+}
+const fmtH = h => `${Math.floor(h) % 24}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+
+function canStartShift(sim) {
+  const p = sim.player, j = p.job; if (!j) return 'You have no job.';
+  if (p.in !== j.bid) return `Go to ${bname(sim, j.bid)} first.`;
+  const k = sim.kinds[sim.world.bldgs[j.bid].kind], h = hourOf(sim.t);
+  if (!k.days.includes(dowOf(sim.t))) return 'They are closed today.';
+  if (h < j.shift[0] - 0.5 || h >= j.shift[1] - 0.5) return `Your shift is ${fmtH(j.shift[0])} to ${fmtH(j.shift[1])}.`;
+  if (j.doneDay === dayOf(sim.t)) return 'You already did today\'s shift.';
+  if (p.needs.energy < 15) return 'You are too tired to work.';
+  return null;
+}
+function startShift(sim) {
+  const p = sim.player, why = canStartShift(sim); if (why) return { ok: false, text: why };
+  const j = p.job, end = Math.floor(sim.t / DAY) * DAY + Math.round(j.shift[1] * 60);
+  p.act = 'work'; p.st = 'doing'; p.actStart = sim.t; p.until = Math.max(sim.t + 30, Math.min(end, sim.t + 600)); p.shiftOn = true; p.path = []; p.ipath = [];
+  log(sim, 'job', `You clock in as ${j.role}.`, [], true);
+  return { ok: true, text: `Shift started. It runs until ${fmtH(j.shift[1])}.` };
+}
+function finishShift(sim, n) {
+  const j = n.job; n.shiftOn = false; if (!j) return;
+  const hours = (sim.t - n.actStart) / 60, [sk, min] = skillFor(j.role), fit = clamp(((n.skills[sk] || 0) - min + 25) / 50, 0, 1);
+  j.perf = clamp(j.perf + (fit - 0.45) * 9 + sim.rng.range(-3, 5)); j.doneDay = dayOf(sim.t - 1); j.shifts++;
+  const pay = Math.round(j.wage * hours * (0.7 + 0.3 * j.perf / 100)); n.money += pay;
+  n.skills[sk] = Math.min(100, (n.skills[sk] || 0) + 1.4); n.xp += 2;
+  for (const c of sim.npcs) if (c.in === n.in && c !== n && c.job && c.job.bid === j.bid) { const r = rel(n, c); r.fam = Math.min(100, r.fam + 2); r.aff = clamp(r.aff + 1, -100, 100); }
+  let text = `Shift done: +$${pay} (${hours.toFixed(1)} h, performance ${Math.round(j.perf)}).`;
+  if (j.shifts % 5 === 0 && j.perf >= 62) {
+    const nr = PROMOTE[j.role];
+    if (nr) { j.role = nr; j.wage = Math.round(j.wage * 1.18 * 10) / 10; text += ` Promoted to ${nr}: $${j.wage}/h.`; sim.alerts.push({ kind: 'promo', text: `Your manager at ${bname(sim, j.bid)} promotes you to ${nr}. New wage: $${j.wage} an hour.` }); }
+    else { j.wage = Math.round(j.wage * 1.08 * 10) / 10; text += ` Raise: $${j.wage}/h.`; }
+  }
+  log(sim, 'job', text, [], true);
+}
+function abandonShift(sim, n) {
+  if (!n.shiftOn) return; n.shiftOn = false; const j = n.job; if (!j) return;
+  j.strikes++; j.perf = clamp(j.perf - 10); log(sim, 'job', `You walked out mid-shift. Strike ${j.strikes} of 3.`, [], true);
+  if (j.strikes >= 3) fire(sim, n);
+}
+function fire(sim, n) { const j = n.job; log(sim, 'job', `${bname(sim, j.bid)} lets you go.`, [], true); sim.alerts.push({ kind: 'fired', text: `${bname(sim, j.bid)} has let you go after three strikes. Your credibility took a hit.` }); n.cred = clamp(n.cred - 6); n.job = null; }
+function quitJob(sim) { const p = sim.player; if (!p.job) return { ok: false, text: 'You have no job.' }; log(sim, 'job', `You quit your job as ${p.job.role} at ${bname(sim, p.job.bid)}.`, [], true); p.job = null; return { ok: true, text: 'You quit.' }; }
+
+function study(sim, skill) {
+  const p = sim.player, school = sim.world.bldgs[p.in] && sim.world.bldgs[p.in].kind === 'school', home = p.in != null && sim.world.bldgs[p.in] === p.home;
+  if (!school && !home) return { ok: false, text: 'Study at home (free, slow) or at the school (a $30 class, fast).' };
+  if (p.needs.energy < 20) return { ok: false, text: 'Too tired to study.' };
+  const gain = school ? 7 : 2; if (school) { if (p.money < 30) return { ok: false, text: 'The class costs $30.' }; p.money -= 30; }
+  p.skills[skill] = Math.min(100, (p.skills[skill] || 0) + gain); p.act = 'study'; p.st = 'doing'; p.actStart = sim.t; p.until = sim.t + 120; p.needs.energy -= 8; p.xp += 1;
+  log(sim, 'job', `You study ${skill} for two hours: +${gain}.`, [], true);
+  return { ok: true, text: `+${gain} ${skill}` };
+}
+
+// The job market moves without the player: people quit, the unemployed get hired.
+function dailyJobs(sim) {
+  const rng = sim.rng, p = sim.player;
+  for (const n of sim.npcs) if (!n.isPlayer && !n.cast && n.job && !KEY.has(n.job.role) && rng.chance(0.012)) { n.job = null; n.role = 'Between jobs'; sim.stats.quits = (sim.stats.quits || 0) + 1; }
+  for (const s of vacancies(sim)) {
+    if (!rng.chance(0.3)) continue;
+    if (p.apps.some(a => a.bid === s.bid && a.slot === s.slot)) continue;       // the player's application is pending: leave it
+    const pool = sim.npcs.filter(n => !n.isPlayer && !n.job && n.age >= 19 && n.age < 66 && n.role === 'Between jobs'); if (!pool.length) continue;
+    const n = rng.pick(pool); n.job = { bid: s.bid, slot: s.slot, role: s.role, wage: s.wage, shift: s.shift }; n.role = s.role; sim.stats.hires = (sim.stats.hires || 0) + 1;
+  }
+  // missed shifts
+  const j = p.job;
+  if (j && sim.t > j.since + DAY) {
+    const y = dayOf(sim.t) - 1, b = sim.world.bldgs[j.bid], k = sim.kinds[b.kind], dowY = (y + 1) % 7;
+    if (k.days.includes(dowY) && j.doneDay !== y) { j.strikes++; j.perf = clamp(j.perf - 8); log(sim, 'job', `You missed your shift at ${bname(sim, j.bid)}. Strike ${j.strikes} of 3.`, [], true); if (j.strikes >= 3) fire(sim, p); }
+  }
+}
+
+// ---- romance.js ----
+
+
+
+// Romance as a stage ladder with a record per couple: dating -> official -> engaged -> married, and the ways down: neglect, jealousy, breakup.
+const STAGES = ['dating', 'official', 'engaged', 'married'];
+const STAGE_LABEL = { dating: 'Dating', official: 'Official', engaged: 'Engaged', married: 'Married' };
+const key = (a, b) => (a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id);
+const coupleOf = (sim, a, b) => sim.couples[key(a, b)] || null;
+const partnerNow = (sim, n) => { for (const k in sim.couples) { const c = sim.couples[k]; if (c.a === n.id || c.b === n.id) return sim.byId[c.a === n.id ? c.b : c.a]; } return null; };
+const couplesOf = (sim, n) => Object.values(sim.couples).filter(c => c.a === n.id || c.b === n.id);
+
+function makeCouple(sim, a, b, stage = 'dating', quiet = false) {
+  const c = sim.couples[key(a, b)] = { a: Math.min(a.id, b.id), b: Math.max(a.id, b.id), stage, since: sim.t, stageSince: sim.t, dates: 0, lastGift: -1e9, lastAff: -1e9 };
+  for (const [x, y] of [[a, b], [b, a]]) { const r = rel(x, y); r.state = stage === 'married' ? 'married' : 'dating'; r.attr = Math.max(r.attr, 50); if (stage === 'married') x.spouse = y.id; x.partner = y.id; }
+  if (!quiet) sim.stats.romances++;
+  return c;
+}
+function breakUp(sim, a, b, why = 'split', by = null) {
+  const k = key(a, b), c = sim.couples[k]; if (!c) return;
+  const was = c.stage; delete sim.couples[k];
+  for (const [x, y] of [[a, b], [b, a]]) { const r = rel(x, y); r.state = 'acquaintance'; r.aff = clamp(r.aff - (by === y.id ? 30 : 18), -100, 100); r.attr = Math.max(0, r.attr - 30); if (x.partner === y.id) x.partner = null; if (x.spouse === y.id) x.spouse = null; remember(sim, x, { kind: 'breakup', with: y.id, place: null, val: -0.9, sig: 1, text: `${was === 'married' ? 'Divorced' : 'Split up with'} ${nm(sim, y.id)}${why !== 'split' ? ` (${why})` : ''}` }); }
+  const f = newFact(sim, { kind: 'breakup', subjects: [a.id, b.id], sev: was === 'married' ? 2 : 1, public: was === 'married' || was === 'engaged' });
+  for (const x of [a, b]) learn(sim, x, f, 0.97, null, { direct: true });
+  sim.stats.breakups = (sim.stats.breakups || 0) + 1;
+  if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are no longer together.`, [a.id, b.id], true);
+  return f;
+}
+
+// ---- NPC and neglect progression, once a day ----
+function dailyRomance(sim) {
+  const rng = sim.rng;
+  for (const k of Object.keys(sim.couples)) {
+    const c = sim.couples[k], a = sim.byId[c.a], b = sim.byId[c.b]; if (!a || !b) continue;
+    const ra = rel(a, b), rb = rel(b, a), days = (sim.t - c.stageSince) / DAY, withPlayer = a.isPlayer || b.isPlayer;
+    const aff = (ra.aff + rb.aff) / 2;
+    if (withPlayer) {
+      const npc = a.isPlayer ? b : a, r = rel(npc, a.isPlayer ? a : b), gap = (sim.t - Math.max(ra.last, rb.last)) / DAY;
+      if (gap > 3 && c.stage !== 'married') { r.aff = clamp(r.aff - 2); rel(a.isPlayer ? a : b, npc).aff = clamp(rel(a.isPlayer ? a : b, npc).aff - 1); if (Math.floor(gap) === 4) log(sim, 'romance', `${first(npc.name)} has not heard from you in days.`, [npc.id], true); }
+      if (r.aff < 18 && c.stage !== 'married') { breakUp(sim, a, b, 'neglect', npc.id); sim.alerts.push({ kind: 'breakup', text: `${npc.name} ends things. "I feel like I'm dating a story you haven't written yet."` }); }
+      continue;
+    }
+    if (c.stage === 'dating' && aff > 60 && days >= 3 && rng.chance(0.25)) { c.stage = 'official'; c.stageSince = sim.t; }
+    else if (c.stage === 'official' && aff > 72 && days >= 8 && rng.chance(0.1)) { c.stage = 'engaged'; c.stageSince = sim.t; const f = newFact(sim, { kind: 'engaged', subjects: [a.id, b.id], sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); a.bubble = b.bubble = { k: 'ring', until: sim.t + 120 }; }
+    else if (c.stage === 'engaged' && days >= 4 && rng.chance(0.2)) { c.stage = 'married'; c.stageSince = sim.t; a.spouse = b.id; b.spouse = a.id; ra.state = rb.state = 'married'; const hall = sim.world.bldgs.find(x => x.kind === 'hall'); const f = newFact(sim, { kind: 'wedding', subjects: [a.id, b.id], place: hall && hall.id, sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); sim.stats.weddings = (sim.stats.weddings || 0) + 1; for (const g of sim.npcs) { const rr = g.rel[a.id]; if (rr && rr.aff > 35 && !g.isPlayer) remember(sim, g, { kind: 'wedding', with: a.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Went to ${nm(sim, a.id)}'s wedding` }); } }
+    else if (c.stage !== 'married' && (aff < 22 || (c.stage === 'dating' && rng.chance(0.006)))) breakUp(sim, a, b, 'drifted apart');
+    else if (c.stage === 'married' && aff < 8 && rng.chance(0.05)) breakUp(sim, a, b, 'divorce');
+    // couples keep each other company: affinity drifts up when both are content
+    if (aff < 90 && (a.mood + b.mood) / 2 > 55) { ra.aff = clamp(ra.aff + 0.3); rb.aff = clamp(rb.aff + 0.3); }
+  }
+}
+
+// ---- cheating: kept secret until someone finds out ----
+function cheat(sim, a, b, witnesses) {
+  const pa = partnerNow(sim, a), f = newFact(sim, { kind: 'cheating', subjects: [a.id, b.id, pa.id], sev: 2 });
+  for (const w of [a, b]) learn(sim, w, f, 0.99, null, { direct: true });
+  for (const w of witnesses) if (sim.rng.chance(0.6)) learn(sim, w, f, 0.78, null, { direct: true });
+  sim.pending.push({ t: sim.t + sim.rng.int(1, 3) * DAY, kind: 'discover', fact: f.id, betrayed: pa.id, culprit: a.id });
+  return f;
+}
+function discover(sim, p) {
+  const betrayed = sim.byId[p.betrayed], culprit = sim.byId[p.culprit], f = sim.facts[p.fact], c = coupleOf(sim, betrayed, culprit); if (!c) return;
+  learn(sim, betrayed, f, 0.95, null, { direct: false });
+  const r = rel(betrayed, culprit); r.aff = clamp(r.aff - 30); r.trust = clamp(r.trust - 35);
+  if (culprit.isPlayer) sim.alerts.push({ kind: 'cheat', text: `${betrayed.name} found out about ${nm(sim, f.subjects[1])}. "I would rather have heard it from you."` });
+  if (c.stage !== 'married' ? sim.rng.chance(0.75) : sim.rng.chance(0.35)) breakUp(sim, betrayed, culprit, 'cheating', betrayed.id);
+}
+
+// ---- the player's verbs ----
+const R = (lines, eff = {}, extra = {}) => ({ topic: 'romance', lines, eff, learned: [], text: '', ...extra });
+function date(sim, p, n, venueId) {
+  const r = rel(p, n), rb = rel(n, p), partner = partnerNow(sim, n), mine = partnerNow(sim, p);
+  if (n.age < 18) return R([{ who: n.id, text: 'I am not old enough for that.' }]);
+  if (partner && partner !== p) return R([{ who: p.id, text: 'Would you like to get dinner some time?' }, { who: n.id, text: `I'm seeing ${first(partner.name)}. Sorry.` }]);
+  if (rb.attr < 25 || rb.aff < 12) return R([{ who: p.id, text: 'Would you like to do something, just us?' }, { who: n.id, text: 'I like you fine. I am just not feeling it yet.' }], { declined: true });
+  const venue = venueId === 'cafe' ? sim.world.bldgs.find(b => b.kind === 'cafe') : venueId === 'diner' ? sim.world.bldgs.find(b => b.kind === 'diner') : null, cost = venue ? (venueId === 'diner' ? 24 : 12) : 0;
+  if (venue && !isOpen(sim, venue, sim.t + 10)) return R([{ who: n.id, text: `${bname(sim, venue.id)} is closed. Somewhere else?` }], { declined: true });
+  if (p.money < cost) return R([{ who: p.id, text: 'I am a bit short this week...' }], { declined: true });
+  const first1 = !coupleOf(sim, p, n);
+  if (first1 && !sim.rng.chance(clamp((rb.aff + rb.attr) / 130 + 0.15, 0.1, 0.95))) { r.attr = clamp(r.attr - 3); return R([{ who: p.id, text: 'Dinner? Or a walk, if you prefer.' }, { who: n.id, text: 'Maybe another time.' }], { declined: true }); }
+  p.money -= cost; if (venue && cost) { sim.biz[venue.id].rev += cost; sim.biz[venue.id].today += cost; }
+  let c = coupleOf(sim, p, n); let cheating = false;
+  if (!c) { if (mine) { cheating = true; } else c = makeCouple(sim, p, n, 'dating'); }
+  if (cheating) cheat(sim, p, n, sim.npcs.filter(x => x.in === n.in && x !== p && x !== n)); else c.dates++;
+  const d = 6 + sim.rng.range(0, 5); for (const [x, y] of [[r, rb], [rb, r]]) { x.aff = clamp(x.aff + d); x.attr = clamp(x.attr + 7); x.fam = Math.min(100, x.fam + 6); }
+  p.needs.fun = clamp(p.needs.fun + 25); n.needs.fun = clamp(n.needs.fun + 25); p.needs.social = clamp(p.needs.social + 20); n.needs.social = clamp(n.needs.social + 20);
+  p.until = sim.t + 90; n.until = Math.max(n.until, sim.t + 90); n.st = 'doing'; n.act = 'chat'; n.plan = []; n.pi = 0; p.bubble = n.bubble = { k: 'heart', until: sim.t + 60 };
+  remember(sim, n, { kind: 'date', with: p.id, place: venue && venue.id, val: 0.8, sig: 0.8, text: `A date with ${p.name}` });
+  log(sim, 'romance', `You and ${first(n.name)} spend the evening ${venue ? 'at ' + bname(sim, venue.id) : 'walking by the river'}.${cheating ? ' (Someone may talk.)' : ''}`, [n.id], true);
+  return R([{ who: p.id, text: 'I had a really good time.' }, { who: n.id, text: cheating ? 'So did I. This stays between us?' : sim.rng.pick(['Me too. Do it again soon?', 'You are easy to talk to. I like that.', 'Walk me home next time.']) }], { aff: d, cost, where: venue ? bname(sim, venue.id) : 'a walk', dates: c ? c.dates : 0, cheating });
+}
+function gift(sim, p, n) {
+  const c = coupleOf(sim, p, n), r = rel(n, p);
+  if (p.money < 20) return R([{ who: p.id, text: 'I wanted to bring you something, but...' }], { declined: true });
+  if (sim.t - ((c && c.lastGift) || -1e9) < 12 * 60) return R([{ who: n.id, text: 'You already spoiled me today.' }]);
+  p.money -= 20; if (c) c.lastGift = sim.t;
+  const liking = 0.5 + 0.5 * (n.tr.open * 0.5 + n.tr.agree * 0.5), d = 3 + liking * 5;
+  r.aff = clamp(r.aff + d); r.trust = clamp(r.trust + 2); rel(p, n).aff = clamp(rel(p, n).aff + 1); n.bubble = { k: 'heart', until: sim.t + 30 };
+  remember(sim, n, { kind: 'gift', with: p.id, place: null, val: 0.5, sig: 0.5, text: `${p.name} brought me a gift` });
+  return R([{ who: p.id, text: 'I saw this and thought of you.' }, { who: n.id, text: liking > 0.8 ? 'That is lovely. How did you know?' : 'Oh! Thank you. You did not have to.' }], { aff: d, cost: 20 });
+}
+function affection(sim, p, n) {
+  const c = coupleOf(sim, p, n); if (!c) return R([{ who: n.id, text: 'Let us take our time.' }], { declined: true });
+  if (sim.t - c.lastAff < 3 * 60) return R([{ who: n.id, text: 'Easy, we only just did.' }]);
+  c.lastAff = sim.t; const r = rel(n, p), r2 = rel(p, n); r.aff = clamp(r.aff + 3); r.attr = clamp(r.attr + 4); r2.attr = clamp(r2.attr + 3); p.needs.social = clamp(p.needs.social + 15); n.needs.social = clamp(n.needs.social + 15);
+  p.bubble = n.bubble = { k: 'heart', until: sim.t + 40 }; return R([{ who: p.id, text: 'Come here.' }, { who: n.id, text: sim.rng.pick(['Mm. Stay a minute.', 'People are looking. I do not mind.']) }], { aff: 3 });
+}
+const NEED = { official: { aff: 55, dates: 2, days: 0 }, propose: { aff: 78, trust: 65, dates: 4, days: 2 }, marry: { days: 1 } };
+function official(sim, p, n) {
+  const c = coupleOf(sim, p, n), r = rel(n, p); if (!c || c.stage !== 'dating') return R([{ who: n.id, text: 'We are not there yet.' }], { declined: true });
+  if (c.dates < NEED.official.dates || r.aff < NEED.official.aff) return R([{ who: p.id, text: 'Should we make this official?' }, { who: n.id, text: 'I want that too, but not yet. A couple more dates.' }], { declined: true, need: `${NEED.official.dates} dates, affinity ${NEED.official.aff}` });
+  c.stage = 'official'; c.stageSince = sim.t; r.aff = clamp(r.aff + 6); n.bubble = p.bubble = { k: 'heart', until: sim.t + 60 };
+  log(sim, 'romance', `You and ${first(n.name)} are official.`, [n.id], true); return R([{ who: p.id, text: 'I do not want to see anyone else. Do you?' }, { who: n.id, text: 'No. Yes. I mean: official. Let us do it.' }], { aff: 6, stage: 'official' });
+}
+function moveIn(sim, p, n) {
+  const c = coupleOf(sim, p, n), r = rel(n, p); if (!c || STAGES.indexOf(c.stage) < 1) return R([{ who: n.id, text: 'Too soon. Ask me when we are official.' }], { declined: true });
+  if (n.home === p.home && n.unit === p.unit) return R([{ who: n.id, text: 'I already live here, silly.' }]);
+  if (r.aff < 70) return R([{ who: n.id, text: 'I need a little more time.' }], { declined: true });
+  n.home = p.home; n.unit = p.unit; n.hh = p.hh = [...new Set([...(p.hh || [p]), n])]; r.aff = clamp(r.aff + 5);
+  log(sim, 'romance', `${first(n.name)} moves in with you.`, [n.id], true); return R([{ who: p.id, text: 'Move in with me?' }, { who: n.id, text: 'I will bring the records.' }], { aff: 5, moved: true });
+}
+function propose(sim, p, n) {
+  const c = coupleOf(sim, p, n), r = rel(n, p); if (!c || c.stage !== 'official') return R([{ who: n.id, text: 'Where is this coming from? We are not even official.' }], { declined: true });
+  const days = (sim.t - c.stageSince) / DAY, N = NEED.propose;
+  if (p.money < 200) return R([{ who: p.id, text: 'I wanted to ask you something, but I need a ring first.' }], { declined: true, need: '$200 for a ring' });
+  if (c.dates < N.dates || r.aff < N.aff || r.trust < N.trust || days < N.days) return R([{ who: p.id, text: 'Will you marry me?' }, { who: n.id, text: 'I love that you asked. But I am not ready.' }], { declined: true, need: `${N.dates} dates, affinity ${N.aff}, trust ${N.trust}, ${N.days} days official` });
+  p.money -= 200; c.stage = 'engaged'; c.stageSince = sim.t; n.bubble = p.bubble = { k: 'ring', until: sim.t + 120 };
+  const f = newFact(sim, { kind: 'engaged', subjects: [p.id, n.id], sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
+  log(sim, 'romance', `${first(n.name)} says yes. You are engaged.`, [n.id], true); return R([{ who: p.id, text: 'Will you marry me?' }, { who: n.id, text: 'Yes. Yes!' }], { aff: 0, cost: 200, stage: 'engaged' });
+}
+function marry(sim, p, n) {
+  const c = coupleOf(sim, p, n); if (!c || c.stage !== 'engaged') return R([{ who: n.id, text: 'We are not engaged.' }], { declined: true });
+  if (p.money < 500) return R([{ who: n.id, text: 'A wedding costs money. Town Hall and a cake: $500.' }], { declined: true, need: '$500 for the wedding' });
+  if ((sim.t - c.stageSince) / DAY < NEED.marry.days) return R([{ who: n.id, text: 'Give me a day to tell people.' }], { declined: true });
+  p.money -= 500; c.stage = 'married'; c.stageSince = sim.t; p.spouse = n.id; n.spouse = p.id; rel(p, n).state = rel(n, p).state = 'married'; rel(n, p).aff = clamp(rel(n, p).aff + 10);
+  const hall = sim.world.bldgs.find(b => b.kind === 'hall'), f = newFact(sim, { kind: 'wedding', subjects: [p.id, n.id], place: hall && hall.id, sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
+  let guests = 0; for (const g of sim.npcs) { if (g.isPlayer || g === n) continue; const a = g.rel[p.id], b = g.rel[n.id]; if ((a && a.aff > 35) || (b && b.aff > 35)) { guests++; g.mood = Math.min(100, g.mood + 8); remember(sim, g, { kind: 'wedding', with: p.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Danced at ${p.name}'s wedding` }); } }
+  n.bubble = p.bubble = { k: 'heart', until: sim.t + 180 }; sim.stats.weddings = (sim.stats.weddings || 0) + 1;
+  sim.alerts.push({ kind: 'wedding', text: `You and ${n.name} are married at Town Hall. ${guests} guests came. It will be in tomorrow's Ledger.` });
+  log(sim, 'romance', `You married ${n.name}.`, [n.id], true); return R([{ who: p.id, text: 'I do.' }, { who: n.id, text: 'I do. Obviously.' }], { cost: 500, stage: 'married', guests });
+}
+function breakup(sim, p, n) {
+  const c = coupleOf(sim, p, n); if (!c) return R([{ who: n.id, text: 'We were not together.' }]);
+  breakUp(sim, p, n, 'split', p.id); return R([{ who: p.id, text: 'I think we should stop.' }, { who: n.id, text: 'I... okay. I will remember you were kind about it.' }], { aff: -30, stage: 'ended' });
+}
+function initCouples(sim) { for (const n of sim.npcs) if (n.spouse != null && n.id < n.spouse && !coupleOf(sim, n, sim.byId[n.spouse])) makeCouple(sim, n, sim.byId[n.spouse], 'married', true); for (const n of sim.npcs) if (n.partner != null && n.spouse == null && n.id < n.partner && !coupleOf(sim, n, sim.byId[n.partner])) makeCouple(sim, n, sim.byId[n.partner], 'official', true); }
+
 // ---- sim.js ----
+
+
 
 
 
@@ -1164,12 +1516,12 @@ const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 function createSim(seed = 1842, opts = {}) {
   const size = opts.size || 'small';
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
-    results: [], nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
+    results: [], couples: {}, nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
   sim.size = size; sim.world = genWorld(seed, size);
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
-  genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false;
+  genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  seedSecrets(sim);
+  seedSecrets(sim); initCouples(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -1204,7 +1556,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) hourly(sim, h);
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; }
+  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -1225,7 +1577,7 @@ function playerTick(sim, n) {
   interiorStep(sim); pendingTick(sim);
   if (n.arrested) { if (sim.t >= n.arrested) release(sim, n); return; }
   if (n.st === 'moving') moveStep(sim, n);
-  else if (n.st === 'doing') { applyAct(sim, n); if (sim.t >= n.until) { n.st = 'idle'; n.act = 'idle'; } }
+  else if (n.st === 'doing') { applyAct(sim, n); if (sim.t >= n.until) { if (n.shiftOn) finishShift(sim, n); n.st = 'idle'; n.act = 'idle'; } }
   if (n.needs.energy <= 0 && n.act !== 'sleep') { n.act = 'sleep'; n.st = 'doing'; n.until = sim.t + 240; log(sim, 'faint', 'You pass out from exhaustion and sleep where you are.', [], true); }
 }
 
@@ -1434,6 +1786,7 @@ function crimeTick(sim) {
 }
 function hourly(sim, h) {
   const rng = sim.rng;
+  for (const p of sim.pending.slice()) if ((p.kind === 'hire' || p.kind === 'discover') && p.t <= sim.t) { sim.pending.splice(sim.pending.indexOf(p), 1); if (p.kind === 'hire') resolveHire(sim, p); else discover(sim, p); }
   for (const p of sim.pending.slice()) if (p.kind === 'follow' && p.t <= sim.t) {
     sim.pending.splice(sim.pending.indexOf(p), 1);
     const f = sim.facts[p.fact], mayor = sim.byId[f.subjects[0]];
@@ -1461,6 +1814,8 @@ function snapshotHash(sim) {
 
 
 
+
+
 const PL = sim => sim.player;
 function colocated(sim, n) {
   const p = PL(sim);
@@ -1471,7 +1826,7 @@ function push(sim, r) { sim.results.push(r); return r; }
 
 // ---- movement ----
 function walkOutdoors(sim, x, y) {
-  const p = PL(sim); p.pending = null;
+  const p = PL(sim); p.pending = null; CR.abandonShift(sim, p);
   if (p.arrested) return false;
   if (p.act === 'sleep') { p.act = 'idle'; p.st = 'idle'; }
   p.st = 'idle'; p.path = []; p.dest = null;
@@ -1488,7 +1843,7 @@ function enterBuilding(sim, bid, then, keep) {
   return goTo(sim, p, b.front.x, b.front.y);
 }
 function exitBuilding(sim) {
-  const p = PL(sim); if (p.in == null) return;
+  const p = PL(sim); if (p.in == null) return; CR.abandonShift(sim, p);
   const b = sim.world.bldgs[p.in]; p.in = null; p.x = p.px = b.front.x + 0.5; p.y = p.py = b.front.y + 0.5; p.st = 'idle'; p.act = 'idle'; p.ipath = [];
 }
 function walkInside(sim, x, y) {
@@ -1595,6 +1950,14 @@ function run(sim, verb, n, arg) {
       else res = { topic: 'ask', lines: [{ who: p.id, text: `Do you know anything about ${factText(sim, f)}?` }, { who: n.id, text: 'No. First I am hearing it.' }], eff: {}, learned: [], text: '' };
       break;
     }
+    case 'date': res = RM.date(sim, p, n, arg === 1 ? 'cafe' : arg === 2 ? 'park' : 'diner'); break;
+    case 'gift': res = RM.gift(sim, p, n); break;
+    case 'affection': res = RM.affection(sim, p, n); break;
+    case 'official': res = RM.official(sim, p, n); break;
+    case 'movein': res = RM.moveIn(sim, p, n); break;
+    case 'propose': res = RM.propose(sim, p, n); break;
+    case 'marry': res = RM.marry(sim, p, n); break;
+    case 'breakup': res = RM.breakup(sim, p, n); break;
     default: res = { lines: [], text: '' };
   }
   res.verb = verb; res.npc = n.id;
@@ -1679,60 +2042,79 @@ function publish(sim, fid, mode) {
   log(sim, 'story', out.text, f.subjects, true);
   return out;
 }
-function setLook(sim, look, name, glasses) {
+function setLook(sim, look, name) {
   const p = PL(sim);
-  p.look = { ...p.look, ...look }; p.glasses = !!glasses;
+  p.look = { ...p.look, ...look };
   if (name && name.trim()) p.name = name.trim().slice(0, 28);
   return { ok: true };
+}
+function jobAction(sim, what, a, b) {
+  if (what === 'apply') return CR.applyJob(sim, a, b);
+  if (what === 'shift') return CR.startShift(sim);
+  if (what === 'quit') return CR.quitJob(sim);
+  if (what === 'study') return CR.study(sim, a);
+  return { ok: false, text: '' };
 }
 function launchDispatch(sim) { const p = PL(sim); if (p.dispatch) return { ok: false, text: 'Already running.' }; if (p.money < 150) return { ok: false, text: 'You need $150 for the hosting, a logo and a domain.' }; p.money -= 150; p.dispatch = true; p.subs = 12; log(sim, 'biz', 'You launch The Maple Dispatch, a newsletter with 12 subscribers (your mother, mostly).', [], true); return { ok: true, text: 'The Maple Dispatch is live with 12 subscribers.' }; }
 
 // ---- draw_people.js ----
 
 
-// Outfits: what a person wears says what they do (role-driven, see people.js outfitFor).
+
+// Outfit presets: flags the renderer understands (colours come from the look itself).
 const OUTFITS = {
   casual: { open: true }, hoodie: { closed: true, hood: true }, dress: { dress: true }, suit: { open: true, tie: true, formal: true }, uniform: { closed: true, badge: true, cap: true },
-  coat: { coat: true }, scrubs: { closed: true, vneck: true }, apron: { apron: true, open: false }, overall: { vest: true }, student: { open: true, pack: true },
+  coat: { coat: true }, scrubs: { closed: true, vneck: true }, apron: { apron: true }, overall: { vest: true }, student: { open: true, pack: true },
   senior: { cardigan: true, open: true }, kid: { closed: true, shorts: true },
 };
+// Hair = a top shape + an optional back mass + an optional extra (tails, buns, dreads...).
+const HAIR_DEF = {
+  short: { top: 'bangs' }, crop: { top: 'side' }, buzz: { top: 'buzz' }, spiky: { top: 'spiky' }, flattop: { top: 'flat' }, slick: { top: 'slick' }, curtains: { top: 'curtains' }, messy: { top: 'messy' },
+  undercut: { top: 'under' }, mullet: { top: 'bangs', back: 'short' }, pixie: { top: 'pixie' }, bob: { top: 'bangs', back: 'bob' }, long: { top: 'bangs', back: 'long' }, xlong: { top: 'bangs', back: 'xlong' },
+  wavy: { top: 'bangs', back: 'long', wavy: 1 }, pony: { top: 'bangs', extra: 'pony' }, hpony: { top: 'bangs', extra: 'hpony' }, twin: { top: 'bangs', extra: 'twin' }, pigtail: { top: 'bangs', extra: 'braids' },
+  bun: { top: 'bangs', extra: 'bun' }, topknot: { top: 'slick', extra: 'bun' }, dbuns: { top: 'bangs', extra: 'dbuns' }, afro: { top: 'afro' }, curls: { top: 'curls' }, dreads: { top: 'bangs', extra: 'dreads' },
+  mohawk: { top: 'mohawk' }, headband: { top: 'bangs', back: 'bob', extra: 'headband' }, bald: { top: 'none' }, crest: { top: 'mohawk' }, cap: { top: 'bangs' },
+};
 
-// Chibi figure after the Style Guide sheet: big head, big glossy eyes, ears, shoes, visible hands, clean dark outline around the union of the parts.
+// Chibi figure after the Style Guide sheet. Feet at (sx, sy). o: { t, moving, selected, hover, flat }. n.face = +-1 (screen side), n.back = facing away from the camera.
 function drawPerson(ctx, view, n, sx, sy, o = {}) {
-  const L = n.look, z = view.zoom * L.h * 1.2, ink = view.ink, t = o.t || 0, flat = !!o.flat;
+  const L = n.look, d = defaultLook(), g = (k) => (L[k] === undefined || L[k] === null ? d[k] : L[k]);
+  const z = view.zoom * L.h * 1.2, ink = view.ink, t = o.t || 0, flat = !!o.flat;
   const moving = !!o.moving, ph = t * 0.016 + n.id * 1.7, step = moving ? Math.sin(ph) : 0;
   const bob = moving ? Math.abs(Math.cos(ph)) * 1.5 * z : Math.sin(t * 0.003 + n.id) * 0.4 * z;
-  const fc = n.face || 1, back = moving && (n.facey || 0) < -0.3, wd = L.wide || 1, y = sy - bob;
-  const OF = OUTFITS[L.outfit || 'casual'] || OUTFITS.casual, jacket = L.jacket, pants = L.pants, skin = L.skin;
-  const shirt = L.shirt || (OF.formal ? '#fffaf0' : shade(jacket, 0.55));
+  const fc = n.face || 1, back = !!n.back || (moving && (n.facey || 0) < -0.3 && n.back !== false), wd = L.wide || 1, y = sy - bob;
+  const OF = OUTFITS[g('outfit')] || OUTFITS.casual, jacket = g('jacket'), pants = g('pants'), skin = g('skin'), hairCol = g('hairCol');
+  const shirt = g('shirt'), HS = HAIR_DEF[g('hair')] || HAIR_DEF.short, bottom = OF.shorts ? 'shorts' : g('bottom'), sleeve = OF.coat || OF.vest || OF.apron ? 'long' : g('sleeve');
   const hipY = y - 12 * z, shY = y - 24 * z, hx = sx, hy = y - 33.5 * z, R = 9 * z;
-  const parts = [];        // [pathFn, fill]
-  const add = (fn, fill) => parts.push([fn, fill]);
-  const details = [];      // drawn after fills, thin ink
+  const parts = [], add = (fn, fill) => parts.push([fn, fill]);
+  const hatId = OF.cap ? 'police' : g('hat'), hatCol = g('hatCol');
   // ---- behind the body ----
-  if (OF.pack) add(() => rr(ctx, sx - 7.4 * z * wd - (fc > 0 ? 1 : -1) * 1.5 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z), '#e0525a');
-  const hairBack = [];
-  switch (L.hair) {
-    case 'long': hairBack.push(() => rr(ctx, hx - R - 1.2 * z, hy - 2 * z, 2 * R + 2.4 * z, 17 * z, 5 * z)); break;
-    case 'bob': hairBack.push(() => rr(ctx, hx - R - 1.2 * z, hy - 2 * z, 2 * R + 2.4 * z, 10.5 * z, 4.5 * z)); break;
-    case 'pony': hairBack.push(() => { ctx.beginPath(); ctx.ellipse(hx - fc * (R + 3 * z), hy + 3 * z, 3.8 * z, 8 * z, 0.5 * fc, 0, 7); }); break;
-    case 'bun': hairBack.push(() => { ctx.beginPath(); ctx.arc(hx, hy - R - 2.5 * z, 4.6 * z, 0, 7); }); break;
-  }
+  if (g('bag') === 'backpack' || OF.pack) add(() => rr(ctx, sx - 7.4 * z * wd - fc * 1.2 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z), L.bagCol || '#e0525a');
   if (OF.hood) add(() => { ctx.beginPath(); ctx.ellipse(hx, shY - 0.5 * z, 8 * z, 3.6 * z, 0, 0, 7); }, shade(jacket, -0.1));
-  for (const h of hairBack) add(h, L.hairCol);
+  if (HS.top === 'afro') add(() => { ctx.beginPath(); ctx.arc(hx, hy - 2.4 * z, R * 1.5, 0, 7); }, hairCol);
+  if (HS.back === 'short') add(() => rr(ctx, hx - R * 0.9, hy + 1 * z, R * 1.8, 8 * z, 3 * z), hairCol);
+  if (HS.back === 'bob') add(() => rr(ctx, hx - R - 1.2 * z, hy - 2 * z, 2 * R + 2.4 * z, 10.5 * z, 4.5 * z), hairCol);
+  if (HS.back === 'long') add(() => rr(ctx, hx - R - 1.2 * z, hy - 2 * z, 2 * R + 2.4 * z, 17 * z, 5 * z), hairCol);
+  if (HS.back === 'xlong') add(() => rr(ctx, hx - R - 1.6 * z, hy - 2 * z, 2 * R + 3.2 * z, 26 * z, 6 * z), hairCol);
+  if (HS.extra === 'pony') add(() => { ctx.beginPath(); ctx.ellipse(hx - fc * (R + 3 * z), hy + 3 * z, 3.8 * z, 8 * z, 0.5 * fc, 0, 7); }, hairCol);
+  if (HS.extra === 'hpony') add(() => { ctx.beginPath(); ctx.ellipse(hx - fc * (R * 0.6), hy - R - 3 * z, 3.6 * z, 9 * z, -0.9 * fc, 0, 7); }, hairCol);
+  if (HS.extra === 'twin') for (const s of [-1, 1]) add(() => { ctx.beginPath(); ctx.ellipse(hx + s * (R + 3.2 * z), hy + 5 * z, 3.6 * z, 9 * z, -0.12 * s, 0, 7); }, hairCol);
+  if (HS.extra === 'braids') for (const s of [-1, 1]) for (let k = 0; k < 4; k++) add(() => { ctx.beginPath(); ctx.ellipse(hx + s * (R + 2.2 * z + k * 0.4 * z), hy + (3 + k * 4) * z, 2.6 * z, 2.6 * z, 0, 0, 7); }, k % 2 ? shade(hairCol, -0.15) : hairCol);
+  if (HS.extra === 'dreads') for (let k = -3; k <= 3; k++) add(() => rr(ctx, hx + k * 2.7 * z - 1.2 * z, hy + 1 * z, 2.6 * z, (10 + Math.abs(k) * 1.5) * z, 1.3 * z), k % 2 ? shade(hairCol, -0.12) : hairCol);
   // ---- legs and shoes ----
-  const shoes = OF.formal ? '#3a2a2a' : OF.uniform ? '#1f2230' : shade(pants, -0.35);
+  const shoeCol = OF.formal ? '#3a2a2a' : OF.uniform ? '#1f2230' : g('shoeCol'), sh = g('shoeStyle'), shHt = sh === 'boots' ? 6 * z : sh === 'heels' ? 3.2 * z : 3.8 * z;
   for (const s of [-1, 1]) {
-    const lx = sx + s * 3.1 * z * wd + s * step * 2.4 * z, lift = Math.max(0, -step * s) * 2.2 * z, legH = OF.shorts ? 4.5 * z : 9.2 * z;
-    if (OF.dress) { add(() => rr(ctx, lx - 2 * z, y - 11 * z - lift * 0.3, 4 * z, 8.4 * z, 1.6 * z), skin); }
-    else if (OF.shorts) { add(() => rr(ctx, lx - 2 * z, y - 7.5 * z - lift * 0.3, 4 * z, 5.4 * z, 1.4 * z), skin); add(() => rr(ctx, lx - 2.8 * z, hipY - 1 * z, 5.6 * z, legH, 1.8 * z), pants); }
-    else add(() => rr(ctx, lx - 2.6 * z, hipY - 1 * z - lift * 0.2, 5.2 * z, 10.2 * z, 2 * z), s < 0 ? shade(pants, -0.1) : pants);
-    add(() => rr(ctx, lx - 3.2 * z + fc * 0.7 * z, y - 3.6 * z - lift, 6.6 * z, 3.8 * z, 1.8 * z), shoes);
+    const lx = sx + s * 3.1 * z * wd + s * step * 2.4 * z, lift = Math.max(0, -step * s) * 2.2 * z;
+    if (OF.dress || bottom === 'skirt') add(() => rr(ctx, lx - 2 * z, y - 11 * z - lift * 0.3, 4 * z, 8.4 * z, 1.6 * z), skin);
+    else if (bottom === 'shorts') { add(() => rr(ctx, lx - 2 * z, y - 7.5 * z - lift * 0.3, 4 * z, 5.4 * z, 1.4 * z), skin); add(() => rr(ctx, lx - 2.8 * z, hipY - 1 * z, 5.6 * z, 4.5 * z, 1.8 * z), pants); }
+    else add(() => rr(ctx, lx - (bottom === 'joggers' ? 2.9 : 2.6) * z, hipY - 1 * z - lift * 0.2, (bottom === 'joggers' ? 5.8 : 5.2) * z, 10.2 * z, 2 * z), s < 0 ? shade(pants, -0.1) : pants);
+    add(() => rr(ctx, lx - 3.2 * z + fc * 0.7 * z, y - shHt - lift, 6.6 * z, shHt + 0.2 * z, 1.8 * z), shoeCol);
   }
   // ---- torso ----
-  const tw = 6.3 * z * wd;
+  const tw = 6.3 * z * wd, bodyFill = OF.dress ? jacket : (OF.vest || OF.apron) ? shirt : (OF.closed || OF.coat) ? jacket : shirt;
   if (OF.dress) add(() => { ctx.beginPath(); ctx.moveTo(sx - tw, shY + 4 * z); ctx.lineTo(sx + tw, shY + 4 * z); ctx.lineTo(sx + tw * 1.28, y - 7 * z); ctx.lineTo(sx - tw * 1.28, y - 7 * z); ctx.closePath(); }, jacket);
-  add(() => rr(ctx, sx - tw, shY, tw * 2, 12.8 * z, 3.2 * z), OF.dress ? jacket : (OF.closed || OF.coat || OF.apron || OF.vest) ? (OF.vest || OF.apron ? shirt : jacket) : shirt);
+  else if (bottom === 'skirt') add(() => { ctx.beginPath(); ctx.moveTo(sx - tw, hipY - 3 * z); ctx.lineTo(sx + tw, hipY - 3 * z); ctx.lineTo(sx + tw * 1.3, hipY + 5 * z); ctx.lineTo(sx - tw * 1.3, hipY + 5 * z); ctx.closePath(); }, pants);
+  add(() => rr(ctx, sx - tw, shY, tw * 2, 12.8 * z, 3.2 * z), bodyFill);
   if (!OF.closed && !OF.dress && !OF.vest && !OF.apron) {
     const ph2 = OF.coat ? 17 * z : 12.4 * z;
     add(() => rr(ctx, sx - tw - 0.4 * z, shY, tw * 0.95, ph2, 2.6 * z), jacket); add(() => rr(ctx, sx + tw * 0.05 + 0.4 * z, shY, tw * 0.95, ph2, 2.6 * z), shade(jacket, -0.08));
@@ -1741,38 +2123,71 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   if (OF.apron) add(() => { ctx.beginPath(); ctx.moveTo(sx - tw * 0.6, shY + 1 * z); ctx.lineTo(sx + tw * 0.6, shY + 1 * z); ctx.lineTo(sx + tw * 0.95, y - 8 * z); ctx.lineTo(sx - tw * 0.95, y - 8 * z); ctx.closePath(); }, jacket);
   // ---- arms and hands ----
   for (const s of [-1, 1]) {
-    const swing = -s * step * 2.6 * z, ax = sx + s * (tw + 1.6 * z), top = shY + 1.2 * z + Math.max(0, swing) * 0.2;
-    const sleeve = OF.apron || OF.vest ? shirt : OF.coat ? jacket : (OF.closed ? jacket : jacket);
-    add(() => rr(ctx, ax - 2.2 * z, top, 4.4 * z, 8.4 * z + swing * 0.3, 2.2 * z), s < 0 ? shade(sleeve, -0.1) : sleeve);
+    const swing = -s * step * 2.6 * z, ax = sx + s * (tw + 1.6 * z), top = shY + 1.2 * z + Math.max(0, swing) * 0.2, sl = OF.apron || OF.vest ? shirt : OF.dress ? skin : jacket;
+    if (sleeve === 'long') add(() => rr(ctx, ax - 2.2 * z, top, 4.4 * z, 8.4 * z + swing * 0.3, 2.2 * z), s < 0 ? shade(sl, -0.1) : sl);
+    else { add(() => rr(ctx, ax - 2 * z, top + 3 * z, 4 * z, 5.6 * z + swing * 0.3, 2 * z), skin); if (sleeve === 'short') add(() => rr(ctx, ax - 2.4 * z, top, 4.8 * z, 3.8 * z, 1.8 * z), s < 0 ? shade(sl, -0.1) : sl); }
     add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, 2.3 * z, 0, 7); }, skin);
   }
+  if (g('bag') === 'shoulder') add(() => rr(ctx, sx + tw * 0.5, hipY - 1 * z, 6 * z, 6 * z, 1.6 * z), L.bagCol || '#8a5a2a');
   // ---- neck, ears, head ----
   add(() => rr(ctx, hx - 2.4 * z, shY - 3 * z, 4.8 * z, 5 * z, 1.5 * z), shade(skin, -0.1));
   for (const s of [-1, 1]) add(() => { ctx.beginPath(); ctx.arc(hx + s * (R - 0.2 * z), hy + 1.4 * z, 2.3 * z, 0, 7); }, skin);
-  add(() => { ctx.beginPath(); ctx.arc(hx, hy, R, 0, 7); }, skin);
-  // ---- hair (front) and hats ----
-  const capShape = (r) => () => { ctx.beginPath(); ctx.arc(hx, hy - 1.3 * z, r * z, Math.PI * 1.0, 0); ctx.closePath(); };
-  const bangs = () => { ctx.beginPath(); ctx.arc(hx, hy - 1.2 * z, R + 1.1 * z, Math.PI, 2 * Math.PI); ctx.lineTo(hx + R * 0.95, hy - 0.3 * z); ctx.lineTo(hx + R * 0.5, hy - 3.8 * z); ctx.lineTo(hx + R * 0.02, hy - 0.8 * z); ctx.lineTo(hx - R * 0.5, hy - 3.9 * z); ctx.lineTo(hx - R * 0.95, hy - 0.3 * z); ctx.closePath(); };
-  const cap = L.hair === 'cap';
-  if (L.hair === 'curls') for (const [a, b, r] of [[-7.5, -3.5, 4.6], [-3.6, -8.6, 4.8], [3.6, -8.6, 4.8], [7.5, -3.5, 4.6], [0, -10.8, 4.4], [-8.6, 2, 3.4], [8.6, 2, 3.4]]) add(() => { ctx.beginPath(); ctx.arc(hx + a * z, hy + b * z, r * z, 0, 7); }, L.hairCol);
-  else if (L.hair === 'crest') { add(capShape(9.2), L.hairCol); add(() => { ctx.beginPath(); ctx.moveTo(hx - 6 * z, hy - 5 * z); ctx.lineTo(hx - 2.5 * z, hy - 13.5 * z); ctx.lineTo(hx + 2.5 * z, hy - 13.5 * z); ctx.lineTo(hx + 6 * z, hy - 5 * z); ctx.closePath(); }, shade(L.hairCol, 0.12)); }
-  else if (L.hair !== 'bald') add(back ? capShape(R / z + 1.4) : bangs, L.hairCol);
-  if (back && ['long', 'bob'].includes(L.hair)) add(() => rr(ctx, hx - R, hy - 1 * z, 2 * R, 9 * z, 4 * z), L.hairCol);
-  if (cap && !OF.cap) { add(() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.2 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, jacket); add(() => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z), shade(jacket, -0.2)); }
-  if (OF.cap) { add(() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.3 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, '#2f4a7a'); add(() => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z), '#1f2230'); }
-  if (L.hat && !cap && !OF.cap && L.hair !== 'crest') { add(() => { ctx.beginPath(); ctx.arc(hx, hy - 1.6 * z, R + 1.5 * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); }, L.hat); add(() => rr(ctx, hx - R - 1.6 * z, hy - 3.6 * z, 2 * R + 3.2 * z, 3.6 * z, 1.6 * z), shade(L.hat, -0.18)); }
+  const fs = g('faceShape');
+  add(() => {
+    ctx.beginPath();
+    if (fs === 'oval') ctx.ellipse(hx, hy, R * 0.93, R * 1.08, 0, 0, 7);
+    else if (fs === 'square') { rr(ctx, hx - R * 0.96, hy - R * 0.97, R * 1.92, R * 1.94, R * 0.5); }
+    else if (fs === 'heart') { ctx.moveTo(hx - R, hy - 0.5 * z); ctx.arc(hx, hy - 0.5 * z, R, Math.PI, 0); ctx.quadraticCurveTo(hx + R * 0.9, hy + R * 0.9, hx, hy + R * 1.1); ctx.quadraticCurveTo(hx - R * 0.9, hy + R * 0.9, hx - R, hy - 0.5 * z); ctx.closePath(); }
+    else ctx.arc(hx, hy, R, 0, 7);
+  }, skin);
+  // ---- hair (front) ----
+  const arcTop = (r, up = 1.3) => { ctx.beginPath(); ctx.arc(hx, hy - up * z, r, Math.PI, 2 * Math.PI); };
+  const zig = (pts) => { for (const [a, b] of pts) ctx.lineTo(hx + a * R, hy + b * z); ctx.closePath(); };
+  const top = HS.top;
+  if (top === 'bangs') add(() => { arcTop(R + 1.1 * z, 1.2); zig([[0.95, -0.3], [0.5, -3.8], [0.02, -0.8], [-0.5, -3.9], [-0.95, -0.3]]); }, hairCol);
+  else if (top === 'side') add(() => { arcTop(R + 1.1 * z, 1.2); ctx.lineTo(hx + R * 0.95, hy - 0.5 * z); ctx.quadraticCurveTo(hx + R * 0.2, hy - 6.5 * z, hx - R * 0.9, hy - 0.8 * z); ctx.closePath(); }, hairCol);
+  else if (top === 'buzz') add(() => { ctx.beginPath(); ctx.arc(hx, hy - 0.4 * z, R + 0.5 * z, Math.PI * 1.06, Math.PI * 1.94); ctx.closePath(); }, shade(hairCol, 0.05));
+  else if (top === 'spiky') add(() => { arcTop(R + 1 * z, 1.2); ctx.closePath(); for (let k = -2; k <= 2; k++) { ctx.moveTo(hx + k * 3.5 * z - 2.2 * z, hy - 8 * z); ctx.lineTo(hx + k * 3.7 * z, hy - 14.5 * z + Math.abs(k) * 1.6 * z); ctx.lineTo(hx + k * 3.5 * z + 2.2 * z, hy - 8 * z); } }, hairCol);
+  else if (top === 'flat') add(() => rr(ctx, hx - R - 0.8 * z, hy - R - 4.5 * z, 2 * R + 1.6 * z, 10 * z, 3 * z), hairCol);
+  else if (top === 'slick') add(() => { arcTop(R + 1 * z, 1.1); ctx.closePath(); }, hairCol);
+  else if (top === 'curtains') add(() => { arcTop(R + 1.1 * z, 1.2); zig([[0.95, 0.6], [0.2, -4.6], [0, -7], [-0.2, -4.6], [-0.95, 0.6]]); }, hairCol);
+  else if (top === 'messy') add(() => { arcTop(R + 1.1 * z, 1.2); ctx.closePath(); for (const [a, b, r] of [[-7, -7, 3], [-2, -11, 3.2], [3.5, -10, 3.4], [7.5, -6, 3]]) { ctx.moveTo(hx + a * z + r * z, hy + b * z); ctx.arc(hx + a * z, hy + b * z, r * z, 0, 7); } }, hairCol);
+  else if (top === 'under') add(() => { ctx.beginPath(); ctx.arc(hx, hy - 3.5 * z, R * 0.82, Math.PI, 2 * Math.PI); ctx.closePath(); }, hairCol);
+  else if (top === 'pixie') add(() => { arcTop(R + 1.1 * z, 1.2); ctx.lineTo(hx + R * 0.95, hy - 0.8 * z); ctx.lineTo(hx + R * 0.3, hy - 4.2 * z); ctx.lineTo(hx - R * 0.95, hy + 2.4 * z); ctx.closePath(); }, hairCol);
+  else if (top === 'afro') add(() => { arcTop(R + 0.6 * z, 1.4); ctx.closePath(); }, shade(hairCol, 0.08));
+  else if (top === 'curls') for (const [a, b, r] of [[-7.5, -3.5, 4.6], [-3.6, -8.6, 4.8], [3.6, -8.6, 4.8], [7.5, -3.5, 4.6], [0, -10.8, 4.4], [-8.6, 2, 3.4], [8.6, 2, 3.4]]) add(() => { ctx.beginPath(); ctx.arc(hx + a * z, hy + b * z, r * z, 0, 7); }, hairCol);
+  else if (top === 'mohawk') { add(() => { ctx.beginPath(); ctx.arc(hx, hy - 0.6 * z, R + 0.6 * z, Math.PI * 1.2, Math.PI * 1.8); ctx.closePath(); }, shade(hairCol, 0.05)); add(() => { ctx.beginPath(); ctx.moveTo(hx - 6 * z, hy - 6 * z); ctx.lineTo(hx - 2.5 * z, hy - 15 * z); ctx.lineTo(hx + 2.5 * z, hy - 15 * z); ctx.lineTo(hx + 6 * z, hy - 6 * z); ctx.closePath(); }, hairCol); }
+  if (back && (HS.back === 'long' || HS.back === 'xlong' || HS.back === 'bob')) add(() => rr(ctx, hx - R, hy - 1 * z, 2 * R, HS.back === 'bob' ? 8 * z : 14 * z, 4 * z), hairCol);
+  if (HS.extra === 'bun') add(() => { ctx.beginPath(); ctx.arc(hx - fc * 1.2 * z, hy - R - 2.6 * z, 4.6 * z, 0, 7); }, hairCol);
+  if (HS.extra === 'dbuns') for (const s of [-1, 1]) add(() => { ctx.beginPath(); ctx.arc(hx + s * R * 0.72, hy - R - 1.6 * z, 3.8 * z, 0, 7); }, hairCol);
+  if (HS.extra === 'headband') add(() => rr(ctx, hx - R - 0.6 * z, hy - 4.6 * z, 2 * R + 1.2 * z, 3 * z, 1.4 * z), L.hatCol || '#e0525a');
+  // ---- hats ----
+  const hatPath = { beanie: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1.6 * z, R + 1.5 * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - R - 1.6 * z, hy - 3.6 * z, 2 * R + 3.2 * z, 3.6 * z, 1.6 * z)],
+    cap: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.2 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z)],
+    police: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.3 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z)],
+    beret: [() => { ctx.beginPath(); ctx.ellipse(hx + fc * 1.6 * z, hy - R + 0.4 * z, R + 2 * z, 4.2 * z, -0.12 * fc, 0, 7); }, () => { ctx.beginPath(); ctx.arc(hx + fc * 2 * z, hy - R - 3 * z, 1.1 * z, 0, 7); }],
+    cowboy: [() => { ctx.beginPath(); ctx.ellipse(hx, hy - 3 * z, R + 7 * z, 3 * z, 0, 0, 7); }, () => rr(ctx, hx - R * 0.75, hy - R - 5.5 * z, R * 1.5, 8 * z, 3 * z)],
+    bandana: [() => rr(ctx, hx - R - 0.4 * z, hy - 5.6 * z, 2 * R + 0.8 * z, 4 * z, 1.6 * z), () => { ctx.beginPath(); ctx.moveTo(hx - fc * (R + 0.4 * z), hy - 4 * z); ctx.lineTo(hx - fc * (R + 5 * z), hy - 6.5 * z); ctx.lineTo(hx - fc * (R + 4.5 * z), hy - 1.5 * z); ctx.closePath(); }],
+    party: [() => { ctx.beginPath(); ctx.moveTo(hx - 6 * z, hy - R + 1.5 * z); ctx.lineTo(hx, hy - R - 13 * z); ctx.lineTo(hx + 6 * z, hy - R + 1.5 * z); ctx.closePath(); }, () => { ctx.beginPath(); ctx.arc(hx, hy - R - 13 * z, 1.7 * z, 0, 7); }] };
+  const HP = hatPath[hatId];
+  if (HP && hatId !== 'headphones') { add(HP[0], hatId === 'police' ? '#2f4a7a' : hatCol); add(HP[1], hatId === 'police' ? '#1f2230' : shade(hatCol, -0.2)); }
+  if (hatId === 'headphones') { add(() => { ctx.beginPath(); ctx.arc(hx, hy, R + 1.6 * z, Math.PI * 1.08, Math.PI * 1.92); ctx.arc(hx, hy, R - 0.4 * z, Math.PI * 1.92, Math.PI * 1.08, true); ctx.closePath(); }, shade(hatCol, -0.1)); for (const s of [-1, 1]) add(() => rr(ctx, hx + s * (R + 0.4 * z) - 2.4 * z, hy - 1 * z, 4.8 * z, 7 * z, 2 * z), hatCol); }
   // ---- paint ----
   if (flat) { ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineWidth = ink * 2.1; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); fn(); ctx.fill(); } return [sx, y - 46 * z]; }
   ctx.fillStyle = 'rgba(40,30,50,0.2)'; ctx.beginPath(); ctx.ellipse(sx + 2 * z, sy + 0.5 * z, 9 * z, 3.4 * z, 0, 0, 7); ctx.fill();
   if (o.selected || o.hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 2.1 + 5 * view.dpr; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); } }
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 2.1; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); }
   for (const [fn, fill] of parts) { fn(); ctx.fillStyle = fill; ctx.fill(); }
-  // ---- detail lines (thin) ----
+  // ---- detail lines ----
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const ln = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
-  ln(sx, shY + 1 * z, sx, shY + 12.4 * z);                                   // front seam
-  if (!OF.dress) ln(sx - tw, hipY + 0.2 * z, sx + tw, hipY + 0.2 * z);        // belt line
-  if (OF.tie) { ctx.fillStyle = '#d9402a'; ctx.beginPath(); ctx.moveTo(sx - 1.4 * z, shY + 0.6 * z); ctx.lineTo(sx + 1.4 * z, shY + 0.6 * z); ctx.lineTo(sx + 0.9 * z, shY + 8 * z); ctx.lineTo(sx, shY + 9.2 * z); ctx.lineTo(sx - 0.9 * z, shY + 8 * z); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ln(sx, shY + 1 * z, sx, shY + 12.4 * z);
+  if (!OF.dress && bottom !== 'skirt') ln(sx - tw, hipY + 0.2 * z, sx + tw, hipY + 0.2 * z);
+  const tie = OF.tie || g('neck') === 'tie';
+  if (tie) { ctx.fillStyle = g('neckCol'); ctx.beginPath(); ctx.moveTo(sx - 1.4 * z, shY + 0.6 * z); ctx.lineTo(sx + 1.4 * z, shY + 0.6 * z); ctx.lineTo(sx + 0.9 * z, shY + 8 * z); ctx.lineTo(sx, shY + 9.2 * z); ctx.lineTo(sx - 0.9 * z, shY + 8 * z); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (g('neck') === 'scarf') { ctx.fillStyle = g('neckCol'); rr(ctx, sx - 4.6 * z, shY - 2.4 * z, 9.2 * z, 3.6 * z, 1.8 * z); ctx.fill(); ctx.stroke(); rr(ctx, sx + fc * 1.5 * z, shY + 0.5 * z, 3 * z, 6.5 * z, 1.2 * z); ctx.fill(); ctx.stroke(); }
+  if (g('neck') === 'necklace') { ctx.beginPath(); ctx.arc(sx, shY - 1.6 * z, 4.2 * z, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); ctx.fillStyle = g('neckCol'); ctx.beginPath(); ctx.arc(sx, shY + 2.8 * z, 1.4 * z, 0, 7); ctx.fill(); ctx.stroke(); }
+  if (g('bag') === 'shoulder') { ln(sx - tw * 0.7, shY + 0.5 * z, sx + tw * 0.8, hipY - 0.5 * z); }
   if (OF.badge) { ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.arc(sx + tw * 0.45, shY + 4.2 * z, 1.7 * z, 0, 7); ctx.fill(); ctx.stroke(); }
   if (OF.vest) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 1.1; ln(sx - tw * 0.8, shY + 7.5 * z, sx - 0.4 * z, shY + 7.5 * z); ln(sx + 0.4 * z, shY + 7.5 * z, sx + tw * 0.8, shY + 7.5 * z); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; }
   if (OF.vneck) { ln(sx - 2.4 * z, shY, sx, shY + 3.4 * z); ln(sx + 2.4 * z, shY, sx, shY + 3.4 * z); }
@@ -1780,34 +2195,72 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   if (OF.cardigan || OF.coat) { ctx.fillStyle = '#f6c91c'; for (const k of [0.25, 0.55, 0.8]) { ctx.beginPath(); ctx.arc(sx + 1.4 * z, shY + k * 12 * z, 0.7 * z, 0, 7); ctx.fill(); } }
   // ---- face ----
   if (!back) {
-    const ex = [hx + fc * 4.4 * z, hx - fc * 0.9 * z], ey = hy + 1.2 * z;
-    ctx.fillStyle = 'rgba(240,110,120,0.32)'; for (const x of ex) { ctx.beginPath(); ctx.ellipse(x + fc * 0.2 * z, ey + 3.6 * z, 2.1 * z, 1.2 * z, 0, 0, 7); ctx.fill(); }
+    const ex = [hx + fc * 4.4 * z, hx - fc * 0.9 * z], ey = hy + 1.2 * z, es = g('eyeShape'), age = n.age || 30;
+    if (g('blush')) { ctx.fillStyle = 'rgba(240,110,120,0.32)'; for (const x of ex) { ctx.beginPath(); ctx.ellipse(x + fc * 0.2 * z, ey + 3.6 * z, 2.1 * z, 1.2 * z, 0, 0, 7); ctx.fill(); } }
+    if (L.shadow) { ctx.fillStyle = L.shadow; ctx.globalAlpha = 0.55; for (const x of ex) { ctx.beginPath(); ctx.ellipse(x, ey - 2.7 * z, 2.6 * z, 1.2 * z, 0, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
     for (const x of ex) {
-      ctx.fillStyle = '#2a1a22'; ctx.beginPath(); ctx.ellipse(x, ey, 1.9 * z, 2.6 * z, 0, 0, 7); ctx.fill();
-      if (L.eyes) { ctx.fillStyle = L.eyes; ctx.beginPath(); ctx.ellipse(x, ey + 0.5 * z, 1.4 * z, 1.9 * z, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a22'; ctx.beginPath(); ctx.ellipse(x, ey + 0.3 * z, 0.8 * z, 1.1 * z, 0, 0, 7); ctx.fill(); }
+      const rx = es === 'wide' ? 2.6 : es === 'small' ? 1.3 : es === 'almond' ? 2.5 : 1.9, ry = es === 'wide' ? 3.1 : es === 'small' ? 1.6 : es === 'almond' ? 1.8 : 2.6, rot = es === 'almond' ? 0.28 * fc * (x === ex[0] ? -1 : 1) : 0;
+      ctx.fillStyle = '#2a1a22'; ctx.beginPath(); ctx.ellipse(x, ey, rx * z, ry * z, rot, 0, 7); ctx.fill();
+      if (L.eyes && es !== 'small') { ctx.fillStyle = L.eyes; ctx.beginPath(); ctx.ellipse(x, ey + 0.5 * z, rx * 0.74 * z, ry * 0.72 * z, rot, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a22'; ctx.beginPath(); ctx.ellipse(x, ey + 0.3 * z, rx * 0.42 * z, ry * 0.42 * z, rot, 0, 7); ctx.fill(); }
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 0.6 * z, ey - 0.9 * z, 0.75 * z, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x + 0.5 * z, ey + 1 * z, 0.35 * z, 0, 7); ctx.fill();
+      if (es === 'sparkle') { ctx.fillStyle = '#fff'; for (const [a, b] of [[1.1, 1.2], [-1.2, -1.6]]) { ctx.beginPath(); ctx.moveTo(x + a * z, ey + b * z - 0.9 * z); ctx.lineTo(x + a * z + 0.35 * z, ey + b * z); ctx.lineTo(x + a * z, ey + b * z + 0.9 * z); ctx.lineTo(x + a * z - 0.35 * z, ey + b * z); ctx.closePath(); ctx.fill(); } }
+      if (es === 'sleepy') { ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(x, ey - 1.6 * z, rx * z + 0.4 * z, 1.7 * z, 0, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ln(x - rx * z, ey - 0.2 * z, x + rx * z, ey - 0.2 * z); }
+      if (es === 'lash') { ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.9; ln(x - rx * z - 0.8 * z, ey - ry * z * 0.55, x - rx * z + 0.2 * z, ey - ry * z * 0.2); ln(x - rx * 0.4 * z, ey - ry * z - 0.9 * z, x - rx * 0.2 * z, ey - ry * z); ln(x + rx * 0.5 * z, ey - ry * z - 0.9 * z, x + rx * 0.3 * z, ey - ry * z); }
     }
-    const mo = L.mouth || 'smile', mx = hx + fc * 1.8 * z, my = hy + 5.6 * z;
-    ctx.strokeStyle = shade(L.hairCol, -0.2); ctx.lineWidth = ink * 0.8; ctx.beginPath();
-    for (const x of ex) { const ang = mo === 'angry' ? (x === ex[0] ? 0.5 : -0.5) * fc : 0; ctx.moveTo(x - 2.2 * z, ey - 3.9 * z + (mo === 'angry' ? -ang * 2 * z : 0)); ctx.lineTo(x + 2.2 * z, ey - 4.1 * z + (mo === 'angry' ? ang * 2 * z : 0)); }
-    ctx.stroke();
-    ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = ink * 0.75; ctx.beginPath();
-    if (mo === 'grin') { ctx.arc(mx, my - 0.8 * z, 2.3 * z, 0.05 * Math.PI, 0.95 * Math.PI); ctx.closePath(); ctx.fillStyle = '#7a1f2a'; ctx.fill(); ctx.stroke(); }
+    const mo = g('mouth'), mx = hx + fc * 1.8 * z, my = hy + 5.6 * z, br = g('brows'), lipC = L.lip || shade(hairCol, -0.2);
+    if (br !== 'none') {
+      ctx.strokeStyle = shade(hairCol, -0.2); ctx.lineWidth = ink * (br === 'thick' ? 1.7 : br === 'bushy' ? 2.1 : 0.85); ctx.beginPath();
+      for (const x of ex) {
+        const ang = mo === 'angry' ? (x === ex[0] ? 0.5 : -0.5) * fc : 0, yb = ey - 3.9 * z - (ry => 0)(0);
+        if (br === 'arched') { ctx.moveTo(x - 2.2 * z, yb + 0.8 * z); ctx.quadraticCurveTo(x, yb - 1.6 * z, x + 2.2 * z, yb + 0.6 * z); }
+        else { ctx.moveTo(x - 2.2 * z, yb + (mo === 'angry' ? -ang * 2 * z : 0)); ctx.lineTo(x + 2.2 * z, yb - 0.2 * z + (mo === 'angry' ? ang * 2 * z : 0)); }
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = L.lip || C.ink; ctx.fillStyle = L.lip || C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath();
+    if (mo === 'grin') { ctx.arc(mx, my - 0.8 * z, 2.3 * z, 0.05 * Math.PI, 0.95 * Math.PI); ctx.closePath(); ctx.fillStyle = '#7a1f2a'; ctx.fill(); ctx.strokeStyle = C.ink; ctx.stroke(); }
     else if (mo === 'angry') { ctx.arc(mx, my + 2 * z, 2 * z, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke(); }
-    else if (mo === 'sleepy') { ctx.moveTo(mx - 1.4 * z, my); ctx.lineTo(mx + 1.4 * z, my); ctx.stroke(); }
-    else if (mo === 'neutral') { ctx.moveTo(mx - 1.3 * z, my); ctx.lineTo(mx + 1.3 * z, my + 0.2 * z); ctx.stroke(); }
+    else if (mo === 'sleepy' || mo === 'neutral') { ctx.moveTo(mx - 1.4 * z, my); ctx.lineTo(mx + 1.4 * z, my + (mo === 'neutral' ? 0.2 * z : 0)); ctx.stroke(); }
+    else if (mo === 'smirk') { ctx.moveTo(mx - 1.6 * z, my + 0.2 * z); ctx.quadraticCurveTo(mx + 0.4 * z, my + 1.2 * z, mx + 2.1 * z * fc, my - 0.8 * z); ctx.stroke(); }
+    else if (mo === 'open') { ctx.ellipse(mx, my, 1.6 * z, 1.9 * z, 0, 0, 7); ctx.fillStyle = '#7a1f2a'; ctx.fill(); ctx.strokeStyle = C.ink; ctx.stroke(); }
+    else if (mo === 'pout') { ctx.ellipse(mx, my, 1.5 * z, 1 * z, 0, 0, 7); ctx.fillStyle = L.lip || '#d9402a'; ctx.fill(); ctx.strokeStyle = C.ink; ctx.stroke(); }
     else { ctx.arc(mx, my - 1 * z, 2.1 * z, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-    ctx.fillStyle = shade(skin, -0.18); ctx.beginPath(); ctx.arc(hx + fc * 2.4 * z, hy + 3.4 * z, 0.7 * z, 0, 7); ctx.fill();   // nose
-    if (L.beard) {
-      ctx.fillStyle = L.beardCol || L.hairCol; ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath();
-      if (L.beard === 'stache') ctx.ellipse(hx + fc * 1.8 * z, hy + 4.2 * z, 3.8 * z, 1.2 * z, 0, 0, 7);
-      else { ctx.moveTo(hx - 8 * z, hy + 1.5 * z); ctx.quadraticCurveTo(hx - 8.6 * z, hy + 11 * z, hx, hy + 11.4 * z); ctx.quadraticCurveTo(hx + 8.6 * z, hy + 11 * z, hx + 8 * z, hy + 1.5 * z); ctx.quadraticCurveTo(hx, hy + 5.4 * z, hx - 8 * z, hy + 1.5 * z); }
-      ctx.fill(); ctx.stroke();
+    const ns = g('nose'); ctx.strokeStyle = shade(skin, -0.3); ctx.fillStyle = shade(skin, -0.18); ctx.lineWidth = ink * 0.7;
+    if (ns === 'dot') { ctx.beginPath(); ctx.arc(hx + fc * 2.4 * z, hy + 3.4 * z, 0.7 * z, 0, 7); ctx.fill(); } else if (ns === 'button') { ctx.beginPath(); ctx.arc(hx + fc * 2.4 * z, hy + 3.2 * z, 1.1 * z, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); } else if (ns === 'long') { ln(hx + fc * 2.4 * z, hy + 0.8 * z, hx + fc * 2.4 * z, hy + 3.6 * z); ln(hx + fc * 2.4 * z, hy + 3.6 * z, hx + fc * 3.4 * z, hy + 3.9 * z); }
+    if (L.freckles) { ctx.fillStyle = shade(skin, -0.28); for (const [a, b] of [[3, 2.6], [4.6, 3.4], [1.6, 3.2], [3.4, 4.2], [5.4, 2.4]]) { ctx.beginPath(); ctx.arc(hx + fc * a * z, hy + b * z, 0.38 * z, 0, 7); ctx.fill(); } }
+    if (L.mole) { ctx.fillStyle = shade(skin, -0.55); ctx.beginPath(); ctx.arc(hx + fc * 5.8 * z, hy + 4.4 * z, 0.6 * z, 0, 7); ctx.fill(); }
+    if (L.scar) { ctx.strokeStyle = shade(skin, -0.4); ctx.lineWidth = ink * 0.8; ln(hx + fc * 5 * z, hy - 1.6 * z, hx + fc * 6.4 * z, hy + 3 * z); ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 0.4; ln(hx + fc * 5 * z, hy - 0.2 * z, hx + fc * 5.8 * z, hy + 0.1 * z); }
+    if (age > 55) { ctx.strokeStyle = shade(skin, -0.2); ctx.lineWidth = ink * 0.5; ln(hx + fc * 1 * z, hy - 5.6 * z, hx + fc * 5 * z, hy - 5.6 * z); ln(hx + fc * 3 * z, hy + 5.2 * z, hx + fc * 5.4 * z, hy + 4.4 * z); }
+    // facial hair
+    const fh = g('beard'), bc = L.beardCol || shade(hairCol, -0.05);
+    if (fh && fh !== 'none') {
+      ctx.fillStyle = bc; ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8;
+      const jaw = (depth, wid) => { ctx.beginPath(); ctx.moveTo(hx - wid, hy + 1.5 * z); ctx.quadraticCurveTo(hx - wid - 0.6 * z, hy + depth, hx, hy + depth + 0.4 * z); ctx.quadraticCurveTo(hx + wid + 0.6 * z, hy + depth, hx + wid, hy + 1.5 * z); ctx.quadraticCurveTo(hx, hy + 5.4 * z, hx - wid, hy + 1.5 * z); ctx.fill(); ctx.stroke(); };
+      if (fh === 'stubble') { ctx.globalAlpha = 0.5; for (let k = 0; k < 26; k++) { const a = Math.PI * (0.12 + 0.76 * (k / 25)), rr2 = R * (0.62 + 0.3 * ((k * 7) % 5) / 5); ctx.beginPath(); ctx.arc(hx + Math.cos(a) * rr2, hy + Math.sin(a) * rr2 * 0.95, 0.45 * z, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
+      else if (fh === 'stache' || fh === 'handlebar' || fh === 'chops') { ctx.beginPath(); ctx.ellipse(hx + fc * 1.8 * z, hy + 4.2 * z, 3.8 * z, 1.2 * z, 0, 0, 7); ctx.fill(); ctx.stroke(); if (fh === 'handlebar') { for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(hx + fc * 1.8 * z + s * 4.3 * z, hy + 3.6 * z, 1.1 * z, 0, 7); ctx.fill(); ctx.stroke(); } } if (fh === 'chops') for (const s of [-1, 1]) { rr(ctx, hx + s * (R - 1.8 * z) - 1.2 * z, hy + 0.4 * z, 2.4 * z, 6 * z, 1.2 * z); ctx.fill(); ctx.stroke(); } }
+      else if (fh === 'goatee') { ctx.beginPath(); ctx.ellipse(hx + fc * 1.2 * z, hy + 7.4 * z, 2.2 * z, 2.6 * z, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(hx + fc * 1.8 * z, hy + 4.2 * z, 3 * z, 0.9 * z, 0, 0, 7); ctx.fill(); }
+      else if (fh === 'soul') { ctx.beginPath(); ctx.ellipse(hx + fc * 1.4 * z, hy + 6.6 * z, 1 * z, 1.1 * z, 0, 0, 7); ctx.fill(); }
+      else if (fh === 'beard') jaw(10.5 * z, 7.6 * z); else if (fh === 'full') { jaw(13 * z, 8.4 * z); ctx.beginPath(); ctx.ellipse(hx + fc * 1.8 * z, hy + 4.2 * z, 3.8 * z, 1.2 * z, 0, 0, 7); ctx.fill(); }
     }
-    if (n.glasses || (n.id % 5 === 0 && n.glasses !== false)) { ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.arc(ex[0], ey, 3.2 * z, 0, 7); ctx.moveTo(ex[1] + 3.2 * z, ey); ctx.arc(ex[1], ey, 3.2 * z, 0, 7); ctx.moveTo(ex[1] + 3.2 * z, ey); ctx.lineTo(ex[0] - 3.2 * z, ey); ctx.stroke(); }
+    // glasses
+    const gl = g('glasses');
+    if (gl !== 'none') {
+      ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.9; ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      for (const x of ex) {
+        ctx.beginPath();
+        if (gl === 'square' || gl === 'shades') rr(ctx, x - 3.2 * z, ey - 2.6 * z, 6.4 * z, 5.2 * z, 1.2 * z);
+        else if (gl === 'half') { ctx.arc(x, ey, 3.2 * z, 0, Math.PI); ctx.moveTo(x - 3.2 * z, ey); ctx.lineTo(x + 3.2 * z, ey); }
+        else if (gl === 'cat') { ctx.moveTo(x - 3.2 * z, ey - 1 * z); ctx.lineTo(x + 3.4 * z, ey - 3 * z); ctx.lineTo(x + 3 * z, ey + 2.6 * z); ctx.lineTo(x - 2.6 * z, ey + 2.6 * z); ctx.closePath(); }
+        else ctx.arc(x, ey, 3.2 * z, 0, 7);
+        if (gl === 'shades') { ctx.fillStyle = '#1c1420'; ctx.fill(); } else ctx.fill(); ctx.stroke();
+      }
+      ln(ex[1] + fc * 3.2 * z, ey, ex[0] - fc * 3.2 * z, ey);
+    }
   }
-  // highlight stripe on the hair, for shape
-  if (L.hair !== 'bald' && L.hair !== 'curls') { ctx.strokeStyle = shade(L.hairCol, 0.35); ctx.lineWidth = ink * 0.9; ctx.beginPath(); ctx.arc(hx, hy - 1.4 * z, R - 1.6 * z, Math.PI * 1.12, Math.PI * 1.38); ctx.stroke(); }
+  // ear jewellery
+  const er = g('ear');
+  if (er !== 'none' && !back) for (const s of [-1, 1]) { const x = hx + s * (R - 0.2 * z), yy = hy + 3.2 * z; ctx.strokeStyle = C.ink; ctx.fillStyle = '#f6c91c'; ctx.lineWidth = ink * 0.6; if (er === 'stud') { ctx.beginPath(); ctx.arc(x, yy - 0.8 * z, 0.9 * z, 0, 7); ctx.fill(); ctx.stroke(); } else if (er === 'hoop') { ctx.beginPath(); ctx.arc(x, yy + 0.6 * z, 1.8 * z, 0, 7); ctx.stroke(); } else { ln(x, yy - 0.4 * z, x, yy + 2 * z); ctx.beginPath(); ctx.arc(x, yy + 2.8 * z, 1 * z, 0, 7); ctx.fill(); ctx.stroke(); } }
+  if (HS.top !== 'bald' && HS.top !== 'curls' && HS.top !== 'buzz' && !HP) { ctx.strokeStyle = shade(hairCol, 0.35); ctx.lineWidth = ink * 0.9; ctx.beginPath(); ctx.arc(hx, hy - 1.4 * z, R - 1.6 * z, Math.PI * 1.12, Math.PI * 1.38); ctx.stroke(); }
   return [sx, y - 46 * z];
 }
 
@@ -1822,6 +2275,7 @@ function drawBubble(ctx, view, kind, x, y, t) {
   else if (kind === 'heart') { ctx.fillStyle = '#e8384a'; ctx.beginPath(); ctx.moveTo(cx, cy + 4 * z); ctx.bezierCurveTo(cx - 8 * z, cy - 1 * z, cx - 3 * z, cy - 6 * z, cx, cy - 2 * z); ctx.bezierCurveTo(cx + 3 * z, cy - 6 * z, cx + 8 * z, cy - 1 * z, cx, cy + 4 * z); ctx.fill(); ctx.lineWidth = ink * 0.7; ctx.stroke(); }
   else if (kind === 'ask') { ctx.fillStyle = C.ink; ctx.font = `900 ${11 * z}px Arial Black, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', cx, cy + 0.5 * z); }
   else if (kind === 'angry') { ctx.fillStyle = '#e0452a'; ctx.font = `900 ${12 * z}px Arial Black, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', cx, cy + 0.5 * z); }
+  else if (kind === 'ring') { ctx.strokeStyle = '#d9a441'; ctx.lineWidth = ink * 1.3; ctx.beginPath(); ctx.arc(cx, cy + 1 * z, 2.6 * z, 0, 7); ctx.stroke(); ctx.fillStyle = '#7fd6f0'; ctx.beginPath(); ctx.moveTo(cx, cy - 4.4 * z); ctx.lineTo(cx + 1.8 * z, cy - 2.4 * z); ctx.lineTo(cx, cy - 1.2 * z); ctx.lineTo(cx - 1.8 * z, cy - 2.4 * z); ctx.closePath(); ctx.fill(); ctx.lineWidth = ink * 0.6; ctx.strokeStyle = C.ink; ctx.stroke(); }
 }
 
 function drawChip(ctx, view, text, x, y, sub) {
@@ -1872,6 +2326,19 @@ function spriteMetrics(sim, zoom = 1.3) {
   }
   const kinds = new Set(people.map(n => n.look.outfit)), hairs = new Set(people.map(n => n.look.hair));
   return { people: items.length, pairs, meanSilhouetteIoU: +(sum / pairs).toFixed(3), nearTwinPairs: twins, nearTwinOfPairs: `${twins}/${pairs}`, twinExamples: twinNames, outfits: kinds.size, hairStyles: hairs.size, meanHeightPx: +(items.reduce((s, o) => s + o.area, 0) / items.length).toFixed(0) };
+}
+
+// Every option of one kind on one body, for checking that nothing is broken.
+
+function optionSheet() {
+  const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 900; const x = cv.getContext('2d'); x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, 1400, 900);
+  const base = { ...defaultLook(), hairCol: '#6b4226', skin: '#e8b88f', outfit: 'casual', f: true };
+  const view = { zoom: 1.9, dpr: 1, ink: 2.3 };
+  const row = (list, key, y, extra = {}) => list.forEach(([id], i) => { drawPerson(x, view, { id: 3, face: 1, age: 30, look: { ...base, ...extra, [key]: id } }, 40 + i * 48, y, { t: 0 }); x.fillStyle = '#1c1420'; x.font = '9px sans-serif'; x.textAlign = 'center'; x.fillText(id, 40 + i * 48, y + 11); });
+  row(HAIR_STYLES.slice(0, 14), 'hair', 105); row(HAIR_STYLES.slice(14), 'hair', 230);
+  row(FACIAL, 'beard', 355, { hair: 'short' }); row(EYE_SHAPES, 'eyeShape', 480, { hair: 'short' }); row(MOUTHS, 'mouth', 605, { hair: 'short' });
+  row(HATS, 'hat', 730, { hair: 'short' }); row(GLASSES, 'glasses', 855, { hair: 'short' });
+  return cv;
 }
 
 // ---- draw_world.js ----
@@ -2488,6 +2955,8 @@ class Renderer {
 
 
 
+
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -2526,8 +2995,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job]'); if (!t) return;
       const d = t.dataset;
+      if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
       if (d.cr) { this.crSet(d.cr); return; }
       if (d.crgo) { this.crGo(d.crgo); return; }
       if (d.tab) this.openTab(d.tab);
@@ -2576,61 +3046,72 @@ class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
-    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal(a.kind === 'arrest' ? 'Taken in' : 'A word with the police', a.text); }
+    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || 'Notice', a.text); }
     if (!this.$('panel').classList.contains('hidden') && (t - this.lastPanel >= 20 || force)) this.renderPanel();
   }
-  // ----- character customisation (Style Guide sheet) -----
+  // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
   openCreator() {
     const p = this.sim.player;
-    this.cr = this.cr || { name: p.name, look: { ...p.look }, glasses: false, seed: this.g.seed, size: this.g.size };
+    this.cr = this.cr || { name: p.name, look: { ...defaultLook(), ...p.look }, seed: this.g.seed, size: this.g.size, tab: 'face', turn: 0, walk: true };
     this.$('creator').classList.remove('hidden'); this.renderCreator();
+    clearInterval(this._crT); this._crT = setInterval(() => this.drawCrPreview(), 60);
   }
   crSet(spec) {
-    const [k, v] = [spec.slice(0, spec.indexOf(':')), spec.slice(spec.indexOf(':') + 1)], L = this.cr.look;
-    if (k === 'skin') L.skin = v; else if (k === 'hair') L.hair = v; else if (k === 'hairCol') L.hairCol = v; else if (k === 'eyes') L.eyes = v;
-    else if (k === 'jacket') L.jacket = v; else if (k === 'mouth') L.mouth = v; else if (k === 'beard') L.beard = v === 'none' ? null : v;
-    else if (k === 'glasses') this.cr.glasses = v === '1';
+    const k = spec.slice(0, spec.indexOf(':')), v = spec.slice(spec.indexOf(':') + 1), c = this.cr, L = c.look;
+    if (k === 'tab') c.tab = v;
+    else if (k === 'turn') c.turn = (c.turn + 1) % 4;
+    else if (k === 'walk') c.walk = !c.walk;
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
-    else if (k === 'size') this.cr.size = v;
-    else if (k === 'dice') this.cr.seed = Math.floor(Math.random() * 90000) + 1000;
+    else if (k === 'size') c.size = v;
+    else if (k === 'dice') c.seed = Math.floor(Math.random() * 90000) + 1000;
+    else if (k === 'rand') { c.look = { ...c.look, ...randomLook({ next: Math.random }, Math.random() < 0.5 ? 'f' : 'm', 28), outfit: L.outfit, h: 1, wide: 1 }; }
+    else if (k === 'reset') c.look = { ...defaultLook(), ...this.sim.player.look };
+    else if (k === 'save') { const all = this.crSaved(); all.unshift({ n: c.name, look: { ...L } }); localStorage.setItem('commonplace.looks', JSON.stringify(all.slice(0, 8))); }
+    else if (k === 'load') { const s = this.crSaved()[+v]; if (s) { c.look = { ...defaultLook(), ...s.look }; c.name = s.n || c.name; } }
+    else if (v === '1' || v === '0') L[k] = v === '1';
+    else L[k] = v === 'none' && (k === 'lip' || k === 'shadow' || k === 'beardCol') ? null : v;
     this.renderCreator(true);
   }
+  crSaved() { try { return JSON.parse(localStorage.getItem('commonplace.looks') || '[]'); } catch (e) { return []; } }
   crGo(w) {
-    if (w === 'cancel') { this.$('creator').classList.add('hidden'); return; }
-    const nm = this.$('crname'), sd = this.$('crseed'); if (nm) this.cr.name = nm.value; if (sd) this.cr.seed = Math.max(1, Math.floor(+sd.value) || this.g.seed);
-    this.$('creator').classList.add('hidden'); this.g.startWithLook(this.cr);
+    if (w === 'cancel') { this.$('creator').classList.add('hidden'); clearInterval(this._crT); return; }
+    const nm = this.$('crname'), sd = this.$('crseed'); if (nm) this.cr.name = nm.value; if (sd && sd.value) this.cr.seed = Math.max(1, Math.floor(+sd.value) || this.g.seed);
+    this.$('creator').classList.add('hidden'); clearInterval(this._crT); this.g.startWithLook(this.cr);
   }
-  renderCreator(keepText) {
+  renderCreator(keep) {
     const c = this.cr, L = c.look, el = this.$('creator');
-    if (keepText) { const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
-    const sw = (k, val, label, bg, on) => `<button class="sw-b ${on ? 'on' : ''}" data-cr="${k}:${val}" aria-label="${k} ${label}" aria-pressed="${!!on}" ${bg ? `style="background:${bg}"` : ''}>${bg ? '' : label}</button>`;
-    const BODIES = [['0.94,0.9', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['0.88,1', 'Petite']];
-    const EYES = ['#6b3a1a', '#3f9a4a', '#3a78c8', '#8a3fb0'];
-    const HC = ['#4a2c1a', '#d9702a', '#f0c840', '#3a6fd0', '#7a4ad0', '#2a1a21', '#e8e4dc'];
-    const MOUTH = [['neutral', 'Neutral'], ['smile', 'Smile'], ['grin', 'Grin'], ['angry', 'Cross'], ['sleepy', 'Sleepy']];
-    el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas></div><div>
-      <div class="opt"><span>NAME</span><input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name"></div>
-      <div class="opt"><span>BODY</span><div class="sw-row">${BODIES.map(([v, l]) => sw('body', v, l, null, +v.split(',')[0] === L.h)).join('')}</div></div>
-      <div class="opt"><span>SKIN</span><div class="sw-row">${SKIN.map(s => sw('skin', s, s, s, L.skin === s)).join('')}</div></div>
-      <div class="opt"><span>HAIR</span><div class="sw-row">${HAIR.map(h => sw('hair', h, h, null, L.hair === h)).join('')}</div></div>
-      <div class="opt"><span>HAIR COLOR</span><div class="sw-row">${HC.map(s => sw('hairCol', s, s, s, L.hairCol === s)).join('')}</div></div>
-      <div class="opt"><span>EYES</span><div class="sw-row">${EYES.map(s => sw('eyes', s, s, s, L.eyes === s)).join('')}</div></div>
-      <div class="opt"><span>FACIAL HAIR</span><div class="sw-row">${['none', 'stache', 'beard'].map(b => sw('beard', b, b, null, (L.beard || 'none') === b)).join('')}</div></div>
-      <div class="opt"><span>OUTFIT</span><div class="sw-row">${JACKET.map(s => sw('jacket', s, s, s, L.jacket === s)).join('')}${sw('glasses', c.glasses ? '0' : '1', 'Glasses', null, c.glasses)}</div></div>
-      <div class="opt"><span>EXPRESSION</span><div class="sw-row">${MOUTH.map(([m, l]) => sw('mouth', m, l, null, (L.mouth || 'smile') === m)).join('')}</div></div>
-      <div class="opt"><span>WORLD SIZE</span><div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => sw('size', v, l, null, (c.size || 'small') === v)).join('')}</div></div>
-      <div class="opt"><span>WORLD SEED</span><div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div></div>
+    if (keep) { const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
+    const on = (a, b) => a === b;
+    const choice = (key, list) => `<div class="sw-row">${list.map(([id, lab]) => `<button class="sw-b ${on(L[key] ?? list[0][0], id) ? 'on' : ''}" data-cr="${key}:${id}" aria-pressed="${on(L[key] ?? list[0][0], id)}">${lab}</button>`).join('')}</div>`;
+    const color = (key, list, extra) => `<div class="sw-row">${extra === 'none' ? `<button class="sw-b ${!L[key] ? 'on' : ''}" data-cr="${key}:none">None</button>` : ''}${list.map(s => `<button class="sw-b sw-c ${L[key] === s ? 'on' : ''}" style="background:${s}" data-cr="${key}:${s}" aria-label="${key} ${s}"></button>`).join('')}<input class="crcolor" type="color" data-key="${key}" value="${/^#[0-9a-f]{6}$/i.test(L[key] || '') ? L[key] : '#888888'}" aria-label="Custom ${key} colour" title="Any colour"></div>`;
+    const tog = (key) => `<div class="sw-row"><button class="sw-b ${L[key] ? 'on' : ''}" data-cr="${key}:${L[key] ? 0 : 1}" aria-pressed="${!!L[key]}">${L[key] ? 'On' : 'Off'}</button></div>`;
+    const row = (lab, html) => `<div class="opt"><span>${lab}</span>${html}</div>`;
+    const TABS = { face: 'Face', hair: 'Hair', body: 'Body', outfit: 'Outfit', extras: 'Extras', world: 'World' };
+    const PAGES = {
+      face: () => row('FACE SHAPE', choice('faceShape', FACE_SHAPES)) + row('EYES', choice('eyeShape', EYE_SHAPES)) + row('EYE COLOR', color('eyes', EYE_COLS)) + row('EYEBROWS', choice('brows', BROWS)) + row('NOSE', choice('nose', NOSES)) + row('MOUTH', choice('mouth', MOUTHS)) + row('LIP COLOR', color('lip', ['#d9402a', '#c0392b', '#e8788a', '#8a3b4e', '#7a4ad0'], 'none')) + row('EYESHADOW', color('shadow', ['#7a4ad0', '#3a78c8', '#3fa59a', '#e8788a', '#f6c91c'], 'none')) + row('FRECKLES', tog('freckles')) + row('BEAUTY MARK', tog('mole')) + row('SCAR', tog('scar')) + row('BLUSH', tog('blush')),
+      hair: () => row('STYLE', choice('hair', HAIR_STYLES)) + row('HAIR COLOR', color('hairCol', HAIR_COLS)) + row('FACIAL HAIR', choice('beard', FACIAL)) + row('BEARD COLOR', color('beardCol', HAIR_COLS, 'none')),
+      body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
+      outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
+      extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
+      world: () => row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
+    };
+    const saved = this.crSaved();
+    el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div class="crside"><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas>
+      <div class="sw-row" style="margin-top:8px"><button class="sw-b" data-cr="turn:1">↻ Turn</button><button class="sw-b ${c.walk ? 'on' : ''}" data-cr="walk:1" aria-pressed="${c.walk}">Walk</button><button class="sw-b" data-cr="rand:1">🎲 Random</button><button class="sw-b" data-cr="reset:1">Reset</button></div>
+      <div class="sw-row" style="margin-top:6px"><button class="sw-b" data-cr="save:1">Save look</button>${saved.map((s, i) => `<button class="sw-b" data-cr="load:${i}" title="${esc(s.n)}">${esc((s.n || 'Look').split(' ')[0])} ${i + 1}</button>`).join('')}</div></div>
+      <div class="crmain"><div class="crtabs" role="tablist">${Object.entries(TABS).map(([id, lab]) => `<button class="crtab ${c.tab === id ? 'on' : ''}" role="tab" aria-selected="${c.tab === id}" data-cr="tab:${id}">${lab}</button>`).join('')}</div><div class="crpage">${PAGES[c.tab]()}</div>
       <div class="btns"><button class="btn" data-crgo="go">Start in Maplewood</button><button class="btn dim" data-crgo="cancel">Back</button></div></div></div>`;
+    el.querySelectorAll('input.crcolor').forEach(i => i.addEventListener('input', () => { this.cr.look[i.dataset.key] = i.value; this.drawCrPreview(); }));
     this.drawCrPreview();
   }
   drawCrPreview() {
-    const cv = this.$('crprev'); if (!cv) return; const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-    x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(210, 500, 120, 22, 0, 0, 7); x.fill();
-    const n = { id: 1, face: 1, cast: true, glasses: this.cr.glasses, look: { ...this.cr.look, pants: this.sim.player.look.pants } };
-    drawPerson(x, { zoom: 8.2, dpr: 1.5, ink: 4.2 }, n, 210, 500, { t: 0 });
+    const cv = this.$('crprev'); if (!cv || !this.cr) return; const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(210, 506, 120, 22, 0, 0, 7); x.fill();
+    const tt = performance.now(), turn = this.cr.turn, n = { id: 1, face: turn % 2 === 0 ? 1 : -1, back: turn >= 2, cast: true, age: 30, look: { ...defaultLook(), ...this.cr.look, outfit: this.cr.look.outfit } };
+    drawPerson(x, { zoom: 7.4, dpr: 1.5, ink: 4.2 }, n, 210, 506, { t: tt, moving: this.cr.walk });
   }
   nearZone() { return null; }
   nearBuilding(p) { const sim = this.sim; for (const b of sim.world.bldgs) if (Math.abs(p.x - (b.x + b.w / 2)) < b.w / 2 + 2 && Math.abs(p.y - (b.y + b.h / 2)) < b.h / 2 + 1.6 && b.kind !== 'light') return `Outside ${b.name || b.title}`; return null; }
@@ -2661,6 +3142,7 @@ class UI {
       for (const [v, l, ico] of VERBS) h += btn('verb', '', ico, l, `data-verb="${v}" data-tid="${sel.id}"`);
       h += `<button class="act" data-more>…<span></span>More${this.more ? ' ▴' : ' ▾'}</button>`;
       if (this.more) {
+        if (sel.age >= 18) { h += btn('verb', '', '♥', 'Ask on a date (park)', `data-verb="date" data-tid="${sel.id}" data-arg="2"`) + btn('verb', '', '🎁', 'Give a gift', `data-verb="gift" data-tid="${sel.id}"`, false, '$20'); }
         const leads = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public && !f.subjects.includes(sel.id)).slice(-4);
         h += leads.length ? leads.map(f => btn('verb', '', '📣', 'Tell: ' + short(factText(sim, f)), `data-verb="gossip" data-tid="${sel.id}" data-arg="${f.id}"`)).join('') : '<p class="hint">You have no leads to share yet.</p>';
         const asks = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public).slice(-4);
@@ -2694,6 +3176,12 @@ class UI {
     if (e.success === true && verb === 'help') chips.push(`<span>+$${e.money}</span>`); if (e.success === false && verb === 'help') chips.push('<span class="neg">Not this week</span>');
     if (e.declined) chips.push('<span class="neg">Declined</span>'); if (e.cost) chips.push(`<span class="neg">-$${e.cost} at ${e.where}</span>`); if (e.where && !e.cost) chips.push(`<span class="info">${e.where}</span>`);
     if (e.corroborated) chips.push('<span>Second source: reliability up</span>');
+    if (e.need) chips.push(`<span class="neg">Needs: ${esc(e.need)}</span>`);
+    if (e.stage) chips.push(`<span class="info">${e.stage === 'ended' ? 'Relationship ended' : 'Stage: ' + esc(e.stage)}</span>`);
+    if (e.dates) chips.push(`<span>Dates together: ${e.dates}</span>`);
+    if (e.cheating) chips.push('<span class="neg">Someone may find out</span>');
+    if (e.guests) chips.push(`<span>${e.guests} guests</span>`);
+    if (e.moved) chips.push('<span class="info">They moved in</span>');
     for (const id of res.learned || []) chips.push(`<span class="info">New lead: ${esc(short(factText(sim, sim.facts[id])))}${sim.facts[id].distorted ? '' : ''}</span>`);
     el.innerHTML = `<div class="ph" style="display:flex;justify-content:space-between;border-bottom:3px solid var(--ink);margin-bottom:6px"><b>${esc(n.name)}</b><button class="x" data-close="dialog" aria-label="Close">×</button></div>` +
       (res.lines || []).map(l => `<div class="line"><b>${esc(first(nm(sim, l.who)))}</b><p>${esc(l.text)}</p></div>`).join('') + (chips.length ? `<div class="eff">${chips.join('')}</div>` : '') + '<div class="btns"><button class="btn" data-close="dialog">Continue</button></div>';
@@ -2729,9 +3217,33 @@ class UI {
       <div class="chips">${personality(n).map(([t, c]) => `<span class="chip ${c}">${t}</span>`).join('')}<span class="chip">${moodWord(n.mood)}</span></div>
       <div class="sec">Between you</div>${this.meter('Affinity', r.aff, '#e09e4d', -100, 100)}${this.meter('Trust', r.trust, '#3d6b64')}${this.meter('Attraction', r.attr, '#d6303a')}${this.meter('Familiarity', r.fam, '#8a7ad6')}
       <div class="kv"><span>Standing</span><b>${esc(relLabel(rel(p, n, false), n))}</b></div><div class="kv"><span>Home</span><b>${esc(bname(sim, n.home.id))}${n.unit ? ' ' + n.unit : ''}</b></div><div class="kv"><span>Right now</span><b>${esc(n.arrested ? 'in custody' : (n.label || n.act))}</b></div><div class="kv"><span>Where</span><b>${this.whereIs(n)}</b></div>
+      ${this.romanceBlock(n)}
       <div class="sec">What they remember about you</div>${mems.length ? mems.map(m => `<div class="ev"><time>${fmtDate(m.t)} ${fmtTime(m.t)}</time>${esc(m.text)}</div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
   }
+  romanceBlock(n) {
+    const sim = this.sim, p = sim.player;
+    if (n.age < 18 || n === p) return '';
+    const c = coupleOf(sim, p, n), idx = c ? STAGES.indexOf(c.stage) : -1, r = rel(p, n, false) || { attr: 0 };
+    const pills = ['Crush', ...STAGES.map(s => STAGE_LABEL[s])].map((l, i) => `<span class="chip ${i <= idx + 1 && (i > 0 || r.attr > 40 || c) ? 'warm' : ''}">${l}</span>`).join('');
+    const v = (verb, label, arg, dis, small) => `<button class="btn ${dis ? 'dim' : ''}" data-cmd="verb" data-verb="${verb}" data-tid="${n.id}" ${arg !== undefined ? `data-arg="${arg}"` : ''}>${label}${small ? ` <small>${small}</small>` : ''}</button>`;
+    let b = v('flirt', 'Flirt') + v('date', 'Date: diner', 0, false, '$24') + v('date', 'Date: cafe', 1, false, '$12') + v('date', 'Date: park', 2) + v('gift', 'Gift', undefined, false, '$20');
+    if (c) { b += v('affection', 'Affection'); if (c.stage === 'dating') b += v('official', 'Make it official'); if (idx >= 1) b += v('movein', 'Move in'); if (c.stage === 'official') b += v('propose', 'Propose', undefined, false, '$200'); if (c.stage === 'engaged') b += v('marry', 'Marry', undefined, false, '$500'); b += v('breakup', 'Break up'); }
+    const info = c ? `${STAGE_LABEL[c.stage]} for ${Math.max(0, Math.floor((sim.t - c.stageSince) / 1440))} days · ${c.dates} dates` : 'Not together';
+    return `<div class="sec">Romance</div><div class="chips">${pills}</div><div class="kv"><span>Status</span><b>${esc(info)}</b></div><div class="btns">${b}</div>`;
+  }
   career() {
+    const sim = this.sim, p = sim.player, j = p.job, why = canStartShift(sim), hh = x => `${Math.floor(x) % 24}:${String(Math.round((x % 1) * 60)).padStart(2, '0')}`;
+    let h = '<div class="sec">Day job</div>';
+    if (j) h += `<div class="lead"><p>${esc(j.role)} at ${esc(bname(sim, j.bid))}</p><div class="meta"><span>$${j.wage}/h</span><span>${hh(j.shift[0])} to ${hh(j.shift[1])}</span><span>Shifts ${j.shifts}</span><span>Strikes ${j.strikes}/3</span></div>${this.meter('Performance', j.perf, '#3fa59a')}<div class="btns"><button class="btn" data-job="shift" ${why ? 'disabled' : ''}>Start shift</button><button class="btn dim" data-job="quit">Quit</button></div>${why ? `<p class="hint">${esc(why)}</p>` : ''}</div>`;
+    else h += '<p class="hint">No day job: you freelance. Apply below. A promotion comes after five good shifts; three missed or abandoned shifts get you fired.</p>';
+    if (p.apps.length) h += p.apps.map(a => `<div class="ev">Waiting to hear: ${esc(a.role)} at ${esc(bname(sim, a.bid))} (${Math.round(a.odds * 100)}% odds)</div>`).join('');
+    h += '<div class="sec">Skills</div>' + SKILLS.map(([k, l]) => `<div class="meter"><span>${l}</span><div class="bar"><i style="width:${p.skills[k]}%;--c1:#8a7ad6"></i></div><b>${Math.round(p.skills[k])}</b></div>`).join('');
+    h += `<div class="btns">${SKILLS.map(([k, l]) => `<button class="btn dim" data-job="study" data-a="${k}">Study ${l}</button>`).join('')}</div><p class="hint">Study at home for +2 (free) or at the school for +7 ($30). Each takes two hours.</p>`;
+    const vs = vacancies(sim);
+    h += `<div class="sec">Vacancies (${vs.length})</div>` + (vs.length ? vs.map(s => { const o = odds(sim, s), [sk, min] = JOB_REQ[s.role] || ['service', 0], applied = p.apps.some(a => a.bid === s.bid && a.slot === s.slot); return `<div class="lead"><p>${esc(s.role)} at ${esc(bname(sim, s.bid))}</p><div class="meta"><span>$${s.wage}/h</span><span>${hh(s.shift[0])} to ${hh(s.shift[1])}</span><span>wants ${sk} ${min}+</span><span>${Math.round(o * 100)}% odds</span></div><div class="btns"><button class="btn" data-job="apply" data-a="${s.bid}" data-b="${s.slot}" ${j || applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button></div></div>`; }).join('') : '<p class="hint">Nothing open right now. People quit and get hired every few days.</p>');
+    return h + '<div class="sec">Freelance journalism</div>' + this.journalism();
+  }
+  journalism() {
     const sim = this.sim, p = sim.player, walt = sim.npcs.find(n => n.name === 'Walt Brennan');
     const leads = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public && f.kind !== 'story' && f.kind !== 'cleared').sort((a, b) => b.sev - a.sev);
     const lvl = p.level, xp = p.xp - (lvl - 4) * 100;
@@ -2837,7 +3349,8 @@ class Game {
       case 'here': return doHere(sim, cmd.what);
       case 'publish': return publish(sim, cmd.fid, cmd.mode);
       case 'launch': return launchDispatch(sim);
-      case 'look': return setLook(sim, cmd.look, cmd.name, cmd.glasses);
+      case 'look': return setLook(sim, cmd.look, cmd.name);
+      case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
     }
   }
   replay(cmds, upto) {
@@ -2855,6 +3368,7 @@ class Game {
     this.boot(s.seed, s.cmds, s.t, s.size || 'small'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
+  optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   spriteMetrics() { return spriteMetrics(this.sim); }
   newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
@@ -2867,7 +3381,7 @@ class Game {
   startWithLook(cr) {
     if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size);
     this.styled = true;
-    this.exec({ k: 'look', look: cr.look, name: cr.name, glasses: cr.glasses });
+    this.exec({ k: 'look', look: cr.look, name: cr.name });
     this.titleAction('play');
   }
   focus(id) { const n = this.sim.byId[id]; if (!n) return; const r = this.renderer; r.follow = false; const x = n.x, y = n.y; r.cam.x = (x - y) * 32; r.cam.y = (x + y) * 16 - 20; }

@@ -1,4 +1,5 @@
 import * as D from './data.js';
+import { randomLook, defaultLook } from './looks.js';
 import { rel, hourOf } from './state.js';
 
 let NEXT = 0;
@@ -9,7 +10,7 @@ export function makeNpc(sim, o) {
     id: NEXT++, name: o.name, sex: o.sex, age: o.age, isPlayer: !!o.player,
     stage: o.age < 13 ? 'child' : o.age < 18 ? 'teen' : o.age < 30 ? 'young adult' : o.age < 50 ? 'adult' : o.age < 65 ? 'middle-aged' : 'senior',
     tr: { extra: trait(rng), agree: trait(rng), consc: trait(rng), open: trait(rng), neuro: trait(rng), ambition: trait(rng), impulse: trait(rng), empathy: trait(rng) },
-    look: { hair: o.hair || rng.pick(D.HAIR), hairCol: o.hairCol || rng.pick(D.HAIR_COL), skin: rng.pick(D.SKIN), jacket: o.jacket || rng.pick(D.JACKET), pants: rng.pick(D.PANTS), h: o.age < 13 ? rng.range(0.68, 0.78) : o.age < 18 ? rng.range(0.86, 0.96) : rng.range(0.9, 1.1), wide: o.age < 13 ? 0.9 : rng.range(0.9, 1.15), hat: rng.chance(0.12) ? rng.pick(['#e0525a', '#3fa59a', '#f6c91c', '#8a6ad0']) : null, f },
+    look: { ...randomLook(rng, o.sex, o.age), f, ...(o.hair ? { hair: o.hair } : {}), ...(o.hairCol ? { hairCol: o.hairCol } : {}), ...(o.jacket ? { jacket: o.jacket } : {}) },
     home: null, hh: null, job: null, role: o.role || null, money: o.money ?? rng.int(40, 600),
     needs: { hunger: rng.range(45, 90), energy: rng.range(45, 90), social: rng.range(35, 85), fun: rng.range(35, 85), hygiene: rng.range(50, 95) },
     mood: 60, x: 0, y: 0, px: 0, py: 0, in: null, ix: 4, iy: 3, pix: 4, piy: 3,
@@ -33,7 +34,7 @@ const CAST = [
   { name: 'Marcus Bell', sex: 'm', age: 36, home: 'house', role: ['bar', 'Owner'], hair: 'short', hairCol: '#2a1a21', jacket: '#5b6378' },
 ];
 
-function shiftFor(kind, role, idx) {
+export function shiftFor(kind, role, idx) {
   const ownerish = ['Owner', 'Editor', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Manager', 'Foreman'].includes(role);
   switch (kind) {
     case 'diner': return ownerish ? [6, 15] : idx % 2 ? [13, 21] : [6, 14];
@@ -63,6 +64,7 @@ export function genPeople(sim) {
   const take = (pred) => { const i = homes.findIndex(pred); return i < 0 ? null : homes.splice(i, 1)[0]; };
   // player
   const ev = makeNpc(sim, { name: 'Evelyn Carter', sex: 'f', age: 31, player: true, hair: 'bun', hairCol: '#2a1a21', jacket: '#8a6b3a', money: 640 });
+  ev.look = { ...ev.look, hair: 'bun', hairCol: '#2a1a21', skin: '#c68a62', eyes: '#6b3a1a', jacket: '#8a6b3a', shirt: '#fcf3df', pants: '#2a1a21', outfit: 'casual', hat: 'none', glasses: 'none', beard: 'none', mouth: 'smile', brows: 'thin', h: 1, wide: 1, f: true };
   ev.tr = { extra: .55, agree: .6, consc: .7, open: .85, neuro: .45, ambition: .75, impulse: .4, empathy: .7 };
   ev.job = null; ev.role = 'Freelance Journalist'; ev.level = 4; ev.cred = 52; ev.xp = 40;
   const h3b = take(h => h.b.name === 'Riverside Apts' && h.unit && h.unit.label === '#3B'); place(ev, h3b, [ev]); people.push(ev);
@@ -117,12 +119,13 @@ export function genPeople(sim) {
     D.JOBS[kind].forEach(([role, wage], idx) => {
       let who = people.find(p => p.role === role && p.cast && !p.job && CAST.find(c => c.name === p.name)?.role[0] === kind);
       if (!who) {
+        if (!['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor'].includes(role) && rng.chance(0.28)) return;           // left open: a vacancy
         const pool = people.filter(p => !p.job && !p.isPlayer && !p.cast && p.age >= 19 && p.age < 66 && !used.has(p.id));
         if (!pool.length) return;
         who = rng.pick(pool);
         who.role = role;
       }
-      who.job = { bid: b.id, role, wage, shift: shiftFor(kind, role, idx) }; used.add(who.id);
+      who.job = { bid: b.id, slot: idx, role, wage, shift: shiftFor(kind, role, idx) }; used.add(who.id);
     });
   }
   // outfits say what a person does
@@ -142,7 +145,7 @@ export function genPeople(sim) {
     else if (p.age >= 66) o = 'senior';
     else if (L.f && sim.rng.chance(0.38)) o = 'dress';
     else if (!L.f && sim.rng.chance(0.3)) o = 'hoodie';
-    L.outfit = o; if (!p.isPlayer && sim.rng.chance(0.14)) p.glasses = true;
+    L.outfit = o;
   }
   for (const p of people) {
     if (p.age >= 66) p.role = 'Retired'; else if (!p.job && !p.isPlayer) p.role = p.age < 6 ? 'Toddler' : p.age < 18 ? 'Student' : 'Between jobs';

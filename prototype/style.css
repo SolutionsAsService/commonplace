@@ -152,3 +152,16 @@ body:not(.playing) #left, body:not(.playing) #tabs, body:not(.playing) #where, b
 .sw-b.on { outline: 4px solid var(--amber); outline-offset: 1px; }
 .cr input[type=text], .cr input[type=number] { font: inherit; font-weight: 700; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 10px; background: #fff; width: 100%; min-height: 44px; }
 @media (max-width: 640px) { .cr { grid-template-columns: 1fr; } #crprev { width: 100%; height: 200px; } .cr .opt { grid-template-columns: 1fr; } }
+
+.crtabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.crtab { min-height: 44px; padding: 0 16px; font-weight: 900; letter-spacing: .5px; background: var(--plum); color: var(--paper); border: 3px solid var(--ink); border-radius: 12px 12px 4px 4px; }
+.crtab.on { background: var(--amber); color: var(--ink); }
+.crpage { max-height: min(52vh, 470px); overflow: auto; padding-right: 6px; }
+.sw-c { min-width: 36px; width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+input.crcolor { width: 44px; height: 44px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: none; cursor: pointer; }
+.crside { width: 210px; }
+.cr { grid-template-columns: 210px 1fr; }
+#creator { width: min(900px, calc(100vw - 16px)); }
+.cr .opt { grid-template-columns: 112px 1fr; }
+@media (max-width: 760px) { .crside { width: 100%; } #crprev { height: 220px; } .cr { grid-template-columns: 1fr; } }
+@media (pointer: coarse), (max-width: 760px) { .sw-c { min-width: 44px; width: 44px; height: 44px; } .crtab { min-height: 44px; } input.crcolor { width: 44px; height: 44px; } }

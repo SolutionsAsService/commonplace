@@ -4,7 +4,9 @@ import { drawPerson } from './draw_people.js';
 import { hourOf, dayOf, dowOf, rel, factText, clamp, bname, nm, first } from './state.js';
 import { isOpen } from './sim.js';
 import { storyValue } from './player.js';
-import { SKIN, HAIR, HAIR_COL, JACKET } from './data.js';
+import { SKILLS, vacancies, odds, canStartShift, JOB_REQ } from './career.js';
+import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
+import { SKINS, HAIR_COLS, EYE_COLS, CLOTH_COLS, HAIR_STYLES, FACE_SHAPES, EYE_SHAPES, BROWS, NOSES, MOUTHS, FACIAL, GLASSES, HATS, EARRINGS, NECK, BAGS, SHOES, BOTTOMS, SLEEVES, OUTFIT_LIST, BODIES, defaultLook, randomLook } from './looks.js';
 
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
@@ -44,8 +46,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job]'); if (!t) return;
       const d = t.dataset;
+      if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
       if (d.cr) { this.crSet(d.cr); return; }
       if (d.crgo) { this.crGo(d.crgo); return; }
       if (d.tab) this.openTab(d.tab);
@@ -94,61 +97,72 @@ export class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
-    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal(a.kind === 'arrest' ? 'Taken in' : 'A word with the police', a.text); }
+    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || 'Notice', a.text); }
     if (!this.$('panel').classList.contains('hidden') && (t - this.lastPanel >= 20 || force)) this.renderPanel();
   }
-  // ----- character customisation (Style Guide sheet) -----
+  // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
   openCreator() {
     const p = this.sim.player;
-    this.cr = this.cr || { name: p.name, look: { ...p.look }, glasses: false, seed: this.g.seed, size: this.g.size };
+    this.cr = this.cr || { name: p.name, look: { ...defaultLook(), ...p.look }, seed: this.g.seed, size: this.g.size, tab: 'face', turn: 0, walk: true };
     this.$('creator').classList.remove('hidden'); this.renderCreator();
+    clearInterval(this._crT); this._crT = setInterval(() => this.drawCrPreview(), 60);
   }
   crSet(spec) {
-    const [k, v] = [spec.slice(0, spec.indexOf(':')), spec.slice(spec.indexOf(':') + 1)], L = this.cr.look;
-    if (k === 'skin') L.skin = v; else if (k === 'hair') L.hair = v; else if (k === 'hairCol') L.hairCol = v; else if (k === 'eyes') L.eyes = v;
-    else if (k === 'jacket') L.jacket = v; else if (k === 'mouth') L.mouth = v; else if (k === 'beard') L.beard = v === 'none' ? null : v;
-    else if (k === 'glasses') this.cr.glasses = v === '1';
+    const k = spec.slice(0, spec.indexOf(':')), v = spec.slice(spec.indexOf(':') + 1), c = this.cr, L = c.look;
+    if (k === 'tab') c.tab = v;
+    else if (k === 'turn') c.turn = (c.turn + 1) % 4;
+    else if (k === 'walk') c.walk = !c.walk;
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
-    else if (k === 'size') this.cr.size = v;
-    else if (k === 'dice') this.cr.seed = Math.floor(Math.random() * 90000) + 1000;
+    else if (k === 'size') c.size = v;
+    else if (k === 'dice') c.seed = Math.floor(Math.random() * 90000) + 1000;
+    else if (k === 'rand') { c.look = { ...c.look, ...randomLook({ next: Math.random }, Math.random() < 0.5 ? 'f' : 'm', 28), outfit: L.outfit, h: 1, wide: 1 }; }
+    else if (k === 'reset') c.look = { ...defaultLook(), ...this.sim.player.look };
+    else if (k === 'save') { const all = this.crSaved(); all.unshift({ n: c.name, look: { ...L } }); localStorage.setItem('commonplace.looks', JSON.stringify(all.slice(0, 8))); }
+    else if (k === 'load') { const s = this.crSaved()[+v]; if (s) { c.look = { ...defaultLook(), ...s.look }; c.name = s.n || c.name; } }
+    else if (v === '1' || v === '0') L[k] = v === '1';
+    else L[k] = v === 'none' && (k === 'lip' || k === 'shadow' || k === 'beardCol') ? null : v;
     this.renderCreator(true);
   }
+  crSaved() { try { return JSON.parse(localStorage.getItem('commonplace.looks') || '[]'); } catch (e) { return []; } }
   crGo(w) {
-    if (w === 'cancel') { this.$('creator').classList.add('hidden'); return; }
-    const nm = this.$('crname'), sd = this.$('crseed'); if (nm) this.cr.name = nm.value; if (sd) this.cr.seed = Math.max(1, Math.floor(+sd.value) || this.g.seed);
-    this.$('creator').classList.add('hidden'); this.g.startWithLook(this.cr);
+    if (w === 'cancel') { this.$('creator').classList.add('hidden'); clearInterval(this._crT); return; }
+    const nm = this.$('crname'), sd = this.$('crseed'); if (nm) this.cr.name = nm.value; if (sd && sd.value) this.cr.seed = Math.max(1, Math.floor(+sd.value) || this.g.seed);
+    this.$('creator').classList.add('hidden'); clearInterval(this._crT); this.g.startWithLook(this.cr);
   }
-  renderCreator(keepText) {
+  renderCreator(keep) {
     const c = this.cr, L = c.look, el = this.$('creator');
-    if (keepText) { const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
-    const sw = (k, val, label, bg, on) => `<button class="sw-b ${on ? 'on' : ''}" data-cr="${k}:${val}" aria-label="${k} ${label}" aria-pressed="${!!on}" ${bg ? `style="background:${bg}"` : ''}>${bg ? '' : label}</button>`;
-    const BODIES = [['0.94,0.9', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['0.88,1', 'Petite']];
-    const EYES = ['#6b3a1a', '#3f9a4a', '#3a78c8', '#8a3fb0'];
-    const HC = ['#4a2c1a', '#d9702a', '#f0c840', '#3a6fd0', '#7a4ad0', '#2a1a21', '#e8e4dc'];
-    const MOUTH = [['neutral', 'Neutral'], ['smile', 'Smile'], ['grin', 'Grin'], ['angry', 'Cross'], ['sleepy', 'Sleepy']];
-    el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas></div><div>
-      <div class="opt"><span>NAME</span><input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name"></div>
-      <div class="opt"><span>BODY</span><div class="sw-row">${BODIES.map(([v, l]) => sw('body', v, l, null, +v.split(',')[0] === L.h)).join('')}</div></div>
-      <div class="opt"><span>SKIN</span><div class="sw-row">${SKIN.map(s => sw('skin', s, s, s, L.skin === s)).join('')}</div></div>
-      <div class="opt"><span>HAIR</span><div class="sw-row">${HAIR.map(h => sw('hair', h, h, null, L.hair === h)).join('')}</div></div>
-      <div class="opt"><span>HAIR COLOR</span><div class="sw-row">${HC.map(s => sw('hairCol', s, s, s, L.hairCol === s)).join('')}</div></div>
-      <div class="opt"><span>EYES</span><div class="sw-row">${EYES.map(s => sw('eyes', s, s, s, L.eyes === s)).join('')}</div></div>
-      <div class="opt"><span>FACIAL HAIR</span><div class="sw-row">${['none', 'stache', 'beard'].map(b => sw('beard', b, b, null, (L.beard || 'none') === b)).join('')}</div></div>
-      <div class="opt"><span>OUTFIT</span><div class="sw-row">${JACKET.map(s => sw('jacket', s, s, s, L.jacket === s)).join('')}${sw('glasses', c.glasses ? '0' : '1', 'Glasses', null, c.glasses)}</div></div>
-      <div class="opt"><span>EXPRESSION</span><div class="sw-row">${MOUTH.map(([m, l]) => sw('mouth', m, l, null, (L.mouth || 'smile') === m)).join('')}</div></div>
-      <div class="opt"><span>WORLD SIZE</span><div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => sw('size', v, l, null, (c.size || 'small') === v)).join('')}</div></div>
-      <div class="opt"><span>WORLD SEED</span><div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div></div>
+    if (keep) { const nm = this.$('crname'), sd = this.$('crseed'); if (nm) c.name = nm.value; if (sd && sd.value) c.seed = Math.floor(+sd.value) || c.seed; }
+    const on = (a, b) => a === b;
+    const choice = (key, list) => `<div class="sw-row">${list.map(([id, lab]) => `<button class="sw-b ${on(L[key] ?? list[0][0], id) ? 'on' : ''}" data-cr="${key}:${id}" aria-pressed="${on(L[key] ?? list[0][0], id)}">${lab}</button>`).join('')}</div>`;
+    const color = (key, list, extra) => `<div class="sw-row">${extra === 'none' ? `<button class="sw-b ${!L[key] ? 'on' : ''}" data-cr="${key}:none">None</button>` : ''}${list.map(s => `<button class="sw-b sw-c ${L[key] === s ? 'on' : ''}" style="background:${s}" data-cr="${key}:${s}" aria-label="${key} ${s}"></button>`).join('')}<input class="crcolor" type="color" data-key="${key}" value="${/^#[0-9a-f]{6}$/i.test(L[key] || '') ? L[key] : '#888888'}" aria-label="Custom ${key} colour" title="Any colour"></div>`;
+    const tog = (key) => `<div class="sw-row"><button class="sw-b ${L[key] ? 'on' : ''}" data-cr="${key}:${L[key] ? 0 : 1}" aria-pressed="${!!L[key]}">${L[key] ? 'On' : 'Off'}</button></div>`;
+    const row = (lab, html) => `<div class="opt"><span>${lab}</span>${html}</div>`;
+    const TABS = { face: 'Face', hair: 'Hair', body: 'Body', outfit: 'Outfit', extras: 'Extras', world: 'World' };
+    const PAGES = {
+      face: () => row('FACE SHAPE', choice('faceShape', FACE_SHAPES)) + row('EYES', choice('eyeShape', EYE_SHAPES)) + row('EYE COLOR', color('eyes', EYE_COLS)) + row('EYEBROWS', choice('brows', BROWS)) + row('NOSE', choice('nose', NOSES)) + row('MOUTH', choice('mouth', MOUTHS)) + row('LIP COLOR', color('lip', ['#d9402a', '#c0392b', '#e8788a', '#8a3b4e', '#7a4ad0'], 'none')) + row('EYESHADOW', color('shadow', ['#7a4ad0', '#3a78c8', '#3fa59a', '#e8788a', '#f6c91c'], 'none')) + row('FRECKLES', tog('freckles')) + row('BEAUTY MARK', tog('mole')) + row('SCAR', tog('scar')) + row('BLUSH', tog('blush')),
+      hair: () => row('STYLE', choice('hair', HAIR_STYLES)) + row('HAIR COLOR', color('hairCol', HAIR_COLS)) + row('FACIAL HAIR', choice('beard', FACIAL)) + row('BEARD COLOR', color('beardCol', HAIR_COLS, 'none')),
+      body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
+      outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
+      extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
+      world: () => row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
+    };
+    const saved = this.crSaved();
+    el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div class="crside"><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas>
+      <div class="sw-row" style="margin-top:8px"><button class="sw-b" data-cr="turn:1">↻ Turn</button><button class="sw-b ${c.walk ? 'on' : ''}" data-cr="walk:1" aria-pressed="${c.walk}">Walk</button><button class="sw-b" data-cr="rand:1">🎲 Random</button><button class="sw-b" data-cr="reset:1">Reset</button></div>
+      <div class="sw-row" style="margin-top:6px"><button class="sw-b" data-cr="save:1">Save look</button>${saved.map((s, i) => `<button class="sw-b" data-cr="load:${i}" title="${esc(s.n)}">${esc((s.n || 'Look').split(' ')[0])} ${i + 1}</button>`).join('')}</div></div>
+      <div class="crmain"><div class="crtabs" role="tablist">${Object.entries(TABS).map(([id, lab]) => `<button class="crtab ${c.tab === id ? 'on' : ''}" role="tab" aria-selected="${c.tab === id}" data-cr="tab:${id}">${lab}</button>`).join('')}</div><div class="crpage">${PAGES[c.tab]()}</div>
       <div class="btns"><button class="btn" data-crgo="go">Start in Maplewood</button><button class="btn dim" data-crgo="cancel">Back</button></div></div></div>`;
+    el.querySelectorAll('input.crcolor').forEach(i => i.addEventListener('input', () => { this.cr.look[i.dataset.key] = i.value; this.drawCrPreview(); }));
     this.drawCrPreview();
   }
   drawCrPreview() {
-    const cv = this.$('crprev'); if (!cv) return; const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
-    x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(210, 500, 120, 22, 0, 0, 7); x.fill();
-    const n = { id: 1, face: 1, cast: true, glasses: this.cr.glasses, look: { ...this.cr.look, pants: this.sim.player.look.pants } };
-    drawPerson(x, { zoom: 8.2, dpr: 1.5, ink: 4.2 }, n, 210, 500, { t: 0 });
+    const cv = this.$('crprev'); if (!cv || !this.cr) return; const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+    x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(210, 506, 120, 22, 0, 0, 7); x.fill();
+    const tt = performance.now(), turn = this.cr.turn, n = { id: 1, face: turn % 2 === 0 ? 1 : -1, back: turn >= 2, cast: true, age: 30, look: { ...defaultLook(), ...this.cr.look, outfit: this.cr.look.outfit } };
+    drawPerson(x, { zoom: 7.4, dpr: 1.5, ink: 4.2 }, n, 210, 506, { t: tt, moving: this.cr.walk });
   }
   nearZone() { return null; }
   nearBuilding(p) { const sim = this.sim; for (const b of sim.world.bldgs) if (Math.abs(p.x - (b.x + b.w / 2)) < b.w / 2 + 2 && Math.abs(p.y - (b.y + b.h / 2)) < b.h / 2 + 1.6 && b.kind !== 'light') return `Outside ${b.name || b.title}`; return null; }
@@ -179,6 +193,7 @@ export class UI {
       for (const [v, l, ico] of VERBS) h += btn('verb', '', ico, l, `data-verb="${v}" data-tid="${sel.id}"`);
       h += `<button class="act" data-more>…<span></span>More${this.more ? ' ▴' : ' ▾'}</button>`;
       if (this.more) {
+        if (sel.age >= 18) { h += btn('verb', '', '♥', 'Ask on a date (park)', `data-verb="date" data-tid="${sel.id}" data-arg="2"`) + btn('verb', '', '🎁', 'Give a gift', `data-verb="gift" data-tid="${sel.id}"`, false, '$20'); }
         const leads = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public && !f.subjects.includes(sel.id)).slice(-4);
         h += leads.length ? leads.map(f => btn('verb', '', '📣', 'Tell: ' + short(factText(sim, f)), `data-verb="gossip" data-tid="${sel.id}" data-arg="${f.id}"`)).join('') : '<p class="hint">You have no leads to share yet.</p>';
         const asks = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public).slice(-4);
@@ -212,6 +227,12 @@ export class UI {
     if (e.success === true && verb === 'help') chips.push(`<span>+$${e.money}</span>`); if (e.success === false && verb === 'help') chips.push('<span class="neg">Not this week</span>');
     if (e.declined) chips.push('<span class="neg">Declined</span>'); if (e.cost) chips.push(`<span class="neg">-$${e.cost} at ${e.where}</span>`); if (e.where && !e.cost) chips.push(`<span class="info">${e.where}</span>`);
     if (e.corroborated) chips.push('<span>Second source: reliability up</span>');
+    if (e.need) chips.push(`<span class="neg">Needs: ${esc(e.need)}</span>`);
+    if (e.stage) chips.push(`<span class="info">${e.stage === 'ended' ? 'Relationship ended' : 'Stage: ' + esc(e.stage)}</span>`);
+    if (e.dates) chips.push(`<span>Dates together: ${e.dates}</span>`);
+    if (e.cheating) chips.push('<span class="neg">Someone may find out</span>');
+    if (e.guests) chips.push(`<span>${e.guests} guests</span>`);
+    if (e.moved) chips.push('<span class="info">They moved in</span>');
     for (const id of res.learned || []) chips.push(`<span class="info">New lead: ${esc(short(factText(sim, sim.facts[id])))}${sim.facts[id].distorted ? '' : ''}</span>`);
     el.innerHTML = `<div class="ph" style="display:flex;justify-content:space-between;border-bottom:3px solid var(--ink);margin-bottom:6px"><b>${esc(n.name)}</b><button class="x" data-close="dialog" aria-label="Close">×</button></div>` +
       (res.lines || []).map(l => `<div class="line"><b>${esc(first(nm(sim, l.who)))}</b><p>${esc(l.text)}</p></div>`).join('') + (chips.length ? `<div class="eff">${chips.join('')}</div>` : '') + '<div class="btns"><button class="btn" data-close="dialog">Continue</button></div>';
@@ -247,9 +268,33 @@ export class UI {
       <div class="chips">${personality(n).map(([t, c]) => `<span class="chip ${c}">${t}</span>`).join('')}<span class="chip">${moodWord(n.mood)}</span></div>
       <div class="sec">Between you</div>${this.meter('Affinity', r.aff, '#e09e4d', -100, 100)}${this.meter('Trust', r.trust, '#3d6b64')}${this.meter('Attraction', r.attr, '#d6303a')}${this.meter('Familiarity', r.fam, '#8a7ad6')}
       <div class="kv"><span>Standing</span><b>${esc(relLabel(rel(p, n, false), n))}</b></div><div class="kv"><span>Home</span><b>${esc(bname(sim, n.home.id))}${n.unit ? ' ' + n.unit : ''}</b></div><div class="kv"><span>Right now</span><b>${esc(n.arrested ? 'in custody' : (n.label || n.act))}</b></div><div class="kv"><span>Where</span><b>${this.whereIs(n)}</b></div>
+      ${this.romanceBlock(n)}
       <div class="sec">What they remember about you</div>${mems.length ? mems.map(m => `<div class="ev"><time>${fmtDate(m.t)} ${fmtTime(m.t)}</time>${esc(m.text)}</div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
   }
+  romanceBlock(n) {
+    const sim = this.sim, p = sim.player;
+    if (n.age < 18 || n === p) return '';
+    const c = coupleOf(sim, p, n), idx = c ? STAGES.indexOf(c.stage) : -1, r = rel(p, n, false) || { attr: 0 };
+    const pills = ['Crush', ...STAGES.map(s => STAGE_LABEL[s])].map((l, i) => `<span class="chip ${i <= idx + 1 && (i > 0 || r.attr > 40 || c) ? 'warm' : ''}">${l}</span>`).join('');
+    const v = (verb, label, arg, dis, small) => `<button class="btn ${dis ? 'dim' : ''}" data-cmd="verb" data-verb="${verb}" data-tid="${n.id}" ${arg !== undefined ? `data-arg="${arg}"` : ''}>${label}${small ? ` <small>${small}</small>` : ''}</button>`;
+    let b = v('flirt', 'Flirt') + v('date', 'Date: diner', 0, false, '$24') + v('date', 'Date: cafe', 1, false, '$12') + v('date', 'Date: park', 2) + v('gift', 'Gift', undefined, false, '$20');
+    if (c) { b += v('affection', 'Affection'); if (c.stage === 'dating') b += v('official', 'Make it official'); if (idx >= 1) b += v('movein', 'Move in'); if (c.stage === 'official') b += v('propose', 'Propose', undefined, false, '$200'); if (c.stage === 'engaged') b += v('marry', 'Marry', undefined, false, '$500'); b += v('breakup', 'Break up'); }
+    const info = c ? `${STAGE_LABEL[c.stage]} for ${Math.max(0, Math.floor((sim.t - c.stageSince) / 1440))} days · ${c.dates} dates` : 'Not together';
+    return `<div class="sec">Romance</div><div class="chips">${pills}</div><div class="kv"><span>Status</span><b>${esc(info)}</b></div><div class="btns">${b}</div>`;
+  }
   career() {
+    const sim = this.sim, p = sim.player, j = p.job, why = canStartShift(sim), hh = x => `${Math.floor(x) % 24}:${String(Math.round((x % 1) * 60)).padStart(2, '0')}`;
+    let h = '<div class="sec">Day job</div>';
+    if (j) h += `<div class="lead"><p>${esc(j.role)} at ${esc(bname(sim, j.bid))}</p><div class="meta"><span>$${j.wage}/h</span><span>${hh(j.shift[0])} to ${hh(j.shift[1])}</span><span>Shifts ${j.shifts}</span><span>Strikes ${j.strikes}/3</span></div>${this.meter('Performance', j.perf, '#3fa59a')}<div class="btns"><button class="btn" data-job="shift" ${why ? 'disabled' : ''}>Start shift</button><button class="btn dim" data-job="quit">Quit</button></div>${why ? `<p class="hint">${esc(why)}</p>` : ''}</div>`;
+    else h += '<p class="hint">No day job: you freelance. Apply below. A promotion comes after five good shifts; three missed or abandoned shifts get you fired.</p>';
+    if (p.apps.length) h += p.apps.map(a => `<div class="ev">Waiting to hear: ${esc(a.role)} at ${esc(bname(sim, a.bid))} (${Math.round(a.odds * 100)}% odds)</div>`).join('');
+    h += '<div class="sec">Skills</div>' + SKILLS.map(([k, l]) => `<div class="meter"><span>${l}</span><div class="bar"><i style="width:${p.skills[k]}%;--c1:#8a7ad6"></i></div><b>${Math.round(p.skills[k])}</b></div>`).join('');
+    h += `<div class="btns">${SKILLS.map(([k, l]) => `<button class="btn dim" data-job="study" data-a="${k}">Study ${l}</button>`).join('')}</div><p class="hint">Study at home for +2 (free) or at the school for +7 ($30). Each takes two hours.</p>`;
+    const vs = vacancies(sim);
+    h += `<div class="sec">Vacancies (${vs.length})</div>` + (vs.length ? vs.map(s => { const o = odds(sim, s), [sk, min] = JOB_REQ[s.role] || ['service', 0], applied = p.apps.some(a => a.bid === s.bid && a.slot === s.slot); return `<div class="lead"><p>${esc(s.role)} at ${esc(bname(sim, s.bid))}</p><div class="meta"><span>$${s.wage}/h</span><span>${hh(s.shift[0])} to ${hh(s.shift[1])}</span><span>wants ${sk} ${min}+</span><span>${Math.round(o * 100)}% odds</span></div><div class="btns"><button class="btn" data-job="apply" data-a="${s.bid}" data-b="${s.slot}" ${j || applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button></div></div>`; }).join('') : '<p class="hint">Nothing open right now. People quit and get hired every few days.</p>');
+    return h + '<div class="sec">Freelance journalism</div>' + this.journalism();
+  }
+  journalism() {
     const sim = this.sim, p = sim.player, walt = sim.npcs.find(n => n.name === 'Walt Brennan');
     const leads = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public && f.kind !== 'story' && f.kind !== 'cleared').sort((a, b) => b.sev - a.sev);
     const lvl = p.level, xp = p.xp - (lvl - 4) * 100;

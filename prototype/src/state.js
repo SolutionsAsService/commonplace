@@ -45,6 +45,9 @@ export function factText(sim, f) {
   switch (f.kind) {
     case 'theft': return `${s[0]} took something from ${place} without paying`;
     case 'romance': return `${s[0]} and ${s[1]} are seeing each other`;
+    case 'engaged': return `${s[0]} and ${s[1]} are engaged`;
+    case 'wedding': return `${s[0]} and ${s[1]} got married at Town Hall`;
+    case 'breakup': return `${s[0]} and ${s[1]} have split up`;
     case 'cheating': return `${s[0]} has been seeing ${s[1]} behind ${s[2]}'s back`;
     case 'stake': return `Mayor ${s[0]} holds a stake in Mill Works while voting on its permit`;
     case 'debt': return `${s[0]} owes a lot of money to a gambling ring`;

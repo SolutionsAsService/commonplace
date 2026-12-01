@@ -14,6 +14,8 @@
 
 **v3 additions (1 Dec 2026, owner: "good people sprites"):** people are dressed by role; sprite lab numbers: 12 outfits, 9 hair styles, silhouette mean IoU 0.746, near-twin pairs 75 of 1,653 (4.5%). The bubble set stays the only marker (no plumbob).
 
+**v4 (1 Dec 2026):** customisation is part of the look: `looks.js` lists every part, so a new hairstyle or hat is one entry plus one drawing. Sprite lab: 22 hairstyles in the town, near-twin pairs 68 of 1,653 (4.1%).
+
 **Sheet measured** (`art-measure-styleguide.json`): ink share 0.161, warm 0.592, mean lightness 0.655, saturation 0.549, edge density 0.192. **Build v2** (town + interior screenshots): ink 0.051, warm 0.390, lightness 0.583, saturation 0.413, edge density 0.082. Open: the build is calmer, less saturated and less warm than the sheet, and its dark share is low because the sheet has a large dark sidebar.
 
 ---

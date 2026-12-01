@@ -1,3 +1,4 @@
+import { makeCouple, cheat } from './romance.js';
 import { rel, clamp, remember, log, nm, first, bname, bld, onShift, hourOf, factText, roomOf } from './state.js';
 
 // ---------- facts and knowledge ----------
@@ -123,15 +124,21 @@ export function converse(sim, a, b, topic, o = {}) {
       res.eff.success = ok; res.eff.p = p;
       if (ok) {
         say(a.id, rng.pick(LINES.flirt.yes)); say(b.id, 'Yes. I would like that. Quietly, for now.');
-        rab.state = rba.state = 'dating'; a.partner = b.id; b.partner = a.id; rab.aff = clamp(rab.aff + 10); rba.aff = clamp(rba.aff + 10); rab.attr = clamp(rab.attr + 12); rba.attr = clamp(rba.attr + 12);
-        val = 0.9; sim.stats.romances++;
-        const pa = partnerOf(sim, a) !== b ? null : null; // (partner overwritten above)
-        const f = newFact(sim, { kind: 'romance', subjects: [a.id, b.id], place: where, sev: 1 });
-        for (const w of [a, b]) learn(sim, w, f, 0.97, w.id, { direct: true });
-        for (const w of witnesses()) if (rng.chance(0.55)) learn(sim, w, f, 0.78, null, { direct: true });
+        const pa0 = partnerOf(sim, a), pb0 = partnerOf(sim, b);
+        rab.aff = clamp(rab.aff + 10); rba.aff = clamp(rba.aff + 10); rab.attr = clamp(rab.attr + 12); rba.attr = clamp(rba.attr + 12);
+        if ((pa0 && pa0 !== b) || (pb0 && pb0 !== a)) {           // someone is already taken: a secret, until it is not
+          const cheater = pa0 && pa0 !== b ? a : b; cheat(sim, cheater, cheater === a ? b : a, witnesses());
+          val = 0.5; text = `${first(a.name)} and ${first(b.name)} were a little too close`;
+          if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} share a secret. It may not stay one.`, [a.id, b.id], true);
+        } else {
+          makeCouple(sim, a, b, 'dating'); val = 0.9;
+          const f = newFact(sim, { kind: 'romance', subjects: [a.id, b.id], place: where, sev: 1 });
+          for (const w of [a, b]) learn(sim, w, f, 0.97, w.id, { direct: true });
+          for (const w of witnesses()) if (rng.chance(0.55)) learn(sim, w, f, 0.78, null, { direct: true });
+          text = `${first(a.name)} and ${first(b.name)} started seeing each other`;
+          if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are seeing each other.`, [a.id, b.id], true);
+        }
         a.bubble = { k: 'heart', until: sim.t + 40 }; b.bubble = { k: 'heart', until: sim.t + 40 };
-        text = `${first(a.name)} and ${first(b.name)} started seeing each other`;
-        if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are seeing each other.`, [a.id, b.id], true);
       } else {
         say(a.id, rng.pick(LINES.flirt.yes)); say(b.id, rng.pick(LINES.flirt.no));
         rab.aff = clamp(rab.aff - 1.5); rab.attr = clamp(rab.attr - 4); val = -0.35; text = `${first(a.name)} was turned down by ${first(b.name)}`;

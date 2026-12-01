@@ -37,3 +37,16 @@ export function spriteMetrics(sim, zoom = 1.3) {
   const kinds = new Set(people.map(n => n.look.outfit)), hairs = new Set(people.map(n => n.look.hair));
   return { people: items.length, pairs, meanSilhouetteIoU: +(sum / pairs).toFixed(3), nearTwinPairs: twins, nearTwinOfPairs: `${twins}/${pairs}`, twinExamples: twinNames, outfits: kinds.size, hairStyles: hairs.size, meanHeightPx: +(items.reduce((s, o) => s + o.area, 0) / items.length).toFixed(0) };
 }
+
+// Every option of one kind on one body, for checking that nothing is broken.
+import { HAIR_STYLES, FACIAL, EYE_SHAPES, MOUTHS, HATS, GLASSES, defaultLook } from './looks.js';
+export function optionSheet() {
+  const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 900; const x = cv.getContext('2d'); x.fillStyle = '#bfe6a8'; x.fillRect(0, 0, 1400, 900);
+  const base = { ...defaultLook(), hairCol: '#6b4226', skin: '#e8b88f', outfit: 'casual', f: true };
+  const view = { zoom: 1.9, dpr: 1, ink: 2.3 };
+  const row = (list, key, y, extra = {}) => list.forEach(([id], i) => { drawPerson(x, view, { id: 3, face: 1, age: 30, look: { ...base, ...extra, [key]: id } }, 40 + i * 48, y, { t: 0 }); x.fillStyle = '#1c1420'; x.font = '9px sans-serif'; x.textAlign = 'center'; x.fillText(id, 40 + i * 48, y + 11); });
+  row(HAIR_STYLES.slice(0, 14), 'hair', 105); row(HAIR_STYLES.slice(14), 'hair', 230);
+  row(FACIAL, 'beard', 355, { hair: 'short' }); row(EYE_SHAPES, 'eyeShape', 480, { hair: 'short' }); row(MOUTHS, 'mouth', 605, { hair: 'short' });
+  row(HATS, 'hat', 730, { hair: 'short' }); row(GLASSES, 'glasses', 855, { hair: 'short' });
+  return cv;
+}

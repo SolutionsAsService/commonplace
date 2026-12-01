@@ -1,0 +1,102 @@
+# Roadmap and chart (gdada Frontier, 1 Dec 2026)
+
+Planned in accordance with [VISION.md](VISION.md) and the design docs (`design/master-prompt.md` §23 phases, `design/world-design.md` §17 milestones). Order is by what unblocks what. Each item names its acceptance test, because gdada counts a claim only if a machine or a person can repeat the check.
+
+## Where the build stands
+
+| Design anchor | State after slice 4 |
+|---|---|
+| Autonomous people, needs, memory, rumours (§13, §25) | built |
+| Crime, police, press (§8, §18) | built, shallow courts |
+| Procedural towns: Hamlet, Small, Large (world-design §5) | built |
+| Character customisation (Style Guide sheet) | **built (slice 4)**: 28 hairstyles, 9 facial hair, 7 eye shapes, 6 brows, 8 mouths, 8 hats, 6 glasses, 12 outfits, free colours, saved looks |
+| Careers: skills, vacancies, applications, shifts, promotion, firing, job market (§6) | **built (slice 4)** for 15 roles; no business ownership, no politics, no courts |
+| Romance: stages, dates, gifts, move in, propose, marry, breakup, cheating, neglect, NPC couples (§5) | **built (slice 4)**; no children, no family tree, no divorce settlement |
+| Camera: rotate, tilt, look inside buildings (world-design §10) | **planned (slice 5)** |
+| Isometric people (4 facings under rotation) | **planned (slice 5)**; today 2 facings plus a back view |
+| City and Metropolis with skyscrapers (§2, §6) | **planned (slice 6)** |
+| Pets and animals | **planned (slice 7)** |
+| World themes, history, editor, mods (§13, §14, §20) | planned (slices 8 to 10) |
+
+## The chart
+
+```mermaid
+flowchart TD
+  S4["Slice 4 DONE: customiser, careers, romance"] --> S5
+  subgraph S5["Slice 5: the camera"]
+    R1["rotWorld: 4 rotated copies of the world<br/>(tiles, buildings, trees, lamps, marks)"] --> R2["View.rot 0..3, Q/E keys, snap + ease"]
+    R2 --> R3["Isometric people: facing from the screen-space step,<br/>4 facings, back and front art"]
+    R2 --> R4["Doors on all four sides, drawn on whichever face is visible"]
+    R4 --> R5["Look inside: dollhouse cutaway per building,<br/>floors, furniture, people by floor"]
+  end
+  S5 --> S6
+  subgraph S6["Slice 6: the city"]
+    C1["Sizes: City (96x64), Metropolis (140x90)"] --> C2["Downtown core: towers 8 to 30 floors, setbacks, glass curtain wall"]
+    C2 --> C3["New kinds: office tower, hotel, bank, mall, station, stadium"]
+    C3 --> C4["Jobs and interiors for them; transit lines and a bus that people ride"]
+    C1 --> C5["Tiered simulation (§21): full near the player, statistical far away"]
+  end
+  S6 --> S7
+  subgraph S7["Slice 7: pets and animals"]
+    P1["Pets as entities: dog, cat, bird, fish; owners; adoption at a shelter"] --> P2["Pet needs, walks (dog follows owner), vet at the clinic"]
+    P2 --> P3["Pets in sprites and interiors; a pet is a reason to meet people"]
+  end
+  S7 --> S8["Slice 8: world themes (coastal, mountain, desert, industrial), history generation"]
+  S8 --> S9["Slice 9: families, children, ageing, generations, inheritance"]
+  S9 --> S10["Slice 10: editor, presets, sharing, Lua mods"]
+```
+
+```mermaid
+gantt
+  dateFormat  YYYY-MM-DD
+  title Slices (order, not promises)
+  section Done
+  Slice 1-3 sim, look, towns, sprites :done, 2026-11-30, 2d
+  Slice 4 customiser, careers, romance :done, 2026-12-01, 1d
+  section Next
+  Slice 5 camera rotate + look inside :active, 2026-12-02, 3d
+  Slice 6 skyscraper city :2026-12-05, 4d
+  Slice 7 pets :2026-12-09, 3d
+  section Later
+  Slice 8 themes + history :2026-12-12, 4d
+  Slice 9 families and generations :2026-12-16, 5d
+  Slice 10 editor and mods :2026-12-21, 6d
+```
+
+## Slice 5: rotate the camera, isometric people, look inside
+
+**Why this design.** Every drawing routine assumes the two visible faces are `+x` and `+y`. Rewriting each one for four views is the expensive way. Instead: build `rotWorld(world, r)` once per rotation (tile array, building rects with a rotated door side, trees, lamps, benches, marks, crosswalks, roads) and draw the **rotated copy exactly as today**. The simulation never rotates. People map their position with the same function, and picking maps back.
+- **Needs first:** every building gets `door.side` (`S` today); rotation cycles it. Doors on a hidden face are simply not drawn.
+- **Isometric people:** the facing comes from the step in *screen* space after rotation: right-down, left-down (front views), right-up, left-up (back views). Back view hides the face and shows the pack, hair back and scarf tail. A 3/4 body turn (shoulder offset) replaces the flat mirror.
+- **Look inside:** `ui.xray = buildingId` redraws that building as a dollhouse: floor slabs per storey, the two back walls, furniture from the room sets scaled to the footprint, people placed by `hash(id) % floors` and shown mid-activity. Click a floor to enter it. Rooms already exist; this reuses them.
+- **Acceptance:** (1) headless: `rotWorld(world, r)` four times returns the original; every door front is walkable in every rotation; (2) screenshot at 4 rotations of one fixed seed, door and sign text legible at each; (3) sprite lab prints near-twin pairs per facing and the four facings of one person side by side; (4) frame time under 16.7 ms on the large town at rotation 1; (5) click-to-walk lands on the clicked tile at all rotations.
+- **Risks:** text on signs is skewed per face (fine) but reads backwards on a mirrored face: keep sign text on `L` faces only, as today; tall buildings occlude doors, so add an outline-through hover for the building under the cursor.
+
+## Slice 6: the city (skyscrapers)
+
+- New sizes `city` (96 x 64, pop about 240) and `metropolis` (140 x 90, pop about 450). A downtown **core** of 3 x 3 blocks with 8 to 30 storey towers (setbacks every 6 floors, a lit crown), ringed by mid-rise, then residential. Sizes keep the generator's contract: required kinds, no overlaps, every door reachable, housing at least pop.
+- New kinds: `tower` (offices), `hotel`, `bank`, `mall`, `station`, `stadium`, with 6 to 10 new roles in `JOBS` and the career ladder (`career.js` already takes a role list).
+- Tall buildings change the renderer: cull by screen box, draw a tower once into an offscreen sprite per rotation and blit it (gdada-procgen rule 26: 37 to 56 ms down to 1 to 3 ms).
+- **Pathfinding:** the A* open list is a scan; switch to a binary heap before 400 people.
+- **Simulation tiers (§21):** tier 1 within 20 tiles of the player at full detail; tier 2 districts on schedules with teleport travel; tier 3 statistical (employment, births, finances). Test: a 450 person day runs in under 600 ms headless and the same seed replays to the same hash.
+- **Acceptance:** `tools/sizes.mjs` rows for city and metropolis (0 invalid, 0 stuck); a skyline screenshot; people-to-jobs ratio printed.
+
+## Slice 7: pets
+
+- `sim.pets`: dog, cat, bird, fish; each with owner, needs (food, play, rest), a name, a look (coat colours, ears, tail). Dogs follow the owner outdoors on a leash radius of 2 tiles; cats keep to home and the yard; birds and fish stay in rooms.
+- Adoption at a **shelter** kind (new) for a fee; a vet visit at the clinic; a pet that is neglected leaves.
+- Rendering: pets are small chibi sprites with the same ink rule, in streets and in cutaways. A pet raises mood, gives a reason to talk to strangers (the dog park is a social venue), and creates rumours (a lost dog is a fact).
+- **Acceptance:** 25% of households own a pet on a fixed seed; a dog's path never leaves 3 tiles from its owner outdoors; adopting costs money and adds a need to the Life panel; sprite lab shows 12 pets at 3x and at game zoom.
+
+## Later slices (outline)
+
+8. **Themes and history.** Coastal (beach, marina), mountain, desert, industrial, tropical templates for the generator; a generated founding story, landmarks, families and events that change the look of districts (§13).
+9. **Families and generations.** Pregnancy, children who grow through life stages, ageing, death, inheritance, family tree UI (§4, §5).
+10. **Editor, sharing, mods.** World editor, seed and preset sharing, Lua scripting (§14, §20).
+
+## Standing quality checks (every slice)
+
+- `node tools/headless.mjs`, `node tools/scenario.mjs`, `node tools/scenario2.mjs`, `node tools/sizes.mjs`, `node tools/worldpreview.mjs` exit 0.
+- `node tools/build.mjs` refuses to build if two modules declare the same top-level name (it caught three in slice 4).
+- Phone floor at 390 px: no target under 44 px, no text under 12 px.
+- Independent critic round on the art after each look change; self-measured sprite and theme numbers are labelled self-measured.

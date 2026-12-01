@@ -4,6 +4,8 @@ import { isOpen } from './sim.js';
 import { converse, transmit, learn, newFact, theft, nearPlayer } from './social.js';
 import { rel, clamp, log, nm, first, bname, bld, factText, onShift, hourOf, dowOf, roomOf } from './state.js';
 import { findPath } from './world.js';
+import * as RM from './romance.js';
+import * as CR from './career.js';
 
 const PL = sim => sim.player;
 export function colocated(sim, n) {
@@ -15,7 +17,7 @@ function push(sim, r) { sim.results.push(r); return r; }
 
 // ---- movement ----
 export function walkOutdoors(sim, x, y) {
-  const p = PL(sim); p.pending = null;
+  const p = PL(sim); p.pending = null; CR.abandonShift(sim, p);
   if (p.arrested) return false;
   if (p.act === 'sleep') { p.act = 'idle'; p.st = 'idle'; }
   p.st = 'idle'; p.path = []; p.dest = null;
@@ -32,7 +34,7 @@ export function enterBuilding(sim, bid, then, keep) {
   return goTo(sim, p, b.front.x, b.front.y);
 }
 export function exitBuilding(sim) {
-  const p = PL(sim); if (p.in == null) return;
+  const p = PL(sim); if (p.in == null) return; CR.abandonShift(sim, p);
   const b = sim.world.bldgs[p.in]; p.in = null; p.x = p.px = b.front.x + 0.5; p.y = p.py = b.front.y + 0.5; p.st = 'idle'; p.act = 'idle'; p.ipath = [];
 }
 export function walkInside(sim, x, y) {
@@ -139,6 +141,14 @@ function run(sim, verb, n, arg) {
       else res = { topic: 'ask', lines: [{ who: p.id, text: `Do you know anything about ${factText(sim, f)}?` }, { who: n.id, text: 'No. First I am hearing it.' }], eff: {}, learned: [], text: '' };
       break;
     }
+    case 'date': res = RM.date(sim, p, n, arg === 1 ? 'cafe' : arg === 2 ? 'park' : 'diner'); break;
+    case 'gift': res = RM.gift(sim, p, n); break;
+    case 'affection': res = RM.affection(sim, p, n); break;
+    case 'official': res = RM.official(sim, p, n); break;
+    case 'movein': res = RM.moveIn(sim, p, n); break;
+    case 'propose': res = RM.propose(sim, p, n); break;
+    case 'marry': res = RM.marry(sim, p, n); break;
+    case 'breakup': res = RM.breakup(sim, p, n); break;
     default: res = { lines: [], text: '' };
   }
   res.verb = verb; res.npc = n.id;
@@ -223,10 +233,17 @@ export function publish(sim, fid, mode) {
   log(sim, 'story', out.text, f.subjects, true);
   return out;
 }
-export function setLook(sim, look, name, glasses) {
+export function setLook(sim, look, name) {
   const p = PL(sim);
-  p.look = { ...p.look, ...look }; p.glasses = !!glasses;
+  p.look = { ...p.look, ...look };
   if (name && name.trim()) p.name = name.trim().slice(0, 28);
   return { ok: true };
+}
+export function jobAction(sim, what, a, b) {
+  if (what === 'apply') return CR.applyJob(sim, a, b);
+  if (what === 'shift') return CR.startShift(sim);
+  if (what === 'quit') return CR.quitJob(sim);
+  if (what === 'study') return CR.study(sim, a);
+  return { ok: false, text: '' };
 }
 export function launchDispatch(sim) { const p = PL(sim); if (p.dispatch) return { ok: false, text: 'Already running.' }; if (p.money < 150) return { ok: false, text: 'You need $150 for the hosting, a logo and a domain.' }; p.money -= 150; p.dispatch = true; p.subs = 12; log(sim, 'biz', 'You launch The Maple Dispatch, a newsletter with 12 subscribers (your mother, mostly).', [], true); return { ok: true, text: 'The Maple Dispatch is live with 12 subscribers.' }; }
