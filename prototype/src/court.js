@@ -25,7 +25,7 @@ function nextSlot(sim, minDays = 1) {
 }
 
 export function fileCase(sim, o) {
-  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', charge: o.charge || '', witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
+  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', charge: o.charge || '', rank: o.rank || 0, witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
     filed: sim.t, t: o.t ?? nextSlot(sim, o.minDays ?? 1), status: o.status || 'pending', plea: null, lawyer: false, summoned: false, verdict: null, text: o.text || '', gallery: [] };
   docket(sim).push(c); return c;
 }
@@ -90,8 +90,8 @@ function hearCase(sim, c, ct) {
     convicted = rng.chance(clamp(p, 0.03, 0.99));
     if (convicted && def) {
       const rec = def.record || 0; def.record = rec + 1;
-      const murder = c.charge === 'murder', jail = murder || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
-      if (jail) { const days = murder ? rng.int(20, 40) : rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
+      const murder = c.charge === 'murder', drugs = c.charge === 'drugs', jail = murder || drugs || c.charge === 'arson' || c.charge === 'assault' && rng.chance(0.5) || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
+      if (jail) { const days = murder ? rng.int(20, 40) : c.charge === 'arson' ? rng.int(10, 20) : drugs ? rng.int(3, 8) + 3 * (c.rank || 1) : c.charge === 'assault' ? rng.int(3, 7) : rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
       else { const pay = Math.min(fine, Math.max(0, Math.round(def.money))); def.money -= pay; c.sentence = `a fine of $${pay}`; }
       if (def.job) def.job.perf = Math.max(0, def.job.perf - 25);
       remember(sim, def, { kind: 'convicted', with: c.judge, place: ct.id, val: -0.9, sig: 1, text: c.truth ? 'Convicted at trial' : 'Convicted of something I did not do' });
@@ -123,6 +123,7 @@ function hearCase(sim, c, ct) {
 export function courtAction(sim, what, id, n) {
   const p = sim.player, c = docket(sim)[+id];
   if (what === 'sue') {
+    if (p.age < 18) return { ok: false, text: 'You are too young to sue anyone.' };
     const d = sim.byId[+id], claim = +n; if (!CLAIMS.includes(claim)) return { ok: false, text: 'Choose a claim.' };
     if (!d || d === p || d.alive === false || d.age < 18) return { ok: false, text: 'You cannot sue them.' };
     if (p.arrested) return { ok: false, text: 'Not from a cell.' };

@@ -11,6 +11,8 @@ import { plaqueOf } from './history.js';
 import { treeOf } from './family.js';
 import { healthOf, GYM_FEE, DOCTOR_FEE } from './body.js';
 import { switchables } from './dynasty.js';
+import { RANKS, RANK_AT, DRUG_COST, LAB_COST, SMUGGLE_COST, HIRE_COST, LAUNDER_COST, streetPrice, shareOf } from './crime.js';
+import { trappedIn } from './emergency.js';
 import { courtBuilding, judgeOf, myHearing, whenText, CLAIMS, FILING_FEE, LAWYER_FEE } from './court.js';
 import { OWNABLE, HOURS, RENTS, ownedBy, housesOf, bizPrice, investCost, dailyProfit, staffOf, hoursOf, creditLimit, housePrice } from './business.js';
 import { freeHomes } from './dynasty.js';
@@ -58,8 +60,10 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue]'); if (!t) return;
       const d = t.dataset;
+      if (d.crime) { const [what] = d.crime.split(':'), r = this.g.exec({ k: 'crime', what, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.rescue !== undefined) { const r = this.g.exec({ k: 'rescue', id: +d.rescue }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.mob) { const r = this.g.exec({ k: 'mob', what: d.mob }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.court) { const [what, id] = d.court.split(':'), r = this.g.exec({ k: 'court', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -235,7 +239,7 @@ export class UI {
     const p = this.sim.player, N = p.needs, health = healthOf(this.sim, p);
     const rows = [['heart', 'Health', health, '#d6303a'], ['food', 'Food', N.hunger, '#e0b24a'], ['bolt', 'Energy', N.energy, '#8a7ad6'], ['smile', 'Mood', p.mood, '#c9d24a'], ['drop', 'Hygiene', N.hygiene, '#4aa0b8'], ['people', 'Social', N.social, '#ab554c']];
     this.$('needs').innerHTML = rows.map(([i, l, v, c]) => `<div class="need" title="${l} ${Math.round(v)}">${ICON[i]}<div class="bar ${v < 20 ? 'low' : ''}" role="meter" aria-label="${l}" aria-valuenow="${Math.round(v)}"><i style="width:${Math.round(v)}%;--c1:${c}"></i></div></div>`).join('');
-    this.$('pname').textContent = p.name; this.$('prole').textContent = `${p.job && p.job.role !== 'Reporter' ? p.job.role : 'Journalist'}${p.ill > this.sim.t ? ' · under the weather' : ''} · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
+    this.$('pname').textContent = p.name; this.$('prole').textContent = `${p.job ? p.job.role : p.age < 18 ? 'Student' : p.crime ? 'Freelance' : p.name === this.sim.line0 ? 'Journalist' : 'Freelance'}${p.ill > this.sim.t ? ' · under the weather' : ''}${p.hurt > this.sim.t ? ' · hurt' : ''} · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
     this.portrait();
   }
   portrait() {
@@ -268,6 +272,7 @@ export class UI {
         const asks = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public).slice(-4);
         h += asks.map(f => btn('verb', '', '🔍', 'Ask: ' + short(factText(sim, f)), `data-verb="ask" data-tid="${sel.id}" data-arg="${f.id}"`)).join('');
         if (sel.age >= 18 && sel !== p) h += CLAIMS.map(v => btn('verb', '', '⚖', `Take to court for $${v}`, `data-court="sue:${sel.id}" data-n="${v}"`, false, '$' + FILING_FEE)).join('');
+        if (sel.age >= 6 && sel !== p) h += `<button class="act" data-life="switch:${sel.id}"><span aria-hidden="true">\u{1F3AD}</span>Play as ${esc(first(sel.name))}</button>`;
         if (sel.name === 'Walt Brennan') h += `<button class="act" data-tab="career">📰 Pitch a story</button>`;
       }
       h += `<button class="act" data-cmd="select">✕ Deselect</button>`;
@@ -278,11 +283,12 @@ export class UI {
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
         if (k === 'gym') h += btn('here', '', '\u{1F3CB}', 'Work out', 'data-what="workout"', false, `$${GYM_FEE}`);
         if (k === 'clinic') h += btn('here', '', '\u2695', 'See the doctor', 'data-what="doctor"', false, `$${DOCTOR_FEE}`);
+        if (k === 'school' && p.age < 18) h += btn('here', '', '\u{1F392}', 'Go to class', 'data-what="school"');
         if (k === 'diner') h += btn('here', '', '🍽', 'Order a meal', 'data-what="eat"', false, '$11');
         if (k === 'market') h += btn('here', '', '🛒', 'Buy food', 'data-what="eat"', false, '$9') + btn('here', '', '🤫', 'Pocket something', 'data-what="steal"');
         if (k === 'books') h += btn('here', '', '🤫', 'Pocket a book', 'data-what="steal"');
         h += btn('leave', '', '🚪', 'Leave');
-        if (!home && !['diner', 'market', 'books', 'gym', 'clinic'].includes(k)) h += '<p class="hint">Click someone to talk. Click the EXIT mat to leave.</p>';
+        if (!home && !['diner', 'market', 'books', 'gym', 'clinic', 'school'].includes(k)) h += '<p class="hint">Click someone to talk. Click the EXIT mat to leave.</p>';
         else h += '<p class="hint">Click someone in the room to act on them.</p>';
       } else h += '<p class="hint">Click a person to talk, a building to go inside, or the ground to walk.</p>';
     }
@@ -439,6 +445,7 @@ export class UI {
       }
       h += '<p class="hint">Customers pick between shops by price, quality, staffing and distance, so a dear or understaffed shop loses trade to its rivals. You keep takings less 30% for stock, wages and $40 upkeep.</p>';
     }
+    h += this.underworld();
     if (sim.mafia && sim.mafia.demand) { const d = sim.mafia.demand; h += `<div class="sec">A visitor</div><div class="lead"><p><b>${esc(bname(sim, d.bid))}</b> <small>protection, $${d.amt} a month, answer by day ${Math.floor(d.until / 1440) - Math.floor(sim.t / 1440)} from now</small></p><div class="btns"><button class="btn" data-mob="pay" ${p.money < d.amt ? 'disabled' : ''}>Pay $${d.amt}</button><button class="btn dim" data-mob="refuse">Refuse</button></div><p class="hint">A man in a good coat says it would be a shame if anything happened to your shop.</p></div>`; }
     h += '<div class="sec">Town businesses</div>';
     for (const b of sim.world.bldgs) {
@@ -460,9 +467,23 @@ export class UI {
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
     h += this.courtBlock();
+    const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
     for (const [id, z] of Object.entries(ZONES)) { const bs = sim.world.bldgs.filter(b => b.zone === id), res = sim.npcs.filter(n => n.home.zone === id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:linear-gradient(${z.a} 50%,${z.b} 50%)"></span><span><b>${z.name}</b><small>${bs.length} buildings · ${res} residents</small></span></div>`; }
+    return h;
+  }
+  underworld() {
+    const sim = this.sim, p = sim.player, U = sim.under, C = p.crime; if (!U) return '';
+    if (p.age < 16) return '';
+    if (!C) return `<div class="sec">Easy money</div><p class="hint">There is a trade in this town nobody talks about. Carrying for it pays well, until it does not. High risk of early death.</p><div class="btns"><button class="btn dim" data-crime="start">Ask around</button></div>`;
+    const ch = sim.chase, b = (w, l, extra = '', dis = false) => `<button class="btn dim" data-crime="${w}" ${extra} ${dis ? 'disabled' : ''}>${l}</button>`, next = RANK_AT[Math.min(5, C.rank + 1)];
+    let h = `<div class="sec">The trade: ${RANKS[C.rank]}</div>`;
+    if (ch) h += `<div class="lead"><p><b>The police are on you</b> <small>choose now</small></p><div class="btns"><button class="btn" data-crime="run">Run</button><button class="btn dim" data-crime="surrender">Surrender</button></div></div>`;
+    h += `<div class="kv"><span>Stock</span><b>${C.stock} units</b></div><div class="kv"><span>Street price</span><b>$${streetPrice(sim, C)}</b></div><div class="kv"><span>Share of the market</span><b>${Math.round(shareOf(C) * 100)}%</b></div><div class="kv"><span>Heat</span><b>${Math.round(C.heat)}${C.heat > 45 ? ' (raids likely)' : ''}</b></div><div class="kv"><span>Earned</span><b>$${Math.round(C.rev)}${C.rank < 5 ? ' of $' + next : ''}</b></div>`;
+    h += '<div class="btns">' + b('buy', `Buy 10 ($${DRUG_COST * 10})`, 'data-n="10"') + b('sell', 'Sell on the street') + b('cook', 'Cook at home', '', !C.lab) + '</div>';
+    h += '<div class="btns">' + b('lab', C.lab >= 3 ? 'Lab: best' : C.lab ? `Upgrade lab ($${LAB_COST[C.lab + 1]})` : `Build a lab ($${LAB_COST[1]})`, '', C.rank < 2 || C.lab >= 3) + b('smuggle', `Smuggle run ($${SMUGGLE_COST})`, '', C.rank < 2 || !!C.job) + b('hire', `Hire a runner ($${HIRE_COST})`, '', C.rank < 2) + b('launder', `Launder ($${LAUNDER_COST})`) + b('quit', 'Walk away', '', C.rank >= 4) + '</div>';
+    h += `<p class="hint">${C.crew.length} runner${C.crew.length === 1 ? '' : 's'}${C.job ? ', a run is out' : ''}${C.lab ? ', lab quality ' + C.q : ''}. Runners keep 30%, the Family takes 15% until you are a boss, and the death risk climbs with every rank (a kingpin is shot at about 2% a day). Printing about it does not help.</p>`;
     return h;
   }
   courtBlock() {

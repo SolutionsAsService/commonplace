@@ -4,7 +4,12 @@ import { DAY, clamp, log } from './state.js';
 
 export const GYM_FEE = 12, DOCTOR_FEE = 25;
 export const muscleOf = fit => Math.round(clamp((fit - 58) / 36, 0, 1) * 5) / 5;
-export const healthOf = (sim, n) => Math.round(clamp(55 + (n.needs.hunger + n.needs.energy + n.needs.hygiene) / 3 * 0.45 - (n.needs.hunger < 15 ? 25 : 0) + ((n.fit ?? 50) - 50) * 0.3 - (n.ill && n.ill > sim.t ? 25 : 0), 0, 100));
+export const healthOf = (sim, n) => Math.round(clamp(55 + (n.needs.hunger + n.needs.energy + n.needs.hygiene) / 3 * 0.45 - (n.needs.hunger < 15 ? 25 : 0) + ((n.fit ?? 50) - 50) * 0.3 - (n.ill && n.ill > sim.t ? 25 : 0) - (n.hurt && n.hurt > sim.t ? 20 : 0), 0, 100));
+export const isHurt = (sim, n) => !!n.hurt && n.hurt > sim.t;
+export function hurt(sim, n, days, how) {
+  n.hurt = Math.max(n.hurt || 0, sim.t + days * DAY);
+  if (n.isPlayer) sim.alerts.push({ kind: 'hurt', title: 'Hurt', text: `You are hurt (${how}). It heals in about ${days} days, or the clinic will patch you up for $${DOCTOR_FEE}.` });
+}
 export const ageFactor = n => Math.exp(-((n.fit ?? 50) - 50) / 70);   // multiplies the death hazard: fit people live a little longer
 
 // Fitness changes the sprite: a new look object (the sprite cache keys on the object) with more muscle and a little more width.
@@ -28,7 +33,9 @@ export function bodyDaily(sim) {
   for (const n of sim.npcs) {
     const r = n.job ? n.job.role : '', duty = r === 'Firefighter' || r === 'Fire chief' ? 0.2 : r === 'Officer' ? 0.04 : 0;
     setFit(n, (n.fit ?? 50) - 0.12 + duty);
-    if (n.ill && sim.t >= n.ill) n.ill = 0;
+    if (n.ill && sim.t >= n.ill) n.ill = 0; if (n.hurt && sim.t >= n.hurt) n.hurt = 0;
+    if (n.isPlayer && n.age < 16) n.money += 3;                                              // pocket money
+    if (n.hurt && !n.isPlayer && clinic && n.money >= DOCTOR_FEE && rng.chance(0.3)) { n.hurt = 0; n.money -= DOCTOR_FEE; sim.biz[clinic.id].rev += DOCTOR_FEE; }
     if (!n.ill && n.age >= 3 && rng.chance(0.011 * (1.5 - (n.fit ?? 50) / 100))) {
       n.ill = sim.t + 3 * DAY;
       if (n.isPlayer) sim.alerts.push({ kind: 'ill', title: 'Under the weather', text: `You have caught a cold. It passes in a few days, or the clinic will sort you out for $${DOCTOR_FEE}.` });
@@ -41,7 +48,7 @@ export function bodyAction(sim, what) {
   const p = sim.player, b = p.in != null ? sim.world.bldgs[p.in] : null, say = (text, ok = true) => { log(sim, 'act', text, [], true); return { text, ok }; };
   if (what === 'workout') {
     if (!b || b.kind !== 'gym') return say('Go to the gym.', false);
-    if (p.ill > sim.t) return say('You are in no state to lift anything.', false);
+    if (p.ill > sim.t || p.hurt > sim.t) return say('You are in no state to lift anything.', false);
     if (p.money < GYM_FEE) return say('Not enough cash for a day pass.', false);
     if (p.needs.energy < 25) return say('Too tired. The weights will still be there.', false);
     p.money -= GYM_FEE; sim.biz[b.id].rev += GYM_FEE; sim.biz[b.id].today += GYM_FEE;
@@ -50,9 +57,9 @@ export function bodyAction(sim, what) {
   }
   if (what === 'doctor') {
     if (!b || b.kind !== 'clinic') return say('Go to the clinic.', false);
-    if (!(p.ill > sim.t)) return say('The doctor says you are fine and to stop checking.', false);
+    if (!(p.ill > sim.t) && !(p.hurt > sim.t)) return say('The doctor says you are fine and to stop checking.', false);
     if (p.money < DOCTOR_FEE) return say(`A visit costs $${DOCTOR_FEE}.`, false);
-    p.money -= DOCTOR_FEE; sim.biz[b.id].rev += DOCTOR_FEE; p.ill = 0;
+    p.money -= DOCTOR_FEE; sim.biz[b.id].rev += DOCTOR_FEE; p.ill = 0; p.hurt = 0;
     return say('The doctor prescribes rest, fluids and not reading the comments. You feel better.');
   }
   return { text: 'Unknown action.', ok: false };

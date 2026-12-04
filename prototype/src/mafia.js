@@ -6,7 +6,7 @@ import { newFact, learn, arrest } from './social.js';
 import { die } from './family.js';
 import { startFire } from './emergency.js';
 
-const SAFE = new Set(['Officer', 'Chief', 'Judge', 'Clerk', 'Bailiff', 'Firefighter', 'Fire chief', 'Doctor', 'Mayor']);
+export const SAFE = new Set(['Officer', 'Chief', 'Judge', 'Clerk', 'Bailiff', 'Firefighter', 'Fire chief', 'Doctor', 'Mayor']);
 export const mobsters = sim => (sim.mafia ? sim.mafia.ids.map(i => sim.byId[i]).filter(n => n && n.alive !== false) : []);
 
 export function initMafia(sim) {
@@ -28,19 +28,30 @@ function pickVictim(sim, M) {
 }
 
 function hit(sim, M, live) {
-  const rng = sim.rng, v = pickVictim(sim, M); if (!v) return;
-  const killer = rng.pick(live), place = v.in != null ? v.in : null;
-  const wit = sim.npcs.filter(n => n !== v && n !== killer && !n.arrested && !M.ids.includes(n.id) && ((place != null && n.in === place) || (place == null && n.in == null && Math.hypot(n.x - v.x, n.y - v.y) < 5)));
+  const v = pickVictim(sim, M); if (!v) return;
+  killOne(sim, M, v, sim.rng.pick(live), 'hit');
+}
+// one killing, from either side of the war: witnesses, a police case, and a body
+export function killOne(sim, M, v, killer, how = 'hit') {
+  const rng = sim.rng, place = v.in != null ? v.in : null;
+  const wit = sim.npcs.filter(n => n !== v && n !== killer && !n.arrested && !n.mob && !n.crew && ((place != null && n.in === place) || (place == null && n.in == null && Math.hypot(n.x - v.x, n.y - v.y) < 5)));
   const f = newFact(sim, { kind: 'murder', subjects: [v.id], place: place ?? v.home.id, sev: 3, public: true, present: wit.map(w => w.id) }); f.killer = killer.id;
   for (const w of wit) if (rng.chance(0.45)) {
     const others = sim.npcs.filter(o => o !== w && o !== v && o.age >= 16), suspect = rng.chance(0.55) ? killer.id : rng.pick(others).id;
     learn(sim, w, f, rng.range(0.2, 0.45), null, { direct: true, suspect }); remember(sim, w, { kind: 'witness', with: suspect, place: f.place, val: -0.8, sig: 0.9, text: `Saw something I should not have seen` });
   }
-  M.kills.push({ victim: v.id, t: sim.t, killer: killer.id, caught: false });
+  M.kills.push({ victim: v.id, t: sim.t, killer: killer.id, caught: false, how });
   const name = v.name; die(sim, v); v.cause = 'murder';
   for (const x of sim.facts) if (x.kind === 'death' && x.subjects[0] === v.id) x.published = true;        // the Ledger runs the murder, not both
   sim.cases.push({ id: sim.cases.length, fact: f.id, open: true, ev: {}, interviewed: [], leads: wit.map(w => w.id), opened: sim.t, arrested: null, reporter: null, murder: true });
-  log(sim, 'murder', `${name} was found dead. The police are treating it as suspicious.`, [v.id], true); chron(sim, `${name} is found dead in suspicious circumstances.`);
+  log(sim, 'murder', `${name} was found dead. The police are treating it as suspicious.`, [v.id], true); chron(sim, how === 'war' ? `${name} is found dead; the town says the gangs are at it again.` : `${name} is found dead in suspicious circumstances.`);
+}
+function arsonCase(sim, b) {
+  const M = sim.mafia, live = mobsters(sim); if (!M || !live.length || !b.fire || b.fire.fact == null) return;
+  const f = sim.facts[b.fire.fact], rng = sim.rng, killer = rng.pick(live); f.killer = killer.id;
+  const wit = sim.npcs.filter(n => n.in == null && !n.mob && n.age >= 12 && Math.hypot(n.x - b.front.x, n.y - b.front.y) < 9).slice(0, 3);
+  for (const w of wit) if (rng.chance(0.4)) learn(sim, w, f, rng.range(0.25, 0.5), null, { direct: true, suspect: rng.chance(0.6) ? killer.id : rng.pick(sim.npcs.filter(o => o.age >= 16)).id });
+  sim.cases.push({ id: sim.cases.length, fact: f.id, open: true, ev: {}, interviewed: [], leads: wit.map(w => w.id), opened: sim.t, arrested: null, reporter: null, murder: true, arson: true });
 }
 
 export function mafiaDaily(sim, day) {
@@ -49,13 +60,13 @@ export function mafiaDaily(sim, day) {
   const live = mobsters(sim).filter(n => !n.arrested); if (!live.length) return;
   if (M.heat > 0 && day % 15 === 0) M.heat--;
   const gate = clamp((sim.npcs.length / Math.max(1, sim.world.pop) - 0.7) / 0.3, 0, 1.5);                   // a thinned town is left alone
-  if (rng.chance(0.0022 * gate)) hit(sim, M, live);
+  if (rng.chance(0.0016 * gate)) hit(sim, M, live);
   // old murder cases: a rare break, and sometimes the wrong person
   for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > 10 * DAY) { c.open = false; log(sim, 'case', 'A murder case has gone cold.', [], false); }
   for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > DAY && rng.chance(0.012)) {
     const f = sim.facts[c.fact], off = sim.npcs.find(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested); if (!off) continue;
     const framed = rng.chance(0.2), s = framed ? rng.pick(sim.npcs.filter(n => !n.isPlayer && n.age >= 18 && !M.ids.includes(n.id))) : sim.byId[f.killer];
-    if (!s || s.alive === false || s.arrested) continue; c.ev[s.id] = 0.9; arrest(sim, off, s, c); const k = M.kills.find(x => x.victim === f.subjects[0]); if (k && !framed) k.caught = true;
+    if (!s || s.alive === false || s.arrested) continue; c.ev[s.id] = 0.9; arrest(sim, off, s, c); const k = f.kind === 'murder' ? M.kills.find(x => x.victim === f.subjects[0]) : null; if (k && !framed) k.caught = true;
   }
   // the player: protection, warnings, and a bad end for the stubborn
   if (M.demand && sim.t > M.demand.until) refuse(sim);
@@ -76,7 +87,7 @@ export function mobHeat(sim) { const M = sim.mafia; if (M) { M.heat++; M.warnAt 
 
 function refuse(sim) {
   const M = sim.mafia, d = M.demand; M.demand = null; if (!d) return;
-  if (sim.rng.chance(0.65)) { const b = sim.world.bldgs[d.bid]; startFire(sim, b, 'arson'); chron(sim, `${bname(sim, d.bid)} burns in what the police call suspicious circumstances.`); }
+  if (sim.rng.chance(0.65)) { const b = sim.world.bldgs[d.bid]; startFire(sim, b, 'arson'); arsonCase(sim, b); chron(sim, `${bname(sim, d.bid)} burns in what the police call suspicious circumstances.`); }
 }
 export function mafiaAction(sim, what) {
   const M = sim.mafia, p = sim.player; if (!M || !M.demand) return { ok: false, text: 'Nobody is asking you for anything.' };

@@ -108,6 +108,7 @@ export function landlordDaily(sim, day) {
 }
 
 export function bizAction(sim, what, id, n) {
+  if (sim.player.age < 18) return { ok: false, text: 'You are too young for that.' };
   const p = sim.player;
   if (what === 'borrow' || what === 'repay') {
     const amt = Math.round(+n || 0); if (!(amt > 0)) return { ok: false, text: 'Choose an amount.' };

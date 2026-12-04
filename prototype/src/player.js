@@ -189,6 +189,11 @@ export function doHere(sim, what) {
       return say(`Two hours of copy for a trade magazine: +$${pay}.`);
     }
     case 'workout': case 'doctor': return bodyAction(sim, what);
+    case 'school': {
+      if (!b || b.kind !== 'school') return say('Go to the school.', false); const h = hourOf(sim.t), wk = dowOf(sim.t) >= 1 && dowOf(sim.t) <= 5;
+      if (p.age >= 18) return say('You are a bit old for the desks.', false); if (!wk || h < 7.2 || h >= 15) return say('School is out. Lessons run 7 to 3 on weekdays.', false);
+      p.act = 'school'; p.st = 'doing'; p.actStart = sim.t; p.until = sim.t + Math.round((15 - h) * 60); p.skills.writing = Math.min(100, (p.skills.writing || 0) + 0.3); return say('You sit through lessons until three. Somebody draws on your homework.');
+    }
     case 'steal': {
       if (!b || !(b.kind === 'books' || b.kind === 'market')) return say('Nothing here worth taking.', false);
       p.needs.fun = clamp(p.needs.fun + 6);
@@ -245,6 +250,7 @@ export function setLook(sim, look, name) {
   return { ok: true };
 }
 export function jobAction(sim, what, a, b) {
+  if (sim.player.age < 16 && (what === 'apply' || what === 'shift')) return { ok: false, text: 'You are too young to work.' };
   if (what === 'apply') return CR.applyJob(sim, a, b);
   if (what === 'shift') return CR.startShift(sim);
   if (what === 'quit') return CR.quitJob(sim);

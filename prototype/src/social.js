@@ -236,7 +236,7 @@ export function interview(sim, off, t, c) {
   c.interviewed.push(t.id);
   const k = t.know[f.id];
   sim.stats.interviews = (sim.stats.interviews || 0) + 1;
-  const culprit = f.killer ?? f.subjects[0], what = f.kind === 'murder' ? 'the murder' : `the ${bname(sim, f.place)} theft`;
+  const culprit = f.killer ?? f.subjects[0], what = f.kind === 'murder' ? 'the murder' : f.kind === 'fire' ? 'the fire' : f.kind === 'assault' ? 'the assault' : `the ${bname(sim, f.place)} theft`;
   if (t.id === culprit) { /* the culprit says nothing useful */ }
   else if (k) {
     let w = k.rel * 0.9 * (k.direct ? 1 : 0.5);
@@ -253,7 +253,12 @@ export function interview(sim, off, t, c) {
 }
 export function arrest(sim, off, s, c) {
   c.open = false; c.arrested = s.id; sim.stats.arrests++;
-  const f = sim.facts[c.fact], murder = f.kind === 'murder', guilty = (f.killer ?? f.subjects[0]) === s.id, what = murder ? 'the murder' : `the ${bname(sim, f.place)} theft`;
+  const f = sim.facts[c.fact], murder = f.kind === 'murder', guilty = (f.killer ?? f.subjects[0]) === s.id, what = murder ? 'the murder' : f.kind === 'fire' ? 'the fire' : f.kind === 'assault' ? 'the assault' : `the ${bname(sim, f.place)} theft`, charge = murder ? 'murder' : f.kind === 'fire' ? 'arson' : f.kind === 'assault' ? 'assault' : 'theft';
+  if (guilty && !s.isPlayer && !c.chased && sim.rng.chance(clamp(0.08 + ((s.fit ?? 50) - (off.fit ?? 50)) / 220 + (s.gang || s.crew || s.mob ? 0.1 : 0), 0, 0.5))) {
+    c.chased = true; c.ev[s.id] = 0.6; c.open = true; c.arrested = null; sim.stats.arrests--;
+    log(sim, 'chase', `${first(s.name)} bolts when Officer ${off.name.split(' ').slice(1).join(' ')} turns up, and gets away over a wall.`, [s.id, off.id], nearPlayer(sim, s)); return;
+  }
+  if (guilty && !s.isPlayer && c.chased) log(sim, 'chase', `Officer ${off.name.split(' ').slice(1).join(' ')} finally runs ${first(s.name)} down.`, [s.id, off.id], nearPlayer(sim, s));
   s.arrested = sim.t + 180; s.in = sim.world.bldgs.find(b => b.kind === 'police').id; s.path = []; s.st = 'doing'; s.act = 'held'; s.plan = []; s.pi = 0; s.until = s.arrested;
   s.money = Math.max(0, s.money - 40); s.needs.fun = clamp(s.needs.fun - 25);
   remember(sim, s, { kind: 'arrested', with: off.id, place: s.in, val: -0.9, sig: 1, text: guilty ? (murder ? 'Arrested over the murder' : 'Arrested over the theft') : 'Arrested for something I did not do' });
@@ -264,7 +269,7 @@ export function arrest(sim, off, s, c) {
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over ${what}. A witness named you. Fine: $40. You can switch to someone else in the family from the Property tab while you wait.` });
   s.wrongful = !guilty;
   const wit = sim.npcs.filter(o => o !== s && o.know[f.id] && o.know[f.id].direct && o.know[f.id].suspect === s.id && o.alive !== false).map(o => o.id);
-  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}${murder ? ' (murder)' : ''}`, charge: murder ? 'murder' : 'theft', def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
+  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}${charge !== 'theft' ? ' (' + charge + ')' : ''}`, charge, def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Your hearing is set for ${whenText(hc.t)} at the courthouse. Plead or fight it from the City tab.` });
 }
 export function release(sim, s) {

@@ -38,7 +38,7 @@ const run = (s, m) => { for (let i = 0; i < m; i++) tick(s); };
 }
 { // switching
   const s = createSim(1842, { size: 'small' }), p = s.player; const kin = s.npcs.find(n => !n.isPlayer && !n.cast && n.age >= 20 && n.age <= 50 && n.home !== p.home);
-  ok(!switchTo(s, kin.id).ok, 'you cannot switch to a stranger');
+  ok(!switchTo(s, 99999).ok && !switchTo(s, p.id).ok, 'you cannot switch to nobody, or to yourself');
   const mate = s.npcs.find(n => !n.isPlayer && n.home === p.home && n.age >= 16); let id = mate ? mate.id : null;
   if (!mate) { kin.parents = [p.id]; p.children = [kin.id]; id = kin.id; }
   const old = p, t = s.byId[id], r = switchTo(s, id); ok(r.ok && s.player === t && t.isPlayer && !old.isPlayer, `play ${t.name}`);

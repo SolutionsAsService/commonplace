@@ -1,3 +1,4 @@
+import { policeTick } from './social.js';
 import { DAY, dayOf, dowOf, clamp, log, rel, first, chron } from './state.js';
 import { dailyJobs } from './career.js';
 import { dailyRomance } from './romance.js';
@@ -6,6 +7,7 @@ import { runMods } from './mods.js';
 import { ageFactor, bodyDaily } from './body.js';
 import { fireDaily } from './emergency.js';
 import { mafiaDaily } from './mafia.js';
+import { underDaily } from './crime.js';
 import { recordEstate, courtDaily, courtResolve, myHearing, whenText } from './court.js';
 import { bizRoll, handOnBusinesses, settleDebt, landlordDaily } from './business.js';
 
@@ -160,7 +162,7 @@ export function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); policeTick(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); underDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;
@@ -179,24 +181,25 @@ export function skipTime(sim, days) {
 
 // ---- switching: play any adult in the family for a while. The one you leave carries on as themselves (jail included). ----
 export function switchables(sim, p = sim.player) {
-  const ok = n => n && n.alive !== false && n !== p && n.age >= 16, seen = new Set(), out = [];
+  const ok = n => n && n.alive !== false && n !== p && n.age >= 6, seen = new Set(), out = [];
   const add = n => { if (ok(n) && !seen.has(n.id)) { seen.add(n.id); out.push(n); } };
   (p.hh || []).forEach(add); add(p.spouse != null ? sim.byId[p.spouse] : null); childrenOf(sim, p).forEach(add); (p.parents || []).forEach(i => add(sim.byId[i])); siblingsOf(sim, p).forEach(add);
-  return out.slice(0, 8);
+  return out.slice(0, 10);
 }
+// The player is not the main character: anyone in town can be played, from age six. The one you leave carries on as themselves.
 export function switchTo(sim, id) {
   const old = sim.player, t = sim.byId[id];
   if (old.dead) return { ok: false, text: 'Choose an heir first.' };
-  if (!t || !switchables(sim).includes(t)) return { ok: false, text: 'You can only switch to an adult in your family.' };
+  if (!t || t === old || t.alive === false || t.age < 6) return { ok: false, text: 'You cannot be them.' };
   if (!t.skills) { t.skills = {}; for (const k of Object.keys(old.skills || {})) t.skills[k] = 10 + Math.round(((id * 13 + k.length * 7) % 20)); }
-  t.apps = t.apps || []; t.pending = null; t.level = t.level || 1; t.cred = t.cred ?? 40; t.xp = t.xp || 0; t.subs = t.subs || 0;
+  t.apps = t.apps || []; t.pending = null; t.level = t.level || 1; t.cred = t.cred ?? 40; t.xp = t.xp || 0; t.subs = t.subs || 0; t.trapped = t.trapped || 0;
   old.isPlayer = false; old.pending = null;
   if (!old.arrested) { old.path = []; old.plan = []; old.pi = 0; if (old.st !== 'moving') { old.st = 'idle'; old.act = 'idle'; } old.until = 0; }
   old.nextDecide = sim.t + 2; old.startNow = false;
-  t.isPlayer = true; sim.player = t;
+  t.isPlayer = true; sim.player = t; sim.chase = null;
   if (!t.arrested) { t.path = []; t.plan = []; t.pi = 0; if (t.act !== 'sleep') { t.st = 'idle'; t.act = 'idle'; } t.until = 0; }
   chron(sim, `You are ${t.name} now; ${first(old.name)} carries on as themselves.`);
-  return { ok: true, text: `You are ${t.name}.${t.arrested ? ' They are in a cell: you can wait it out, or switch back.' : ''}` };
+  return { ok: true, text: `You are ${t.name}.${t.age < 16 ? ' A child: school, pocket money, and a lot of free time.' : ''}${t.arrested ? ' They are in a cell: you can wait it out, or switch back.' : ''}` };
 }
 export function lifeAction(sim, what, id, n) {
   if (what === 'switch') return switchTo(sim, +id);

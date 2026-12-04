@@ -10,6 +10,8 @@ import { bizAction } from './business.js';
 import { lifeAction } from './dynasty.js';
 import { courtAction } from './court.js';
 import { mafiaAction } from './mafia.js';
+import { crimeAction } from './crime.js';
+import { rescueAction } from './emergency.js';
 import { Studio, loadLibrary } from './studio.js';
 import { applyEdit, EDIT_PHASE } from './worldedit.js';
 import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
@@ -77,6 +79,8 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'crime': return crimeAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'rescue': return rescueAction(sim, cmd.id);
       case 'mob': return mafiaAction(sim, cmd.what);
       case 'court': return courtAction(sim, cmd.what, cmd.id, cmd.n);
       case 'life': return lifeAction(sim, cmd.what, cmd.id, cmd.n);
@@ -110,7 +114,7 @@ class Game {
     else if (a === 'studio') this.studio.show('worlds');
     else if (a === 'new') { const s = prompt('World seed (a number). Same seed, same town.', String(Math.floor(Math.random() * 9e5) + 100)); if (s) { this.newWorld(+s || 1); } }
     else if (a === 'load') { if (this.load()) this.titleAction('play'); }
-    else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
+    else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You start as a freelance journalist, but you are not the main character: anyone in town can be played from their person card, and the world carries on without you. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
   }
   startWithLook(cr) {
     if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size) || (cr.theme && cr.theme !== this.theme)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size, cr.theme || this.theme);

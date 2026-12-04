@@ -138,6 +138,10 @@ A courthouse with a docket: criminal trials after arrests, neighbour disputes, s
 
 Fire station and fires, five police, gym and fitness, muscular builds, switching between family members, and the mafia; see D38. Next candidates: playing as a child, mob rivals and territory, arson investigations, injuries, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 17: The underworld (built)
+
+Play anyone (children included), rival mob and two secret front gangs, a drug market and the kingpin ladder, chases, injuries, arson cases, fire rescues; see D39. Next candidates: gang and mob membership for the player, territory on the map, informants and sting operations, rehab, bus riders and tiered simulation for City, an independent critic round.
+
 ## ML: agent and world model (built)
 
 `ml/`, see D35. Business play now exists as a behaviour-cloned policy (133 large, 143 city, no overrides). Next candidates: PPO fine-tune from the clone, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.

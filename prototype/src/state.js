@@ -59,6 +59,8 @@ export function factText(sim, f) {
     case 'argument': return `${s[0]} and ${s[1]} had a shouting match at ${place}`;
     case 'fire': return f.headline || `A fire broke out at ${place}`;
     case 'murder': return `${s[0]} was found dead; the police are asking questions`;
+    case 'assault': return `${s[0]} beat up ${s[1]}`;
+    case 'ties': return `${s[0]}'s crew takes its orders from ${s[1]}`;
     case 'mob': return `${s[0]} is said to run something crooked on the side`;
     case 'verdict': return f.headline || `${s[0]} was before the court`;
     case 'arrest': return `${s[0]} was taken in over the ${place} theft`;
