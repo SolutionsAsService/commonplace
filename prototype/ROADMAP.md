@@ -166,6 +166,10 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 24: Doing time (built)
+
+A cell block, work, study, crews, shivs, parole, visits and yard fights; see D46. Next candidates: a real prison building and riots, NPC traffic and driving in a fight, barns and farm work for the country map, bus riders and tiered simulation for City, an independent critic round.
+
 ## ML: agent and world model (built)
 
 `ml/`, see D35. Business play now exists as a behaviour-cloned policy (133 large, 143 city, no overrides). Next candidates: PPO fine-tune from the clone, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.

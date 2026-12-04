@@ -20,6 +20,7 @@ import { WEAPONS } from './arena.js';
 import { ROUTES, ESCORT_FEE, customsOdds, hijackOdds } from './smuggle.js';
 import { AMMO_PACK, AMMO_COST, LICENCE_FEE, licenceValid } from './guns.js';
 import { standing } from './hierarchy.js';
+import { inPrison, PRISON_CREWS } from './prison.js';
 import { CAR_PRICE } from './vehicle.js';
 import { sfxForEvent, engineSpeed, engineStop, soundState } from './sound.js';
 import { courtBuilding, judgeOf, myHearing, whenText, CLAIMS, FILING_FEE, LAWYER_FEE } from './court.js';
@@ -69,8 +70,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison]'); if (!t) return;
       const d = t.dataset;
+      if (d.prison) { const [what, id] = d.prison.split(':'), r = this.g.exec({ k: 'prison', what, id }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.car) { const r = this.g.exec({ k: 'car', what: d.car }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.ship) { const [route, esc] = d.ship.split(':'), r = this.g.exec({ k: 'ship', route, escort: esc === '1' }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.gun) { const [what, id] = d.gun.split(':'), r = this.g.exec({ k: 'gun', what, id }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -275,7 +277,14 @@ export class UI {
         btn('pet', '', '🤚', 'Pet them', `data-pet="pet:${pe.id}"`) + btn('pet', '', '🎾', 'Play', `data-pet="play:${pe.id}"`) + (mine ? btn('pet', '', '🍖', 'Feed', `data-pet="feed:${pe.id}"`, false, '$3') + (at && at.kind === 'clinic' ? btn('pet', '', '💉', 'Vet check-up', `data-pet="vet:${pe.id}"`, false, '$40') : '') : '') + `<button class="act" data-cmd="select">✕ Deselect</button>`;
       return;
     }
-    if (p.arrested) { const left = Math.max(0, Math.ceil((p.arrested - sim.t) / 1440)); el.innerHTML = `<h3>In custody</h3><p class="hint">Held at Maplewood PD${left > 1 ? ', about ' + left + ' days to go' : ''}. Time passes until release. You can switch to someone else from the Property tab.</p>` + btn('crime', '', '\u{1F4AA}', 'Work out in the yard', 'data-crime="train"') + btn('crime', '', '\u{1F91D}', 'Make contacts', 'data-crime="contacts"') + btn('crime', '', '\u{1F6AA}', 'Try to escape', 'data-crime="escape"'); return; }
+    if (p.arrested) {
+      const left = Math.max(0, Math.ceil((p.arrested - sim.t) / 1440)), S = p.sentence, I = p.inmate, serving = inPrison(sim, p);
+      let h = `<h3>${serving ? 'Serving time' : 'In custody'}</h3><p class="hint">Held at ${esc(bname(sim, p.in))}${left > 1 ? ', about ' + left + ' days to go' : ''}. Time passes until release. You can switch to someone else from the Property tab.</p>`;
+      if (serving && I) h += this.meter('Behaviour', I.behave, '#3fa59a') + this.meter('Respect inside', I.resp, '#7a4ad0', 0, 100) + `<div class="kv"><span>Crew</span><b>${I.crew ? PRISON_CREWS[I.crew - 1] : 'none'}${I.shiv ? ' · armed' : ''}</b></div><div class="kv"><span>Sentence</span><b>${S.days} days${S.credit ? ', ' + S.credit.toFixed(1) + ' off' : ''}</b></div>`;
+      const pb = (w, ic, l, id = '', small = '', dis = false) => btn('', '', ic, l, `data-prison="${w}${id !== '' ? ':' + id : ''}"`, dis, small);
+      if (serving) h += pb('work', '\u{1F9FA}', 'Work a shift', '', '$12') + pb('study', '\u{1F4D6}', 'Study') + pb('parole', '⚖', 'Ask for parole') + pb('lawyer', '\u{1F4BC}', 'Hire a lawyer', '', '$150', !!(I && I.lawyer)) + (I && !I.crew ? pb('join', '\u{1F91D}', 'Sit with the Brotherhood', 1) + pb('join', '\u{1F91D}', 'Sit with the Wolves', 2) : '') + pb('shiv', '\u{1F5E1}', 'Get a shiv', '', '$30', !!(I && I.shiv)) + (p.crime ? pb('trade', '\u{1F4B0}', 'Trade inside') : '');
+      el.innerHTML = h + btn('crime', '', '\u{1F4AA}', 'Work out in the yard', 'data-crime="train"') + btn('crime', '', '\u{1F91D}', 'Make contacts', 'data-crime="contacts"') + btn('crime', '', '\u{1F6AA}', 'Try to escape', 'data-crime="escape"'); return;
+    }
     if (sel && sel !== p) {
       const r = rel(p, sel, false);
       h += `<h3>Actions · ${esc(first(sel.name))}</h3><p class="hint">${esc(sel.role || '')} · ${esc(relLabel(r, sel))}</p>`;
@@ -300,7 +309,7 @@ export class UI {
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
         if (k === 'gym') h += btn('here', '', '\u{1F3CB}', 'Work out', 'data-what="workout"', false, `$${GYM_FEE}`);
         if (k === 'clinic') h += btn('here', '', '\u2695', 'See the doctor', 'data-what="doctor"', false, `$${DOCTOR_FEE}`);
-        if ((k === 'gunshop' || (k === 'hardware' && !sim.world.bldgs.some(b2 => b2.kind === 'gunshop'))) && p.age >= 18) h += Object.entries(WEAPONS).filter(([w]) => w !== 'smg').map(([w, W]) => btn('', '', '\u{1F52B}', 'Buy a ' + W.name.toLowerCase(), `data-gun="buylegal:${w}"`, false, '$' + Math.round(W.price * 1.15))).join('');
+        if ((k === 'gunshop' || (k === 'hardware' && !sim.world.bldgs.some(b2 => b2.kind === 'gunshop'))) && p.age >= 18) h += Object.entries(WEAPONS).filter(([w, W]) => W.price && w !== 'smg').map(([w, W]) => btn('', '', '\u{1F52B}', 'Buy a ' + W.name.toLowerCase(), `data-gun="buylegal:${w}"`, false, '$' + Math.round(W.price * 1.15))).join('');
         if ((k === 'police' || k === 'hall') && p.age >= 21 && sim.laws.guns !== 'free') h += btn('', '', '\u{1F4DC}', 'Apply for a firearms licence', 'data-gun="licence"', licenceValid(sim, p), '$' + LICENCE_FEE);
         if (k === 'school' && p.age < 18) h += btn('here', '', '\u{1F392}', 'Go to class', 'data-what="school"');
         if (k === 'diner') h += btn('here', '', '🍽', 'Order a meal', 'data-what="eat"', false, '$11');
@@ -441,7 +450,7 @@ export class UI {
     if (p.age < 18) return '';
     h += free ? '<p class="hint">Farm country: no licence, no questions. Anyone can buy a gun and carry it.</p>' : `<div class="kv"><span>Firearms licence</span><b>${licenceValid(sim, p) ? 'valid' : 'none'}</b></div><p class="hint">Apply at the police station or Town Hall ($${LICENCE_FEE}; a record or recent trouble means a refusal). Buy at the gun shop with a licence; anything else is the black market.</p>`;
     h += `<div class="kv"><span>You carry</span><b>${gn ? WEAPONS[gn.kind].name + ', ' + gn.ammo + ' rounds' + (gn.legal ? '' : ' (illegal)') : 'nothing'}</b></div>`;
-    if (free) h += '<div class="btns">' + Object.entries(WEAPONS).map(([w, W]) => `<button class="btn dim" data-gun="buylegal:${w}">${W.name} $${Math.round(W.price * 1.15)}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
+    if (free) h += '<div class="btns">' + Object.entries(WEAPONS).filter(([, W]) => W.price).map(([w, W]) => `<button class="btn dim" data-gun="buylegal:${w}">${W.name} $${Math.round(W.price * 1.15)}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     else h += `<div class="btns"><button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     if (p.age >= 16) {
       const c = p.car; h += '<div class="sec">Garage</div>' + (c ? `<div class="kv"><span>Your car</span><b><span class="sw" style="display:inline-block;width:12px;height:12px;border:2px solid #2a1a21;background:${c.color};vertical-align:middle"></span> ${c.stolen ? 'stolen' : 'yours'}</b></div>` : '<p class="hint">No car. A used one is $' + CAR_PRICE + '; or take one that is not yours.</p>');
@@ -520,7 +529,7 @@ export class UI {
     h += this.meter('The Family', C.stand.fam, '#7a4ad0', -100, 100) + this.meter('Police (bought)', C.stand.police, '#3a78c8', -100, 100) + this.meter('The town', C.stand.town, '#3fa59a', -100, 100);
     h += '<div class="btns">' + bt('buy', `Buy 10 ($${Math.round(DRUG_COST * (1 - C.sup.fixer / 250) * 10)})`, 'data-n="10"') + bt('sell', 'Sell on the street') + bt('cook', 'Cook at home', '', !C.lab) + '</div>';
     h += '<div class="btns">' + bt('lab', C.lab >= 3 ? 'Lab: best' : C.lab ? `Upgrade lab ($${LAB_COST[C.lab + 1]})` : `Build a lab ($${LAB_COST[1]})`, '', C.rank < 2 || C.lab >= 3) + bt('smuggle', `Smuggle run ($${SMUGGLE_COST})`, '', C.rank < 2 || !!C.job) + bt('hire', `Hire a runner ($${HIRE_COST})`, '', C.rank < 2) + bt('launder', `Launder ($${LAUNDER_COST})`) + bt('quit', 'Walk away', '', C.rank >= 4) + '</div>';
-    const gn = p.gun, WS = Object.entries(WEAPONS);
+    const gn = p.gun, WS = Object.entries(WEAPONS).filter(([, W]) => W.price);
     h += `<div class="sec">Armoury</div><div class="kv"><span>You carry</span><b>${gn ? WEAPONS[gn.kind].name + ', ' + gn.ammo + ' rounds' : 'nothing'}</b></div><div class="btns">` + WS.map(([k, w]) => `<button class="btn dim" data-gun="buy:${k}" ${(gn && gn.kind === k) || C.sup.fixer < w.need ? 'disabled' : ''}>${w.name} $${Math.round(w.price * (1 - C.sup.fixer / 300) * (p.gang ? 0.85 : 1))}${C.sup.fixer < w.need ? ' (fixer ' + w.need + ')' : ''}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo +${AMMO_PACK} $${AMMO_COST}</button></div><p class="hint">Carrying a gun when you are caught adds days to a sentence. Gunfights happen in the streets, and you can play them or leave them to chance.</p>`;
     h += '<div class="sec">Shipments</div>' + (C.ships && C.ships.length ? C.ships.map(s => `<div class="ev">${ROUTES[s.route].name}: ${s.units} units, in ${Math.max(0, Math.ceil((s.eta - sim.t) / 1440))} days${s.esc ? ', escorted' : ''}</div>`).join('') : '') + '<div class="btns">' + Object.entries(ROUTES).map(([k, R]) => `<button class="btn dim" data-ship="${k}:0" ${C.rank < R.rank || (C.ships || []).length >= 2 ? 'disabled' : ''} title="customs ${Math.round(customsOdds(sim, C, R) * 100)}%, hijack ${Math.round(hijackOdds(sim, C, R, 0) * 100)}%">${R.name} $${R.cost}</button>`).join('') + '</div><div class="btns">' + Object.entries(ROUTES).map(([k, R]) => `<button class="btn dim" data-ship="${k}:1" ${C.rank < R.rank || (C.ships || []).length >= 2 || !C.crew.length ? 'disabled' : ''}>+ escort $${R.cost + ESCORT_FEE}</button>`).join('') + `</div><p class="hint">Customs looks for it and rivals hijack it. A paid cop, a good smuggler and an escort all help. Scarcity pushes the street price up.</p>`;
     const st = standing(sim, p), bt2 = (w, l, dis = false, id = '') => `<button class="btn dim" data-crew="${w}${id ? ':' + id : ''}" ${dis ? 'disabled' : ''}>${l}</button>`;

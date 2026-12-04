@@ -273,7 +273,7 @@ export function arrest(sim, off, s, c) {
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Your hearing is set for ${whenText(hc.t)} at the courthouse. Plead or fight it from the City tab.` });
 }
 export function release(sim, s) {
-  s.arrested = 0; s.in = null; const pd = sim.world.bldgs.find(b => b.kind === 'police'); s.x = s.px = pd.front.x; s.y = s.py = pd.front.y; s.st = 'idle'; s.act = 'idle';
+  s.arrested = 0; s.sentence = null; s.in = null; const pd = sim.world.bldgs.find(b => b.kind === 'police'); s.x = s.px = pd.front.x; s.y = s.py = pd.front.y; s.st = 'idle'; s.act = 'idle';
   if (s.wrongful) { const f = newFact(sim, { kind: 'cleared', subjects: [s.id], place: null, sev: 1, public: true }); learn(sim, s, f, 1, null, { direct: true }); s.wrongful = false; log(sim, 'cleared', `${s.name} was released on bail to await a hearing.`, [s.id], nearPlayer(sim, s)); }
 }
 

@@ -1,4 +1,5 @@
-import { policeTick } from './social.js';
+import { policeTick, release } from './social.js';
+import { prisonDaily } from './prison.js';
 import { makeNpc } from './people.js';
 import { FIRST_F, FIRST_M, LAST } from './data.js';
 import { DAY, dayOf, dowOf, clamp, log, rel, first, chron } from './state.js';
@@ -175,7 +176,7 @@ export function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); policeTick(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); underDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); policeTick(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); underDaily(sim, day); prisonDaily(sim); for (const n of sim.npcs.slice()) if (n.arrested && sim.t >= n.arrested) release(sim, n); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   sim.skipping = false;
   // wake the town at 7 AM: everyone home, rested, nothing half-done

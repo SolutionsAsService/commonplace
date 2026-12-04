@@ -14,6 +14,7 @@ import { crimeAction } from './crime.js';
 import { fightAction, gunAction, crewAction } from './guns.js';
 import { shipAction } from './smuggle.js';
 import { carAction } from './vehicle.js';
+import { prisonAction } from './prison.js';
 import { setMuted, setVolume, soundState } from './sound.js';
 import { WorldFight } from './world_fight.js';
 import { rescueAction } from './emergency.js';
@@ -84,6 +85,7 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'prison': return prisonAction(sim, cmd.what, cmd.id);
       case 'car': return carAction(sim, cmd.what);
       case 'fight': return fightAction(sim, cmd.mode, cmd.result, cmd.pos);
       case 'gun': return gunAction(sim, cmd.what, cmd.id);

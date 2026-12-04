@@ -7,6 +7,8 @@ export const AW = 640, AH = 420;
 export const WEAPONS = {
   pistol:  { name: 'Pistol', price: 250, dmg: 24, rate: 0.34, speed: 430, spread: 0.07, clip: 12, reload: 1.1, pellets: 1, range: 260, need: 0 },
   shotgun: { name: 'Shotgun', price: 450, dmg: 13, rate: 0.85, speed: 380, spread: 0.26, clip: 6, reload: 1.7, pellets: 5, range: 170, need: 10 },
+  fists:   { name: 'Fists', price: 0, dmg: 13, rate: 0.42, speed: 200, spread: 0.2, clip: 999, reload: 0.1, pellets: 1, range: 22, need: 99, melee: true },
+  shiv:    { name: 'Shiv', price: 0, dmg: 22, rate: 0.5, speed: 220, spread: 0.12, clip: 999, reload: 0.1, pellets: 1, range: 27, need: 99, melee: true },
   smg:     { name: 'SMG', price: 900, dmg: 10, rate: 0.085, speed: 450, spread: 0.15, clip: 30, reload: 1.4, pellets: 1, range: 230, need: 25 },
 };
 const UR = 7, TEAM_HOSTILE = (a, b) => a !== b && !(a === 'civ' || b === 'civ');

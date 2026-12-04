@@ -1146,7 +1146,7 @@ const SETS = {
   hall: [F('desk', 3, 1, 3, 1, .9), F('flag', 1, 0, 1, 1, 2.4), F('flag', 7, 0, 1, 1, 2.4), F('rug', 2, 2, 5, 3, 0, '#8a3b4e'), F('bench', 1, 5, 3, 1, .6), F('bench', 5, 5, 3, 1, .6), F('cabinet', 8, 2, 1, 2, 1.3)],
   market: [F('shelf', 1, 1, 1, 4, 1.4), F('shelf', 3, 1, 1, 4, 1.4), F('shelf', 5, 1, 1, 4, 1.4), F('counter', 7, 1, 1, 3, 1), F('fridge', 0, 0, 5, 1, 1.8, '#5b6378'), F('crate', 7, 5, 2, 1, .6)],
   bar: [F('counter', 1, 1, 6, 1, 1.05), F('stool', 1, 2, 1, 1, .7), F('stool', 3, 2, 1, 1, .7), F('stool', 5, 2, 1, 1, .7), F('table', 1, 4, 1, 1, .6), F('table', 4, 4, 1, 1, .6), F('table', 7, 4, 1, 1, .6), F('jukebox', 8, 0, 1, 2, 1.6), F('neon', 2, 0, 3, 1, 2)],
-  police: [F('desk', 1, 1, 2, 1, .8), F('desk', 4, 1, 2, 1, .8), F('cell', 7, 0, 2, 3, 1.6), F('board', 3, 0, 2, 1, 2), F('bench', 1, 5, 2, 1, .6), F('cabinet', 8, 5, 1, 2, 1.3)],
+  police: [F('cell', 0, 0, 2, 3, 1.6), F('cell', 2, 0, 2, 3, 1.6), F('cell', 4, 0, 2, 3, 1.6), F('desk', 7, 1, 2, 1, .8), F('board', 6, 0, 2, 1, 2), F('table', 1, 4, 3, 1, .45), F('bench', 1, 5, 3, 1, .6), F('bench', 6, 4, 2, 1, .6), F('cabinet', 8, 3, 1, 2, 1.3), F('plant', 0, 6, 1, 1, 1.1)],
   clinic: [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('bench', 4, 5, 3, 1, .6), F('plant', 8, 6, 1, 1, 1.1)],
   school: [F('board', 2, 0, 5, 1, 2), F('desk', 1, 2, 1, 1, .6), F('desk', 3, 2, 1, 1, .6), F('desk', 5, 2, 1, 1, .6), F('desk', 1, 4, 1, 1, .6), F('desk', 3, 4, 1, 1, .6), F('desk', 5, 4, 1, 1, .6), F('desk', 7, 3, 2, 1, .8)],
   mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4)],
@@ -1630,7 +1630,7 @@ function arrest(sim, off, s, c) {
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Your hearing is set for ${whenText(hc.t)} at the courthouse. Plead or fight it from the City tab.` });
 }
 function release(sim, s) {
-  s.arrested = 0; s.in = null; const pd = sim.world.bldgs.find(b => b.kind === 'police'); s.x = s.px = pd.front.x; s.y = s.py = pd.front.y; s.st = 'idle'; s.act = 'idle';
+  s.arrested = 0; s.sentence = null; s.in = null; const pd = sim.world.bldgs.find(b => b.kind === 'police'); s.x = s.px = pd.front.x; s.y = s.py = pd.front.y; s.st = 'idle'; s.act = 'idle';
   if (s.wrongful) { const f = newFact(sim, { kind: 'cleared', subjects: [s.id], place: null, sev: 1, public: true }); learn(sim, s, f, 1, null, { direct: true }); s.wrongful = false; log(sim, 'cleared', `${s.name} was released on bail to await a hearing.`, [s.id], nearPlayer(sim, s)); }
 }
 
@@ -2314,6 +2314,7 @@ function settleDebt(old) { const pay = Math.min(old.money, old.debt || 0); if (p
 // the judge decides on the evidence, and the verdict becomes a public fact the town talks about.
 
 
+
 const courtBuilding = sim => sim.world.bldgs.find(b => b.kind === 'court') || sim.world.bldgs.find(b => b.kind === 'hall');
 const judgeOf = sim => sim.npcs.find(n => n.job && n.job.role === 'Judge' && n.alive !== false) || sim.npcs.find(n => n.job && n.job.role === 'Mayor' && n.alive !== false);
 const FILING_FEE = 30, LAWYER_FEE = 150, CLAIMS = [100, 300, 600];
@@ -2401,7 +2402,7 @@ function hearCase(sim, c, ct) {
     if (convicted && def) {
       const rec = def.record || 0; def.record = rec + 1;
       const murder = c.charge === 'murder', drugs = c.charge === 'drugs', jail = murder || drugs || ['arson', 'robbery', 'burglary', 'fraud', 'bribery', 'extortion'].includes(c.charge) || c.charge === 'assault' && rng.chance(0.5) || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
-      if (jail) { const days = murder ? rng.int(20, 40) : (c.armed ? 3 : 0) + (c.charge === 'arson' ? rng.int(10, 20) : c.charge === 'robbery' ? rng.int(8, 15) : c.charge === 'burglary' ? rng.int(4, 9) : c.charge === 'fraud' || c.charge === 'bribery' ? rng.int(3, 7) : c.charge === 'extortion' ? rng.int(5, 10) : drugs ? rng.int(3, 8) + 3 * (c.rank || 1) : c.charge === 'assault' ? rng.int(3, 7) : rng.int(1, 3)); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
+      if (jail) { const days = murder ? rng.int(20, 40) : (c.armed ? 3 : 0) + (c.charge === 'arson' ? rng.int(10, 20) : c.charge === 'robbery' ? rng.int(8, 15) : c.charge === 'burglary' ? rng.int(4, 9) : c.charge === 'fraud' || c.charge === 'bribery' ? rng.int(3, 7) : c.charge === 'extortion' ? rng.int(5, 10) : drugs ? rng.int(3, 8) + 3 * (c.rank || 1) : c.charge === 'assault' ? rng.int(3, 7) : rng.int(1, 3)); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; startSentence(sim, def, days); }
       else { const pay = Math.min(fine, Math.max(0, Math.round(def.money))); def.money -= pay; c.sentence = `a fine of $${pay}`; }
       if (def.job) def.job.perf = Math.max(0, def.job.perf - 25);
       remember(sim, def, { kind: 'convicted', with: c.judge, place: ct.id, val: -0.9, sig: 1, text: c.truth ? 'Convicted at trial' : 'Convicted of something I did not do' });
@@ -2836,6 +2837,8 @@ const AW = 640, AH = 420;
 const WEAPONS = {
   pistol:  { name: 'Pistol', price: 250, dmg: 24, rate: 0.34, speed: 430, spread: 0.07, clip: 12, reload: 1.1, pellets: 1, range: 260, need: 0 },
   shotgun: { name: 'Shotgun', price: 450, dmg: 13, rate: 0.85, speed: 380, spread: 0.26, clip: 6, reload: 1.7, pellets: 5, range: 170, need: 10 },
+  fists:   { name: 'Fists', price: 0, dmg: 13, rate: 0.42, speed: 200, spread: 0.2, clip: 999, reload: 0.1, pellets: 1, range: 22, need: 99, melee: true },
+  shiv:    { name: 'Shiv', price: 0, dmg: 22, rate: 0.5, speed: 220, spread: 0.12, clip: 999, reload: 0.1, pellets: 1, range: 27, need: 99, melee: true },
   smg:     { name: 'SMG', price: 900, dmg: 10, rate: 0.085, speed: 450, spread: 0.15, clip: 30, reload: 1.4, pellets: 1, range: 230, need: 25 },
 };
 const UR = 7, TEAM_HOSTILE = (a, b) => a !== b && !(a === 'civ' || b === 'civ');
@@ -3018,13 +3021,13 @@ function gunAction(sim, what, id) {
     p.licence = sim.t + 365 * DAY; return say('Approved: a firearms licence, good for a year.');
   }
   if (what === 'buylegal' || (what === 'buy' && free)) {
-    const W = WEAPONS[id]; if (!W) return say('No such weapon.', false);
+    const W = WEAPONS[id]; if (!W || !W.price) return say('No such weapon.', false);
     if (!free) { const b = p.in != null ? sim.world.bldgs[p.in] : null; if (!b || (b.kind !== 'gunshop' && b.kind !== 'hardware')) return say('Go to the gun shop (or the hardware store, in a small town).', false); if (!licenceValid(sim, p)) return say('You need a firearms licence. Apply at the police station.', false); if (id === 'smg') return say('The shop does not sell those.', false); }
     const price = Math.round(W.price * 1.15); if (p.money < price) return say(`A ${W.name.toLowerCase()} costs $${price}.`, false); if (p.gun && p.gun.kind === id) return say('You already carry one.', false);
     p.money -= price; p.gun = { kind: id, ammo: AMMO_PACK * 2, legal: true }; return say(`Bought a ${W.name.toLowerCase()} and ${AMMO_PACK * 2} rounds for $${price}. It is legal.`);
   }
   if (what === 'buy') {
-    const W = WEAPONS[id]; if (!W) return say('No such weapon.', false); if (!C) return say('You need to know the right people first. Ask around.', false);
+    const W = WEAPONS[id]; if (!W || !W.price) return say('No such weapon.', false); if (!C) return say('You need to know the right people first. Ask around.', false);
     if (C.sup.fixer < W.need) return say(`The fixer will not sell you a ${W.name.toLowerCase()} yet (needs ${W.need}/100).`, false);
     const price = Math.round(W.price * (1 - C.sup.fixer / 300) * (p.gang ? 0.85 : 1)); if (p.money < price) return say(`A ${W.name.toLowerCase()} costs $${price}.`, false);
     if (p.gun && p.gun.kind === id) return say('You already carry one.', false);
@@ -3049,6 +3052,7 @@ function arenaSpec(sim, enc) {
   const es = (enc.enemyIds || []).map(i => liveNpc(sim, i)).filter(Boolean).map(n => ({ npcId: n.id, name: n.name, look: look(n), hp: 70 + (n.mob ? 12 : 0), skill: clamp(0.3 + (n.tr.consc < 0.5 ? 0.15 : 0) + (n.mob ? 0.15 : 0), 0.2, 0.8), gun: n.mob ? (sim.rng.chance(0.4) ? 'smg' : 'pistol') : n.crew ? 'pistol' : sim.rng.chance(0.25) ? 'shotgun' : 'pistol' }));
   const allies = (enc.allyIds || []).map(i => liveNpc(sim, i)).filter(Boolean).map(n => ({ npcId: n.id, name: n.name, look: look(n) }));
   if (enc.kind === 'watch') { const side = ids => ids.map(i => liveNpc(sim, i)).filter(Boolean).map(n => ({ npcId: n.id, name: n.name, look: look(n), hp: 70 + (n.mob ? 12 : 0), skill: clamp(0.3 + (n.mob ? 0.2 : 0) + (n.tr.consc < 0.5 ? 0.1 : 0), 0.2, 0.8), gun: n.mob ? 'smg' : n.armed ? 'shotgun' : 'pistol' })); return { spectate: true, player: { hp: 100, gun: null, ammo: 0, look: look(p), name: p.name }, sideA: side(enc.sideA), sideB: side(enc.sideB), enemies: [], allies: [], civilians: enc.civilians || 0, cops: null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: 'watch', noCops: true, limit: 40 }; }
+  if (enc.kind === 'yard') { const hand = p.inmate && p.inmate.shiv ? 'shiv' : 'fists'; return { player: { hp: Math.max(25, 100 - (p.hurt > sim.t ? 30 : 0)), gun: hand, ammo: 999, look: look(p), name: p.name, fit: p.fit ?? 50, crewBonus: 0 }, enemies: es.map(e => ({ ...e, gun: sim.rng.chance(0.35) ? 'shiv' : 'fists', hp: 60, skill: 0.35 })), allies: [], civilians: enc.civilians || 0, cops: null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: 'yard', noCops: true }; }
   return { player: { hp: Math.max(25, 100 - (p.hurt > sim.t ? 30 : 0)), gun: p.gun && p.gun.ammo > 0 ? p.gun.kind : null, ammo: p.gun ? p.gun.ammo : 0, look: look(p), name: p.name, fit: p.fit ?? 50, crewBonus: allies.length * 0.5 }, enemies: es, allies, civilians: enc.civilians || 0, cops: enc.cops || null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: enc.kind, noCops: !!enc.noCops };
 }
 // mode 'play' carries the arena's result; 'auto' rolls it; 'flee' leaves
@@ -3069,11 +3073,12 @@ function placeThem(sim, pos) {
 function sanitize(r, watch) {
   const ids = a => (Array.isArray(a) ? a : []).map(Number).filter(Number.isFinite).slice(0, 12); const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), civDeadIds: ids(r.civDeadIds), civHurtIds: ids(r.civHurtIds), positions: r.positions && typeof r.positions === 'object' ? r.positions : null, dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
 
-function resolveFight(sim, enc, res) {
+function resolveFight(sim, enc, res) {   // eslint-disable-line
   const p = sim.player, C = p.crime, rng = sim.rng; let text = '';
   if (res && res.positions) placeThem(sim, res.positions);
-  if (p.gun) p.gun.ammo = Math.min(p.gun.ammo, res.ammoLeft ?? p.gun.ammo);
+  if (p.gun && enc.kind !== 'yard') p.gun.ammo = Math.min(p.gun.ammo, res.ammoLeft ?? p.gun.ammo);
   const killers = liveIds(sim, enc.enemyIds || []);
+  if (enc.kind === 'yard') { res = { ...res, hurt: [...(res.hurt || []), ...(res.dead || [])], dead: [], civDead: 0, civDeadIds: [], copsKilled: 0 }; }
   for (const id of res.dead || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) { killShot(sim, n, p, 'shot dead in a gunfight', false); } }
   for (const id of res.hurt || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) hurt(sim, n, rng.int(4, 9), 'a gunfight'); }
   let civs = 0;
@@ -3085,6 +3090,7 @@ function resolveFight(sim, enc, res) {
   if (res.outcome === 'won' && (p.gang || p.mob)) addRespect(sim, 5 + kills * 2);
   if (enc.stashBid != null && C && res.outcome !== 'won') C.stash[enc.stashBid] = Math.floor((C.stash[enc.stashBid] || 0) * 0.3);
   if (res.copsKilled) { const cops = sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && o.job.role === 'Officer' && o.alive !== false); for (let i = 0; i < Math.min(res.copsKilled, cops.length); i++) { killShot(sim, cops[i], p, 'shot dead by a fugitive', true); } if (C) { C.heat = 100; C.stand.police = clamp(C.stand.police - 40, -100, 100); } chron(sim, `${p.name} kills a police officer.`); }
+  if (enc.kind === 'yard' && p.inmate) { const I = p.inmate; if (res.outcome === 'won') { I.resp += 10; I.behave = clamp(I.behave - 12, 0, 100); text = 'You hold your own in the yard. Word gets round, and the guards write it down.'; } else { hurt(sim, p, 6, 'a beating in the yard'); I.resp = Math.max(0, I.resp - 5); I.behave = clamp(I.behave - 6, 0, 100); text = 'You take a beating in the yard and wake up in the infirmary.'; } log(sim, 'fight', text, [], true); sim.lastFight = { id: enc.id, kind: 'yard', outcome: res.outcome, text }; sim.stats.fights = (sim.stats.fights || 0) + 1; if (!p.dead) sim.alerts.push({ kind: 'fight', title: res.outcome === 'won' ? 'The yard' : 'The infirmary', text }); return { ok: true, text, outcome: res.outcome }; }
   if (res.outcome === 'won') {
     p.money += cash; if (C) { C.heat += 10 + kills * 4; C.stand.town = clamp(C.stand.town - civs * 6, -100, 100); if (enc.zone && sim.under.turf[enc.zone] && ['turf', 'crossfire', 'raid', 'defend'].includes(enc.kind)) sim.under.turf[enc.zone].inf.player += 6 + kills * 2; if (enc.kind === 'ambush') C.stand.fam = clamp(C.stand.fam + (C.hostile ? 0 : 4), -100, 100); if (enc.loot) { C.stock += enc.loot; } }
     if (enc.kind === 'hijack' && enc.cargo && C) C.stock += enc.cargo;
@@ -3361,6 +3367,79 @@ function challengeWon(sim, enc, res) {
   const p = sim.player, s = standing(sim, p); if (!s || !enc.takeover) return;
   const boss = sim.byId[enc.takeover.bossId]; if (boss && boss.alive !== false) { boss.gang = undefined; boss.mob = undefined; boss.armed = false; if (s.kind === 'gang') s.g.ids = s.g.ids.filter(i => i !== boss.id); else sim.mafia.ids = sim.mafia.ids.filter(i => i !== boss.id); }
   takeOver(sim, p, s);
+}
+
+// ---- prison.js ----
+// Doing time. A long sentence is served inside the station's cell block (cells, a canteen, a weights bench, a yard door): the
+// player can work for good behaviour, study, join an inmate crew for protection, buy a shiv, trade, earn a parole hearing, get
+// visits from people who care about them, and be tested in the yard. A short hold is still just a wait; this is for real sentences.
+
+
+
+
+
+const PRISON_DAYS = 4;                       // below this it is a cell, not a sentence
+const PRISON_CREWS = ['Brotherhood', 'Wolves'];
+const pOut = (ok, text) => ({ ok, text });
+
+const inPrison = (sim, n = sim.player) => !!n.arrested && !!n.sentence && n.sentence.days >= PRISON_DAYS;
+function startSentence(sim, n, days) {
+  n.sentence = { start: sim.t, end: n.arrested, days, credit: 0, paroleAt: sim.t + Math.ceil(days / 2) * DAY, noParole: 0 };
+  if (n.isPlayer) { n.inmate = n.inmate || { resp: 10, crew: 0, behave: 60, shiv: false, workedOn: -1, studiedOn: -1, tradedOn: -1, lawyer: false }; n.inmate.workedOn = -1; if (days >= PRISON_DAYS) { n.ix = 1; n.iy = 3.5; n.pix = 1; n.piy = 3.5; sim.alerts.push({ kind: 'arrest', title: 'Sentenced', text: `${days} days. Work, study, keep your head down, and a parole hearing may come at the halfway point. You can use the custody panel to get through it.` }); } }
+  const pd = sim.world.bldgs.find(b => b.kind === 'police'); if (pd && !n.isPlayer) { const s = [[1, 3.5], [2.5, 4], [6.5, 3.5], [5, 4.5]][n.id % 4]; n.ix = n.pix = s[0]; n.iy = n.piy = s[1]; }
+}
+
+// each day: behaviour, visits, yard trouble, early release
+function prisonDaily(sim) {
+  const p = sim.player, rng = sim.rng; if (!inPrison(sim, p) || p.dead) return; const I = p.inmate, S = p.sentence;
+  I.behave = clamp(I.behave + 1.5, 0, 100); setFit(p, (p.fit ?? 50) + 0.05);
+  // visits from people who care
+  const kin = Object.keys(p.rel).map(Number).map(i => sim.byId[i]).filter(n => n && n.alive !== false && !n.arrested && (rel(p, n, false) || { fam: 0 }).fam >= 40 || (n && rel(p, n, false) && rel(p, n, false).aff > 55));
+  if (kin.length && rng.chance(0.14)) { const v = rng.pick(kin), gift = rng.int(10, 40); p.money += gift; p.needs.social = clamp(p.needs.social + 30); const r = rel(p, v); r.aff = clamp(r.aff + 4, -100, 100); sim.alerts.push({ kind: 'visit', title: 'A visitor', text: `${v.name} comes to see you through the glass and leaves you $${gift}.` }); }
+  // the yard
+  const protect = I.crew ? 0.45 : 1, risk = 0.09 * protect * (1 - I.resp / 160) * (I.behave < 40 ? 1.4 : 1);
+  if (!sim.encounter && rng.chance(risk)) yardFight(sim);
+  // early release for good conduct, at 70% served with a clean record inside
+  if (S.days >= 6 && I.behave >= 85 && sim.t >= S.start + 0.7 * (S.end - S.start) && rng.chance(0.25)) { sim.alerts.push({ kind: 'visit', title: 'Early release', text: 'For good conduct, the board lets you go early.' }); S.end = sim.t; p.arrested = sim.t; }
+}
+function yardFight(sim) {
+  const p = sim.player, rng = sim.rng; let inm = sim.npcs.filter(n => n.arrested && !n.isPlayer && n.alive !== false && n.age >= 18).slice(0, 3);
+  if (inm.length < 2) { const more = [...sideMembers(sim, 'fam'), ...sideMembers(sim, 'rival')].filter(n => !n.arrested && n.alive !== false).slice(0, 2 - inm.length); for (const n of more) { n.arrested = sim.t + 6 * DAY; n.in = sim.world.bldgs.find(b => b.kind === 'police').id; n.act = 'held'; n.st = 'doing'; n.plan = []; n.ix = n.pix = 5; n.iy = n.piy = 4.5; n.sentence = { start: sim.t, end: n.arrested, days: 6, credit: 0 }; inm.push(n); } }
+  if (inm.length < 1) return;
+  startEncounter(sim, { kind: 'yard', title: 'Trouble in the yard', text: 'Two inmates have decided you are next. There are no guns in here, only what you can find.', enemyIds: inm.slice(0, 2 + (rng.chance(0.3) ? 1 : 0)).map(n => n.id), civilians: 1, zone: null, noCops: true });
+}
+
+function prisonAction(sim, what, id) {
+  const p = sim.player, I = p.inmate, S = p.sentence, day = dayOf(sim.t), rng = sim.rng;
+  if (!inPrison(sim, p)) return pOut(false, 'You are not serving a sentence.'); if (sim.encounter) return pOut(false, 'Not now.');
+  const left = () => Math.max(0, Math.ceil((p.arrested - sim.t) / DAY));
+  if (what === 'work') {
+    if (I.workedOn === day) return pOut(false, 'You have done your shift today.'); if (p.needs.energy < 25) return pOut(false, 'Too tired.');
+    I.workedOn = day; p.needs.energy = clamp(p.needs.energy - 12); p.money += 12; I.behave = clamp(I.behave + 3, 0, 100);
+    const cap = S.days * 0.25, gain = Math.min(0.5, Math.max(0, cap - S.credit)); if (gain > 0) { S.credit += gain; p.arrested -= gain * DAY; S.end = p.arrested; p.until = p.arrested; }
+    return pOut(true, `A shift in the laundry: $12 and good marks${gain ? `, half a day off (${left()} left)` : ''}.`);
+  }
+  if (what === 'study') {
+    if (I.studiedOn === day) return pOut(false, 'You have studied today.'); I.studiedOn = day;
+    const ks = Object.keys(p.skills || {}); const key = ks[(day + p.id) % ks.length] || 'writing'; p.skills[key] = Math.min(100, (p.skills[key] || 0) + 2); I.behave = clamp(I.behave + 1, 0, 100); return pOut(true, `An hour with a borrowed book: +2 ${key}.`);
+  }
+  if (what === 'join') {
+    if (I.crew) return pOut(false, 'You are already with the ' + PRISON_CREWS[I.crew - 1] + '.'); const c = +id; if (c !== 1 && c !== 2) return pOut(false, 'Which crew?');
+    I.crew = c; I.resp += 12; I.behave = clamp(I.behave - 8, 0, 100); return pOut(true, `You sit with the ${PRISON_CREWS[c - 1]}. Nobody bothers you now; they will want a favour one day.`);
+  }
+  if (what === 'shiv') { if (I.shiv) return pOut(false, 'You already have one.'); if (p.money < 30) return pOut(false, 'A shiv costs $30.'); p.money -= 30; I.shiv = true; I.behave = clamp(I.behave - 5, 0, 100); return pOut(true, 'A toothbrush, a razor blade and a favour. You feel safer, and worse.'); }
+  if (what === 'trade') {
+    const C = p.crime; if (!C || C.stock < 1) return pOut(false, 'You have nothing to trade.'); if (I.tradedOn === day) return pOut(false, 'Once a day.'); I.tradedOn = day; const u = Math.min(C.stock, 8); C.stock -= u; const cash = u * 110; p.money += cash; I.resp += 4; I.behave = clamp(I.behave - 6, 0, 100);
+    return pOut(true, `Eight cells away, ${u} units go for $${cash}. Prices are different in here.`);
+  }
+  if (what === 'lawyer') { if (I.lawyer) return pOut(false, 'You already have one.'); if (p.money < 150) return pOut(false, 'A lawyer costs $150.'); p.money -= 150; I.lawyer = true; return pOut(true, 'A tired man in a good suit takes your file.'); }
+  if (what === 'parole') {
+    if (S.days < 6) return pOut(false, 'Not for a sentence this short.'); if (sim.t < S.paroleAt) return pOut(false, `A hearing is possible after the halfway point (in ${Math.max(1, Math.ceil((S.paroleAt - sim.t) / DAY))} days).`); if (S.noParole && sim.t < S.noParole) return pOut(false, 'The board will not see you again yet.');
+    const odds = clamp(0.2 + I.behave / 220 + (I.lawyer ? 0.2 : 0) - (p.record > 1 ? 0.1 : 0), 0.05, 0.85);
+    if (rng.chance(odds)) { p.arrested = sim.t; S.end = sim.t; return pOut(true, `Paroled (${Math.round(odds * 100)}% chance). The gate opens.`); }
+    S.noParole = sim.t + 5 * DAY; I.behave = clamp(I.behave - 5, 0, 100); return pOut(false, `The board says no (${Math.round(odds * 100)}% chance). Try again in five days.`);
+  }
+  return pOut(false, 'Unknown action.');
 }
 
 // ---- vehicle.js ----
@@ -3799,6 +3878,7 @@ function crimesDaily(sim, C) {
 
 
 
+
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
 // (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
 const SKIP_CHOICES = [[7, 'A week'], [30, 'A month'], [365, 'A year'], [1825, 'Five years']];
@@ -3961,7 +4041,7 @@ function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); policeTick(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); underDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); policeTick(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); underDaily(sim, day); prisonDaily(sim); for (const n of sim.npcs.slice()) if (n.arrested && sim.t >= n.arrested) release(sim, n); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   sim.skipping = false;
   // wake the town at 7 AM: everyone home, rested, nothing half-done
@@ -4216,6 +4296,7 @@ function historyAction(sim, what) {
 
 
 
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -4269,7 +4350,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -6360,7 +6441,7 @@ class WorldFight {
       if (u.dead && !u.left) items.push({ k: x + y + 0.6, f: () => { const [sx, sy] = v.p(x, y); ctx.fillStyle = 'rgba(30,20,40,.35)'; ctx.beginPath(); ctx.ellipse(sx, sy, 9 * z, 4 * z, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#7a1c22'; ctx.fillRect(sx - 4 * z, sy - 1.5 * z, 8 * z, 3 * z); } });
       if (u.dead) continue;
       items.push({ k: x + y + 0.45, f: () => {
-        if (u.gun) { const dx = Math.cos(u.ang), dy = Math.sin(u.ang), [ax, ay] = v.p(x, y, 15), [bx, by] = v.p(x + dx * 0.6, y + dy * 0.6, 15); ctx.strokeStyle = WF_INK; ctx.lineWidth = 4 * z * 0.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.strokeStyle = '#3a3f52'; ctx.lineWidth = 2.4 * z * 0.6; ctx.stroke(); if (u.flash > 0) { ctx.fillStyle = '#fff3a0'; ctx.strokeStyle = WF_INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bx, by, 5 * z * 0.7, 0, 7); ctx.fill(); ctx.stroke(); } }
+        if (u.gun && u.gun.kind !== 'fists') { const reach = u.gun.kind === 'shiv' ? 0.32 : 0.6, dx = Math.cos(u.ang), dy = Math.sin(u.ang), [ax, ay] = v.p(x, y, 15), [bx, by] = v.p(x + dx * reach, y + dy * reach, 15); ctx.strokeStyle = WF_INK; ctx.lineWidth = 4 * z * 0.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.strokeStyle = '#3a3f52'; ctx.lineWidth = 2.4 * z * 0.6; ctx.stroke(); if (u.flash > 0) { ctx.fillStyle = '#fff3a0'; ctx.strokeStyle = WF_INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bx, by, 5 * z * 0.7, 0, 7); ctx.fill(); ctx.stroke(); } }
         if (u.team !== 'civ' && u.hp < u.maxhp) { const [hx, hy] = v.p(x, y, 40); ctx.fillStyle = '#2b3042'; ctx.fillRect(hx - 8 * z, hy - 2 * z, 16 * z, 3 * z); ctx.fillStyle = u.team === 'p' ? '#3fa59a' : '#d9402a'; ctx.fillRect(hx - 8 * z, hy - 2 * z, 16 * z * Math.max(0, u.hp / u.maxhp), 3 * z); }
         const ring = u.team === 'p' ? (u === A.player ? '#f6c91c' : '#3fa59a') : u.team === 'e' ? '#d9402a' : u.team === 'a' ? '#3fa59a' : u.team === 'cop' ? '#3a78c8' : null; if (ring) { const [sx, sy] = v.p(x, y); ctx.strokeStyle = ring; ctx.lineWidth = 2 * z * 0.7; ctx.beginPath(); ctx.ellipse(sx, sy + 1 * z, 11 * z, 5.5 * z, 0, 0, 7); ctx.stroke(); }
       } });
@@ -6384,6 +6465,7 @@ class WorldFight {
 }
 
 // ---- ui.js ----
+
 
 
 
@@ -6454,8 +6536,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison]'); if (!t) return;
       const d = t.dataset;
+      if (d.prison) { const [what, id] = d.prison.split(':'), r = this.g.exec({ k: 'prison', what, id }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.car) { const r = this.g.exec({ k: 'car', what: d.car }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.ship) { const [route, esc] = d.ship.split(':'), r = this.g.exec({ k: 'ship', route, escort: esc === '1' }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.gun) { const [what, id] = d.gun.split(':'), r = this.g.exec({ k: 'gun', what, id }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -6660,7 +6743,14 @@ class UI {
         btn('pet', '', '🤚', 'Pet them', `data-pet="pet:${pe.id}"`) + btn('pet', '', '🎾', 'Play', `data-pet="play:${pe.id}"`) + (mine ? btn('pet', '', '🍖', 'Feed', `data-pet="feed:${pe.id}"`, false, '$3') + (at && at.kind === 'clinic' ? btn('pet', '', '💉', 'Vet check-up', `data-pet="vet:${pe.id}"`, false, '$40') : '') : '') + `<button class="act" data-cmd="select">✕ Deselect</button>`;
       return;
     }
-    if (p.arrested) { const left = Math.max(0, Math.ceil((p.arrested - sim.t) / 1440)); el.innerHTML = `<h3>In custody</h3><p class="hint">Held at Maplewood PD${left > 1 ? ', about ' + left + ' days to go' : ''}. Time passes until release. You can switch to someone else from the Property tab.</p>` + btn('crime', '', '\u{1F4AA}', 'Work out in the yard', 'data-crime="train"') + btn('crime', '', '\u{1F91D}', 'Make contacts', 'data-crime="contacts"') + btn('crime', '', '\u{1F6AA}', 'Try to escape', 'data-crime="escape"'); return; }
+    if (p.arrested) {
+      const left = Math.max(0, Math.ceil((p.arrested - sim.t) / 1440)), S = p.sentence, I = p.inmate, serving = inPrison(sim, p);
+      let h = `<h3>${serving ? 'Serving time' : 'In custody'}</h3><p class="hint">Held at ${esc(bname(sim, p.in))}${left > 1 ? ', about ' + left + ' days to go' : ''}. Time passes until release. You can switch to someone else from the Property tab.</p>`;
+      if (serving && I) h += this.meter('Behaviour', I.behave, '#3fa59a') + this.meter('Respect inside', I.resp, '#7a4ad0', 0, 100) + `<div class="kv"><span>Crew</span><b>${I.crew ? PRISON_CREWS[I.crew - 1] : 'none'}${I.shiv ? ' · armed' : ''}</b></div><div class="kv"><span>Sentence</span><b>${S.days} days${S.credit ? ', ' + S.credit.toFixed(1) + ' off' : ''}</b></div>`;
+      const pb = (w, ic, l, id = '', small = '', dis = false) => btn('', '', ic, l, `data-prison="${w}${id !== '' ? ':' + id : ''}"`, dis, small);
+      if (serving) h += pb('work', '\u{1F9FA}', 'Work a shift', '', '$12') + pb('study', '\u{1F4D6}', 'Study') + pb('parole', '⚖', 'Ask for parole') + pb('lawyer', '\u{1F4BC}', 'Hire a lawyer', '', '$150', !!(I && I.lawyer)) + (I && !I.crew ? pb('join', '\u{1F91D}', 'Sit with the Brotherhood', 1) + pb('join', '\u{1F91D}', 'Sit with the Wolves', 2) : '') + pb('shiv', '\u{1F5E1}', 'Get a shiv', '', '$30', !!(I && I.shiv)) + (p.crime ? pb('trade', '\u{1F4B0}', 'Trade inside') : '');
+      el.innerHTML = h + btn('crime', '', '\u{1F4AA}', 'Work out in the yard', 'data-crime="train"') + btn('crime', '', '\u{1F91D}', 'Make contacts', 'data-crime="contacts"') + btn('crime', '', '\u{1F6AA}', 'Try to escape', 'data-crime="escape"'); return;
+    }
     if (sel && sel !== p) {
       const r = rel(p, sel, false);
       h += `<h3>Actions · ${esc(first(sel.name))}</h3><p class="hint">${esc(sel.role || '')} · ${esc(relLabel(r, sel))}</p>`;
@@ -6685,7 +6775,7 @@ class UI {
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
         if (k === 'gym') h += btn('here', '', '\u{1F3CB}', 'Work out', 'data-what="workout"', false, `$${GYM_FEE}`);
         if (k === 'clinic') h += btn('here', '', '\u2695', 'See the doctor', 'data-what="doctor"', false, `$${DOCTOR_FEE}`);
-        if ((k === 'gunshop' || (k === 'hardware' && !sim.world.bldgs.some(b2 => b2.kind === 'gunshop'))) && p.age >= 18) h += Object.entries(WEAPONS).filter(([w]) => w !== 'smg').map(([w, W]) => btn('', '', '\u{1F52B}', 'Buy a ' + W.name.toLowerCase(), `data-gun="buylegal:${w}"`, false, '$' + Math.round(W.price * 1.15))).join('');
+        if ((k === 'gunshop' || (k === 'hardware' && !sim.world.bldgs.some(b2 => b2.kind === 'gunshop'))) && p.age >= 18) h += Object.entries(WEAPONS).filter(([w, W]) => W.price && w !== 'smg').map(([w, W]) => btn('', '', '\u{1F52B}', 'Buy a ' + W.name.toLowerCase(), `data-gun="buylegal:${w}"`, false, '$' + Math.round(W.price * 1.15))).join('');
         if ((k === 'police' || k === 'hall') && p.age >= 21 && sim.laws.guns !== 'free') h += btn('', '', '\u{1F4DC}', 'Apply for a firearms licence', 'data-gun="licence"', licenceValid(sim, p), '$' + LICENCE_FEE);
         if (k === 'school' && p.age < 18) h += btn('here', '', '\u{1F392}', 'Go to class', 'data-what="school"');
         if (k === 'diner') h += btn('here', '', '🍽', 'Order a meal', 'data-what="eat"', false, '$11');
@@ -6826,7 +6916,7 @@ class UI {
     if (p.age < 18) return '';
     h += free ? '<p class="hint">Farm country: no licence, no questions. Anyone can buy a gun and carry it.</p>' : `<div class="kv"><span>Firearms licence</span><b>${licenceValid(sim, p) ? 'valid' : 'none'}</b></div><p class="hint">Apply at the police station or Town Hall ($${LICENCE_FEE}; a record or recent trouble means a refusal). Buy at the gun shop with a licence; anything else is the black market.</p>`;
     h += `<div class="kv"><span>You carry</span><b>${gn ? WEAPONS[gn.kind].name + ', ' + gn.ammo + ' rounds' + (gn.legal ? '' : ' (illegal)') : 'nothing'}</b></div>`;
-    if (free) h += '<div class="btns">' + Object.entries(WEAPONS).map(([w, W]) => `<button class="btn dim" data-gun="buylegal:${w}">${W.name} $${Math.round(W.price * 1.15)}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
+    if (free) h += '<div class="btns">' + Object.entries(WEAPONS).filter(([, W]) => W.price).map(([w, W]) => `<button class="btn dim" data-gun="buylegal:${w}">${W.name} $${Math.round(W.price * 1.15)}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     else h += `<div class="btns"><button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     if (p.age >= 16) {
       const c = p.car; h += '<div class="sec">Garage</div>' + (c ? `<div class="kv"><span>Your car</span><b><span class="sw" style="display:inline-block;width:12px;height:12px;border:2px solid #2a1a21;background:${c.color};vertical-align:middle"></span> ${c.stolen ? 'stolen' : 'yours'}</b></div>` : '<p class="hint">No car. A used one is $' + CAR_PRICE + '; or take one that is not yours.</p>');
@@ -6905,7 +6995,7 @@ class UI {
     h += this.meter('The Family', C.stand.fam, '#7a4ad0', -100, 100) + this.meter('Police (bought)', C.stand.police, '#3a78c8', -100, 100) + this.meter('The town', C.stand.town, '#3fa59a', -100, 100);
     h += '<div class="btns">' + bt('buy', `Buy 10 ($${Math.round(DRUG_COST * (1 - C.sup.fixer / 250) * 10)})`, 'data-n="10"') + bt('sell', 'Sell on the street') + bt('cook', 'Cook at home', '', !C.lab) + '</div>';
     h += '<div class="btns">' + bt('lab', C.lab >= 3 ? 'Lab: best' : C.lab ? `Upgrade lab ($${LAB_COST[C.lab + 1]})` : `Build a lab ($${LAB_COST[1]})`, '', C.rank < 2 || C.lab >= 3) + bt('smuggle', `Smuggle run ($${SMUGGLE_COST})`, '', C.rank < 2 || !!C.job) + bt('hire', `Hire a runner ($${HIRE_COST})`, '', C.rank < 2) + bt('launder', `Launder ($${LAUNDER_COST})`) + bt('quit', 'Walk away', '', C.rank >= 4) + '</div>';
-    const gn = p.gun, WS = Object.entries(WEAPONS);
+    const gn = p.gun, WS = Object.entries(WEAPONS).filter(([, W]) => W.price);
     h += `<div class="sec">Armoury</div><div class="kv"><span>You carry</span><b>${gn ? WEAPONS[gn.kind].name + ', ' + gn.ammo + ' rounds' : 'nothing'}</b></div><div class="btns">` + WS.map(([k, w]) => `<button class="btn dim" data-gun="buy:${k}" ${(gn && gn.kind === k) || C.sup.fixer < w.need ? 'disabled' : ''}>${w.name} $${Math.round(w.price * (1 - C.sup.fixer / 300) * (p.gang ? 0.85 : 1))}${C.sup.fixer < w.need ? ' (fixer ' + w.need + ')' : ''}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo +${AMMO_PACK} $${AMMO_COST}</button></div><p class="hint">Carrying a gun when you are caught adds days to a sentence. Gunfights happen in the streets, and you can play them or leave them to chance.</p>`;
     h += '<div class="sec">Shipments</div>' + (C.ships && C.ships.length ? C.ships.map(s => `<div class="ev">${ROUTES[s.route].name}: ${s.units} units, in ${Math.max(0, Math.ceil((s.eta - sim.t) / 1440))} days${s.esc ? ', escorted' : ''}</div>`).join('') : '') + '<div class="btns">' + Object.entries(ROUTES).map(([k, R]) => `<button class="btn dim" data-ship="${k}:0" ${C.rank < R.rank || (C.ships || []).length >= 2 ? 'disabled' : ''} title="customs ${Math.round(customsOdds(sim, C, R) * 100)}%, hijack ${Math.round(hijackOdds(sim, C, R, 0) * 100)}%">${R.name} $${R.cost}</button>`).join('') + '</div><div class="btns">' + Object.entries(ROUTES).map(([k, R]) => `<button class="btn dim" data-ship="${k}:1" ${C.rank < R.rank || (C.ships || []).length >= 2 || !C.crew.length ? 'disabled' : ''}>+ escort $${R.cost + ESCORT_FEE}</button>`).join('') + `</div><p class="hint">Customs looks for it and rivals hijack it. A paid cop, a good smuggler and an escort all help. Scarcity pushes the street price up.</p>`;
     const st = standing(sim, p), bt2 = (w, l, dis = false, id = '') => `<button class="btn dim" data-crew="${w}${id ? ':' + id : ''}" ${dis ? 'disabled' : ''}>${l}</button>`;
@@ -7009,6 +7099,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -7072,6 +7163,7 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'prison': return prisonAction(sim, cmd.what, cmd.id);
       case 'car': return carAction(sim, cmd.what);
       case 'fight': return fightAction(sim, cmd.mode, cmd.result, cmd.pos);
       case 'gun': return gunAction(sim, cmd.what, cmd.id);
