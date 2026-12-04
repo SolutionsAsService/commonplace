@@ -106,13 +106,13 @@ export function drawGround(ctx, view, sim, t, cull) {
     switch (tt) {
       case T.WATER: col = TH.water; break;
       case T.SAND: col = hash(x, y, 3) > 0.7 ? shade(TH.sand, -0.06) : TH.sand; break;
-      case T.ROAD: col = C.road; break;
+      case T.ROAD: col = TH.road || C.road; break;
       case T.BRIDGE: col = C.bridge; break;
       case T.PLAZA: col = C.plaza[(x + y) & 1]; break;
       case T.WALK: col = C.walk[(x * 3 + y) % 7 === 0 ? 1 : 0]; break;
       case T.PARK: col = C.park; break;
       case T.BLDG: col = C.walk[0]; break;
-      default: col = TH.ground[hash(x, y) > 0.55 ? 1 : 0];
+      default: col = TH.fields ? TH.fields[(Math.floor(x / 5) * 3 + Math.floor(y / 4) * 7 + (hash(Math.floor(x / 5), Math.floor(y / 4), 6) > 0.5 ? 1 : 0)) % TH.fields.length] : TH.ground[hash(x, y) > 0.55 ? 1 : 0];
     }
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
     if (tt === T.WATER) {

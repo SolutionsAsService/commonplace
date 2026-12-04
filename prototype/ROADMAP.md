@@ -150,6 +150,10 @@ The social graph as a picture, customers and dealers as people, turf, suppliers,
 
 Weapons, a top-down shootout arena, crew wars, recruiting and joining, smuggling routes and a street price; see D41. Next candidates: driving (the GTA part), watching NPC shootouts, a gun shop and licences, stash houses, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 20: Sound, cars, licences and the country (built)
+
+Synthesised sound, cars, watching shootouts, gun law and a country map, stash houses and rank in a crew; see D42. Next candidates: driving in the arena and NPC traffic, barns and farm work for the country map, music and ambience, prison as a place, bus riders and tiered simulation for City, an independent critic round.
+
 ## ML: agent and world model (built)
 
 `ml/`, see D35. Business play now exists as a behaviour-cloned policy (133 large, 143 city, no overrides). Next candidates: PPO fine-tune from the clone, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.

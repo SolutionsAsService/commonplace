@@ -71,6 +71,7 @@ export class Renderer {
       const [qx, qy] = rd(st.dx, st.dy), dxs = qx - qy, dys = qx + qy, nn = { ...n, face: dxs >= 0 ? 1 : -1, back: dys < 0 };
       items.push({ L: 'npc', k: x + y + 0.35, f: () => {
         const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
+        if (n.isPlayer && n.driving && n.car) { drawCar(ctx, v, { x: x - 0.68, y: y - 0.3, dir: Math.abs(qx) >= Math.abs(qy) ? 'x' : 'y', col: n.car.color }); env.people.push({ id: n.id, x: sx, y: sy - 12 * v.zoom, top: [sx, sy - 18 * v.zoom] }); return; }
         const head = drawPersonCached(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
         env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
         if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);

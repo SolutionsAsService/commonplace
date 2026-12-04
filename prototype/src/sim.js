@@ -14,6 +14,7 @@ import { bizRoll, landlordDaily, pickShop, priceOf } from './business.js';
 import { initFamily, familyDaily } from './family.js';
 import { dynastyDaily, householdsDaily } from './dynasty.js';
 import { courtTick, courtDaily } from './court.js';
+import { vehicleTick } from './vehicle.js';
 import { initFit, bodyDaily, setFit, hurt } from './body.js';
 import { initUnder, underDaily, underTick } from './crime.js';
 import { fireTick, fireDaily } from './emergency.js';
@@ -24,17 +25,19 @@ import { applyEdits } from './worldedit.js';
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
+const WTHEMES_LAW = { country: 'free' };
 export function createSim(seed = 1842, opts = {}) {
   const size = opts.size || 'small';
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
     results: [], couples: {}, nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
   sim.size = size; sim.theme = opts.theme || 'river'; sim.world = genWorld(seed, size, sim.theme);
   sim.edits = opts.edits || []; sim.editReport = applyEdits(sim.world, sim.edits, 'structure');
-  for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
+  sim.laws = { guns: (WTHEMES_LAW[sim.theme] || 'licence') };
+  for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; if (b.kind === 'gunshop' && sim.laws.guns === 'free') b.title = 'Feed & Firearms'; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
   sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim); initFit(sim); initMafia(sim); initUnder(sim);
+  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim); initFit(sim); initMafia(sim); initUnder(sim); for (const n of sim.npcs) if (!n.isPlayer && n.age >= 22 && n.age < 75 && !n.armed && sim.rng.chance(sim.laws.guns === 'free' ? 0.3 : 0.03)) n.armed = 'legal';
   { const lk = applyEdits(sim.world, sim.edits, 'look'); sim.editReport.applied += lk.applied; sim.editReport.rejected.push(...lk.rejected); } loadMods(sim, opts.mods);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
@@ -69,7 +72,7 @@ export function tick(sim) {
   }
   petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
-  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); }
+  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
   if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
@@ -120,7 +123,7 @@ function aiTick(sim, n) {
 // ---------------- movement ----------------
 function moveStep(sim, n) {
   if (!n.path.length) { arrive(sim, n); return; }
-  let budget = SPEED(n) * (n.isPlayer ? 1.25 : 1);
+  let budget = SPEED(n) * (n.isPlayer ? (n.driving ? 3.4 : 1.25) : 1);
   while (budget > 0 && n.path.length) {
     const tx = n.path[0].x + 0.5, ty = n.path[0].y + 0.5, dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
     if (d <= budget) { n.x = tx; n.y = ty; n.path.shift(); budget -= d; } else { n.x += dx / d * budget; n.y += dy / d * budget; budget = 0; }
@@ -142,6 +145,7 @@ function arrive(sim, n) {
   if (d.bid != null) {
     const b = sim.world.bldgs[d.bid], k = sim.kinds[b.kind];
     if (k.hours && !isOpen(sim, b, sim.t) && !(n.home === b) && !(n.job && n.job.bid === b.id) && !d.force) { if (n.isPlayer) { log(sim, 'closed', `${b.name || b.title} is closed right now.`, [], true); return; } n.plan = []; n.pi = 0; n.nextDecide = sim.t + 5; return; }
+    if (n.isPlayer) n.driving = false;
     enter(sim, n, b);
     if (n.isPlayer) { n.st = 'idle'; n.act = 'idle'; return; }
     startDo(sim, n, d);

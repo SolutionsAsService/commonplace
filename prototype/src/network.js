@@ -40,7 +40,7 @@ function turfDaily(sim, C) {
     const owner = v > 14 && v > second * 1.35 ? k : T.owner && T.inf[T.owner] > second * 0.9 && T.inf[T.owner] > 10 ? T.owner : null;
     if (owner !== prev) { T.owner = owner; log(sim, 'turf', owner ? `${ZONES[z].name} now belongs to ${FAC[owner]}.` : `${ZONES[z].name} is up for grabs.`, [], true); chron(sim, owner ? `${FAC[owner][0].toUpperCase() + FAC[owner].slice(1)} takes ${ZONES[z].name}.` : `Nobody holds ${ZONES[z].name}.`); }
     // contested: shots are fired
-    if (order[1][1] > 12 && v < second * 1.4 && rng.chance(0.03)) shootout(sim, z, order[0][0], order[1][0], C);
+    if (order[1][1] > 12 && v < second * 1.4 && rng.chance(0.03 * (U.policy === 'war' ? 2.2 : U.policy === 'peace' ? 0.25 : 1))) shootout(sim, z, order[0][0], order[1][0], C);
   }
   // tribute from shops in the player's districts, weekly
   if (C && sim.t % (7 * DAY) < DAY) { let n = 0; for (const z of zs) if (U.turf[z].owner === 'player') n += sim.world.bldgs.filter(b => b.zone === z && ['diner', 'cafe', 'bakery', 'bar', 'market', 'books', 'hardware'].includes(b.kind)).length; if (n) { const amt = n * 35; sim.player.money += amt; C.rev += amt; C.heat += n * 1.5; C.stand.town = clamp(C.stand.town - n, -100, 100); sim.alerts.push({ kind: 'crime', title: 'Collections', text: `Shops in your districts paid $${amt}. They did not enjoy it.` }); } }

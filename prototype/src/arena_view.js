@@ -2,6 +2,7 @@
 // When the fight ends it sends the result back as one command, so a saved game replays the same outcome.
 import { makeArena, stepArena, AW, AH, WEAPONS } from './arena.js';
 import { arenaSpec } from './guns.js';
+import { sfx } from './sound.js';
 
 const INK = '#2a1a21';
 export class ArenaView {
@@ -14,14 +15,14 @@ export class ArenaView {
       <div id="ar-text" style="font-size:13px;margin:2px 0 6px"></div>
       <canvas id="ar-cv" width="${AW}" height="${AH}" style="width:100%;height:auto;max-height:62vh;aspect-ratio:${AW}/${AH};background:#6b6f7a;border:3px solid ${INK};border-radius:6px;touch-action:none;display:block;image-rendering:auto"></canvas>
       <div id="ar-pad" style="display:none;gap:6px;margin-top:6px;justify-content:space-between"><div style="display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,44px);gap:4px"><span></span><button class="btn" data-k="w" aria-label="Up">▲</button><span></span><button class="btn" data-k="a" aria-label="Left">◀</button><button class="btn" data-k="s" aria-label="Down">▼</button><button class="btn" data-k="d" aria-label="Right">▶</button></div><div style="display:flex;gap:6px;align-items:stretch"><button class="btn dim" data-k="r" style="min-width:64px">Reload</button><button class="btn" data-k="fire" style="min-width:90px">FIRE</button></div></div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="ar-auto">Leave it to chance</button><button class="btn dim" id="ar-flee">Run for it</button><small id="ar-help" style="flex:1;min-width:200px">Move: W A S D or arrows. Aim: mouse. Fire: click or Space. Reload: R. Reach the left or right edge to run.</small></div></div>`;
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="ar-auto">Leave it to chance</button><button class="btn dim" id="ar-flee">Run for it</button><button class="btn dim" id="ar-fast" style="display:none">Speed x3</button><small id="ar-help" style="flex:1;min-width:200px">Move: W A S D or arrows. Aim: mouse. Fire: click or Space. Reload: R. Reach the left or right edge to run.</small></div></div>`;
     document.body.appendChild(el);
     this.cv = el.querySelector('#ar-cv'); this.ctx = this.cv.getContext('2d');
     const pt = e => { const r = this.cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * AW, (e.clientY - r.top) / r.height * AH]; };
     this.cv.addEventListener('pointermove', e => { this.aim = pt(e); });
     this.cv.addEventListener('pointerdown', e => { this.aim = pt(e); this.firing = true; this.cv.setPointerCapture && this.cv.setPointerCapture(e.pointerId); e.preventDefault(); });
     const up = () => { this.firing = false; }; this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up);
-    el.querySelector('#ar-auto').addEventListener('click', () => this.finish('auto')); el.querySelector('#ar-flee').addEventListener('click', () => this.finish('flee'));
+    el.querySelector('#ar-auto').addEventListener('click', () => this.finish('auto')); el.querySelector('#ar-flee').addEventListener('click', () => this.finish('flee')); el.querySelector('#ar-fast').addEventListener('click', () => { this.fast = !this.fast; el.querySelector('#ar-fast').textContent = this.fast ? 'Speed x1' : 'Speed x3'; });
     for (const b of el.querySelectorAll('[data-k]')) { const k = b.dataset.k, on = e => { this.keys.add(k); e.preventDefault(); }, off = () => this.keys.delete(k); b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); }
     window.addEventListener('keydown', e => { if (!this.open_) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'r'].includes(k)) { this.keys.add(k === ' ' ? 'fire' : k.replace('arrow', '')); e.preventDefault(); } });
     window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); this.keys.delete(k === ' ' ? 'fire' : k.replace('arrow', '')); });
@@ -32,8 +33,10 @@ export class ArenaView {
     const sim = this.g.sim, spec = arenaSpec(sim, enc); this.enc = enc; this.spec = spec;
     this.A = makeArena(spec.seed, spec); this.open_ = true; this.over = false; this.keys.clear(); this.firing = false; this.aim = null; this.last = performance.now();
     this.el.classList.remove('hidden'); this.el.querySelector('#ar-title').textContent = enc.title; this.el.querySelector('#ar-text').textContent = enc.text;
-    const armed = !!spec.player.gun; this.el.querySelector('#ar-help').style.opacity = armed ? 1 : .6;
-    if (!armed) { this.el.querySelector('#ar-text').textContent = enc.text + ' You have no gun: you can only run or take your chances.'; }
+    this.fast = false; const sp = !!spec.spectate; this.el.querySelector('#ar-fast').style.display = sp ? '' : 'none'; this.el.querySelector('#ar-flee').style.display = sp ? 'none' : ''; this.el.querySelector('#ar-auto').textContent = sp ? 'Skip ahead' : 'Leave it to chance'; this.el.querySelector('#ar-pad').style.display = sp || !(window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 'none' : 'flex';
+    if (sp) this.el.querySelector('#ar-help').textContent = 'You are watching from a doorway. Nothing you do changes it. Skip ahead if you would rather not.';
+    const armed = !!spec.player.gun; this.el.querySelector('#ar-help').style.opacity = armed || sp ? 1 : .6;
+    if (!armed && !sp) { this.el.querySelector('#ar-text').textContent = enc.text + ' You have no gun: you can only run or take your chances.'; }
     this.g.setSpeed && this.g.setSpeed(0); requestAnimationFrame(t => this.loop(t));
   }
   close() { this.open_ = false; this.A = null; this.el.classList.add('hidden'); }
@@ -47,13 +50,16 @@ export class ArenaView {
     const K = this.keys, input = { mx: (K.has('d') || K.has('right') ? 1 : 0) - (K.has('a') || K.has('left') ? 1 : 0), my: (K.has('s') || K.has('down') ? 1 : 0) - (K.has('w') || K.has('up') ? 1 : 0), fire: this.firing || K.has('fire'), reload: K.has('r') };
     if (this.aim) { input.ax = this.aim[0]; input.ay = this.aim[1]; }
     if (this.spec.player.gun === null) input.fire = false;
-    stepArena(A, input, dt); this.draw(); this.hud();
-    if (A.over && !this.over) { this.over = true; this.endAt = now + 1600; const o = A.over.outcome; this.banner = o === 'won' ? 'Clear.' : o === 'down' ? 'You are down.' : 'You got out.'; }
+    const reps = this.fast ? 3 : 1; for (let i = 0; i < reps; i++) stepArena(A, input, dt);
+    for (const e of A.ev.splice(0)) { if (e.k === 'shot') sfx(e.mine ? 'shot' : 'enemyshot', e.gun); else if (e.k === 'hit') sfx('hit'); else if (e.k === 'siren') sfx('siren'); else if (e.k === 'reload') sfx('reload'); }
+    this.draw(); this.hud();
+    if (A.over && !this.over) { this.over = true; this.endAt = now + 1600; const o = A.over.outcome; this.banner = o === 'won' ? 'Clear.' : o === 'down' ? 'You are down.' : o === 'watched' ? 'It is over.' : 'You got out.'; }
     if (this.over && now >= this.endAt) { this.finish('play'); return; }
     requestAnimationFrame(t => this.loop(t));
   }
   hud() {
     const A = this.A, P = A.player, g = P.gun, foes = A.units.filter(u => !u.dead && (u.team === 'e' || u.team === 'cop')).length;
+    if (A.spec.spectate) { this.el.querySelector('#ar-hud').textContent = `Blue ${A.units.filter(u => u.team === 'a' && !u.dead).length}  ·  Red ${foes}${A.stats.civHit ? '  ·  bystanders hit ' + A.stats.civHit : ''}`; return; }
     this.el.querySelector('#ar-hud').textContent = `HP ${Math.max(0, Math.round(P.hp))}  ·  ${g ? WEAPONS[g.kind].name + ' ' + g.clip + '/' + Math.max(0, g.reserve - g.clip) + (g.rl > 0 ? ' reloading' : '') : 'unarmed'}  ·  ${foes} left${A.stats.civHit ? '  ·  bystanders hit ' + A.stats.civHit : ''}`;
   }
   draw() {
@@ -80,7 +86,7 @@ export class ArenaView {
     const L = u.look || { skin: '#e8b88f', hair: '#2a1a21', jacket: '#888' };
     if (u.dead) { c.fillStyle = 'rgba(30,20,40,.4)'; c.beginPath(); c.ellipse(u.x, u.y + 2, 10, 5, 0, 0, 7); c.fill(); c.fillStyle = L.jacket; c.globalAlpha = 0.55; c.beginPath(); c.arc(u.x, u.y, 6.5, 0, 7); c.fill(); c.globalAlpha = 1; c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); return; }
     c.fillStyle = 'rgba(30,20,40,.35)'; c.beginPath(); c.ellipse(u.x + 2, u.y + 3, 8, 4.5, 0, 0, 7); c.fill();
-    const ring = u.team === 'p' ? (u === A.player ? '#f6c91c' : '#3fa59a') : u.team === 'e' ? '#d9402a' : u.team === 'cop' ? '#3a78c8' : null;
+    const ring = u.team === 'p' ? (u === A.player ? '#f6c91c' : '#3fa59a') : u.team === 'e' ? '#d9402a' : u.team === 'a' ? '#3fa59a' : u.team === 'cop' ? '#3a78c8' : null;
     if (ring) { c.strokeStyle = ring; c.lineWidth = 2; c.beginPath(); c.arc(u.x, u.y, 10, 0, 7); c.stroke(); }
     if (u.gun) { c.save(); c.translate(u.x, u.y); c.rotate(u.ang); c.fillStyle = '#3a3f52'; c.strokeStyle = INK; c.lineWidth = 1.5; const len = u.gun.kind === 'pistol' ? 9 : 13; c.fillRect(4, -1.8, len, 3.6); c.strokeRect(4, -1.8, len, 3.6); if (u.flash > 0) { c.fillStyle = '#fff3a0'; c.beginPath(); c.arc(4 + len + 3, 0, 4.5, 0, 7); c.fill(); } c.restore(); }
     c.fillStyle = u.hit > 0 ? '#fff' : L.jacket; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(u.x, u.y, 6.6, 0, 7); c.fill(); c.stroke();

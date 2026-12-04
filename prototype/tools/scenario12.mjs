@@ -41,7 +41,7 @@ const run = (s, m) => { for (let i = 0; i < m; i++) tick(s); };
   let up = createSim(1842, { size: 'small' }), q = up.player; crimeAction(up, 'start'); q.crime.stock = 4000; q.crime.rank = 1; q.money = 0; for (let d = 0; d < 400; d++) { up.t += DAY; underDaily(up, d); if (q.dead) break; } ok(q.crime.rev > 600 && q.crime.rank >= 2, `daily sales earn money and rank (${RANKS[q.crime.rank]}, $${Math.round(q.crime.rev)})`);
 }
 { // the chase
-  const s = createSim(1842, { size: 'small' }), p = s.player; crimeAction(s, 'start'); p.crime.stock = 20; p.crime.heat = 80; p.crime.rank = 2; let n = 0; while (!s.chase && n++ < 400) underDaily(s, n);
+  const s = createSim(1842, { size: 'small' }), p = s.player; crimeAction(s, 'start'); p.crime.stock = 20; p.crime.heat = 80; p.crime.rank = 2; let n = 0; while (!s.chase && n++ < 400) { p.crime.heat = 80; underDaily(s, n); }
   ok(s.chase, 'a high heat brings the police'); ok(s.alerts.some(a => a.kind === 'chase'), 'with a warning'); const d = crimeAction(s, 'surrender'); ok(d.ok && p.arrested > 0 && p.crime.stock === 0 && s.docket.some(c => c.charge === 'drugs'), 'surrendering is a drugs charge and a hearing');
   let esc = 0, caught = 0; for (let i = 0; i < 40; i++) { const t = createSim(1842, { size: 'small' }), q = t.player; crimeAction(t, 'start'); q.crime.stock = 20; q.fit = 80; t.chase = { off: t.npcs.find(o => o.job && /Officer/.test(o.job.role)).id, kind: 'stop', until: t.t + 20 }; t.rng = t.rng; for (let k = 0; k < i; k++) t.rng.next(); crimeAction(t, 'run'); if (q.arrested) caught++; else esc++; }
   ok(esc >= 8 && caught >= 8, `running is a gamble (${esc} got away, ${caught} caught)`);

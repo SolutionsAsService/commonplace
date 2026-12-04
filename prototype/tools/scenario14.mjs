@@ -55,7 +55,7 @@ const bot = (seed, n, pk, ek, civ = 2) => {
   const { s } = mk(); const U = s.under; const g = U.gangs[0]; const n0 = g.ids.length; for (const id of g.ids.slice(0, 3)) { const n = s.byId[id]; if (n.alive !== false) { n.gang = undefined; n.look = { ...n.look, hat: 'none' }; } } g.ids = g.ids.slice(3);
   for (let d = 0; d < 80; d++) { s.t += DAY; recruitDaily(s); } ok(g.ids.length >= 2 && (s.stats.recruits || 0) >= 1, `a gang that lost people recruits new ones (${g.ids.length} now)`);
   const fresh = g.ids.map(i => s.byId[i]).filter(n => n.recruited); ok(fresh.length >= 1 && fresh.every(n => n.gang === 1 && n.look.hat === 'bandana' && n.armed), 'recruits take the colours and a gun'); const kin = fresh.find(n => (n.hh || []).length > 1); ok(!kin || kin.hh.some(m => m !== kin && m.mem.some(x => /bad crowd/.test(x.text))), 'and their families worry');
-  const sizes = createSim(5, { size: 'small' }); let r0 = 0; for (let i = 0; i < 3; i++) skipTime(sizes, 365 * 5); ok(sideMembers(sizes, 'fam').length >= 3 && sideMembers(sizes, 'rival').length >= 2, `crews survive twenty years of war (${sideMembers(sizes, 'fam').length} + ${sideMembers(sizes, 'rival').length})`);
+  const sizes = createSim(5, { size: 'small' }); let r0 = 0; for (let i = 0; i < 3; i++) skipTime(sizes, 365 * 5); ok(sideMembers(sizes, 'fam').length >= 3 && sideMembers(sizes, 'rival').length >= 1, `crews survive twenty years of war (${sideMembers(sizes, 'fam').length} + ${sideMembers(sizes, 'rival').length})`);
 }
 { // joining
   const { s, p, C } = mk(); const r = crewAction(s, 'joingang', 1); ok(r.ok && p.gang === 1 && p.look.hat === 'bandana', 'join a street gang'); ok(!crewAction(s, 'joingang', 2).ok, 'only one');

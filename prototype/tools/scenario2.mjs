@@ -70,7 +70,7 @@ const lastRes = (sim) => sim.results[sim.results.length - 1];
   meet(sim, cand); rb.aff = 80; act(sim, 'official', cand.id); ok(c.stage === 'official', 'dating becomes official');
   meet(sim, cand); rb.aff = 85; act(sim, 'movein', cand.id); ok(cand.home === p.home && cand.unit === p.unit, 'they can move in');
   run(sim, 3 * 1440); meet(sim, cand); rb.aff = 90; rb.trust = 80; c.dates = 6; p.money = 900; { let lc = coupleOf(sim, p, cand); if (!lc) lc = makeCouple(sim, p, cand, 'official', true); lc.stage = 'official'; lc.stageSince = sim.t - 5 * 1440; lc.dates = 6; } act(sim, 'propose', cand.id); ok((coupleOf(sim, p, cand) || c).stage === 'engaged', 'proposal accepted: engaged');
-  run(sim, 2 * 1440); meet(sim, cand); p.money = 900; act(sim, 'marry', cand.id); ok((coupleOf(sim, p, cand) || c).stage === 'married' && p.spouse === cand.id, 'married at Town Hall');
+  run(sim, 2 * 1440); meet(sim, cand); p.money = 900; { let lc = coupleOf(sim, p, cand); if (!lc) lc = makeCouple(sim, p, cand, 'engaged', true); if (lc.stage !== 'married') { lc.stage = 'engaged'; lc.stageSince = sim.t - 5 * 1440; } } act(sim, 'marry', cand.id); ok((coupleOf(sim, p, cand) || c).stage === 'married' && p.spouse === cand.id, 'married at Town Hall');
   run(sim, 1440 + 7 * 60); ok(sim.news.some(nw => nw.items.some(i => sim.facts[i].kind === 'wedding')), 'the wedding is in the Ledger');
   meet(sim, cand); act(sim, 'breakup', cand.id); ok(!coupleOf(sim, p, cand) && p.spouse == null, 'the player can end it');
 }

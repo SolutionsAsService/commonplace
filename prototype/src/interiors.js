@@ -18,6 +18,7 @@ export const SETS = {
 SETS.court = [F('desk', 3, 0, 3, 1, 1.2), F('flag', 1, 0, 1, 1, 2.4), F('flag', 7, 0, 1, 1, 2.4), F('desk', 1, 2, 2, 1, .8), F('desk', 6, 2, 2, 1, .8), F('rug', 3, 2, 3, 2, 0, '#6e2b3a'), F('bench', 1, 5, 3, 1, .6), F('bench', 5, 5, 3, 1, .6), F('cabinet', 8, 2, 1, 2, 1.3)];
 SETS.fire = [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('rug', 3, 3, 4, 2, 0, '#8a2b2b'), F('bench', 4, 5, 3, 1, .6)];
 SETS.gym = [F('bench', 1, 1, 3, 1, .6), F('bench', 1, 3, 3, 1, .6), F('rug', 5, 1, 3, 3, 0, '#3a4f6b'), F('cabinet', 8, 0, 1, 3, 1.5), F('desk', 4, 5, 2, 1, .8), F('plant', 8, 6, 1, 1, 1.1)];
+SETS.gunshop = [F('desk', 3, 1, 3, 1, .9), F('cabinet', 0, 0, 1, 4, 1.6), F('cabinet', 8, 0, 1, 4, 1.6), F('cabinet', 3, 3, 3, 1, .9), F('bench', 4, 6, 3, 1, .6), F('plant', 8, 6, 1, 1, 1.1)];
 SETS.apts = SETS.home; SETS.house = SETS.home; SETS.shelter = SETS.clinic; SETS.tower = SETS.ledger; SETS.hotel = SETS.hall; SETS.bank = SETS.hall; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
 
 const cache = {};

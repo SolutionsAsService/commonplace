@@ -7,9 +7,10 @@ import { hurt, setFit } from './body.js';
 import { addCustomer, zonesOf, zoneOf, liveNpc } from './network.js';
 import { ZONES } from './data.js';
 import { startEncounter, sideMembers } from './guns.js';
+import { housesOf } from './business.js';
 import { bust, startChase, streetPrice, DRUG_COST } from './crime.js';
 
-export const JOB_KINDS = new Set(['pickpocket', 'burgle', 'scam', 'heist', 'collect', 'loan', 'den', 'hit', 'declinehit', 'bribe', 'meet', 'assign', 'pay', 'push', 'sample', 'train', 'contacts', 'escape', 'meetbuyer', 'declinebuyer', 'raid']);
+export const JOB_KINDS = new Set(['pickpocket', 'burgle', 'scam', 'heist', 'collect', 'loan', 'den', 'hit', 'declinehit', 'bribe', 'meet', 'assign', 'pay', 'push', 'sample', 'train', 'contacts', 'escape', 'meetbuyer', 'declinebuyer', 'raid', 'stash']);
 export const BRIBE_COP = 300, BRIBE_JUDGE = 800, MEET_FEE = 80, PUSH_COST = 200, DEN_COST = 1500, SCAM_COST = 100;
 const lawful = n => n.job && SAFE.has(n.job.role);
 const out = (ok, text) => ({ ok, text });
@@ -43,6 +44,13 @@ export function crimeJob(sim, what, id, n) {
     if (!foes.length) return out(false, 'Nobody there to raid.'); C.heat += 6;
     startEncounter(sim, { kind: 'raid', title: `Raid on ${ZONES[z].name}`, text: `You hit their place in ${ZONES[z].name}.`, enemyIds: foes.map(n => n.id), zone: z, civilians: 2, loot: rng.int(6, 16) }); return out(true, 'You go in.');
   }
+  if (what === 'stash') {
+    const [mode, bidS] = String(id || '').split(':'), bid = +bidS, ok = [p.home, ...housesOf(sim, p)].some(b => b && b.id === bid); if (!ok) return out(false, 'You need a place of your own for a stash.');
+    C.stash = C.stash || {}; const have = C.stash[bid] || 0, k = Math.max(1, Math.round(+n || 20));
+    if (mode === 'deposit') { const u = Math.min(k, C.stock, 150 - have); if (u <= 0) return out(false, have >= 150 ? 'The stash is full.' : 'You have nothing on you.'); C.stock -= u; C.stash[bid] = have + u; return out(true, `${u} units into the stash at ${bname(sim, bid)}.`); }
+    if (mode === 'withdraw') { const u = Math.min(k, have); if (u <= 0) return out(false, 'Nothing there.'); C.stash[bid] = have - u; C.stock += u; return out(true, `${u} units out of the stash.`); }
+    return out(false, 'Deposit or withdraw?');
+  }
   if (what === 'pickpocket') {
     if (p.in != null) return out(false, 'Be outside, in a crowd.');
     const t = sim.npcs.filter(m => m !== p && !m.arrested && m.in == null && Math.hypot(m.x - p.x, m.y - p.y) < 6 && m.money > 15 && !lawful(m))[0]; if (!t) return out(false, 'Nobody worth lifting is close.');
@@ -56,7 +64,8 @@ export function crimeJob(sim, what, id, n) {
     if (!homes.length) return out(false, 'Everybody seems to be home right now.');
     const b = rng.pick(homes), res = sim.npcs.filter(m => m.home === b), odds = clamp(0.52 + (p.fit ?? 50) / 300 - C.heat / 300, 0.15, 0.88);
     if (rng.chance(odds)) { const loot = rng.int(80, 500); const per = Math.ceil(loot / res.length); for (const m of res) m.money = Math.max(0, m.money - per); p.money += loot; C.heat += 12; C.stand.town = clamp(C.stand.town - 2, -100, 100); for (const m of res) remember(sim, m, { kind: 'burgled', with: null, place: b.id, val: -0.7, sig: 0.8, text: 'Came home to a burgled house' }); log(sim, 'theft', `${bname(sim, b.id)} was burgled.`, [], false); return out(true, `You take $${loot} from ${bname(sim, b.id)} (${Math.round(odds * 100)}% chance) and leave by the back.`); }
-    C.heat += 15; if (rng.chance(0.5)) { startChase(sim, 'stop'); return out(false, `A neighbour saw you at ${bname(sim, b.id)} (${Math.round(odds * 100)}% chance). Someone is calling the police.`); } return out(false, 'A dog. A very large dog. You leave.');
+    C.heat += 15; const armedRes = res.find(m => m.armed); if (armedRes && !sim.encounter && rng.chance(0.6)) { startEncounter(sim, { kind: 'homeowner', title: 'Somebody is home', text: `${armedRes.name} was in the cellar, and has a shotgun.`, enemyIds: [armedRes.id], zone: b.zone, civilians: 1, noCops: true }); return out(false, 'The house was not empty.'); }
+    if (rng.chance(0.5)) { startChase(sim, 'stop'); return out(false, `A neighbour saw you at ${bname(sim, b.id)} (${Math.round(odds * 100)}% chance). Someone is calling the police.`); } return out(false, 'A dog. A very large dog. You leave.');
   }
   if (what === 'scam') {
     if (p.money < SCAM_COST) return out(false, `A convincing set-up costs $${SCAM_COST}.`); p.money -= SCAM_COST;
@@ -147,4 +156,13 @@ export function crimesDaily(sim, C) {
   if (C.sting && sim.t > C.sting.until) C.sting = null;
   C.q = qualityOf(C);
   if (C.bribe && sim.t > C.bribe) C.bribe = 0;
+  // stash houses: the police find them, rivals rob them
+  for (const bid of Object.keys(C.stash || {})) {
+    const units = C.stash[bid]; if (!units) continue; const b = sim.world.bldgs[bid]; C.heat += units * 0.008;
+    if (rng.chance(clamp(C.heat / 2500 + units / 12000, 0, 0.1) * (C.bribe > sim.t ? 0.4 : 1))) { C.stash[bid] = 0; C.heat += 8; sim.alerts.push({ kind: 'crime', title: 'Stash raided', text: `The police found the stash at ${bname(sim, bid)}: ${units} units gone.` }); continue; }
+    if (!sim.encounter && rng.chance(0.006 + units / 12000)) {
+      const foes = sideMembers(sim, C.hostile ? 'fam' : 'rival').filter(n => !n.arrested).slice(0, 2);
+      if (foes.length) startEncounter(sim, { kind: 'stash', title: 'Someone knows about the stash', text: `Armed men are at ${bname(sim, bid)}.`, enemyIds: foes.map(n => n.id), stashBid: +bid, zone: b.zone, civilians: 0, noCops: true });
+    }
+  }
 }

@@ -13,7 +13,7 @@ const UR = 7, TEAM_HOSTILE = (a, b) => a !== b && !(a === 'civ' || b === 'civ');
 const hyp = Math.hypot;
 
 export function makeArena(seed, spec) {
-  const rng = new RNG(seed), A = { w: AW, h: AH, t: 0, rng, walls: [], units: [], bullets: [], fx: [], msgs: [], over: null, stats: { shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civHit: 0 }, nextId: 1, copTimer: spec.cops ? spec.cops.at : null, spec, limit: spec.limit || 100 };
+  const rng = new RNG(seed), A = { w: AW, h: AH, t: 0, rng, walls: [], units: [], bullets: [], fx: [], msgs: [], ev: [], over: null, stats: { shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civHit: 0 }, nextId: 1, copTimer: spec.cops ? spec.cops.at : null, spec, limit: spec.limit || 100 };
   // a crossroads: four blocks of buildings, a few cars and crates for cover
   const j = () => rng.int(-10, 10);
   for (const b of [[18 + j(), 18, 235, 112 + j()], [392 + j(), 18, 232, 108 + j()], [18, 292 + j(), 205, 108], [418 + j(), 290 + j(), 204, 110]]) A.walls.push({ x: b[0], y: b[1], w: b[2], h: b[3], k: 'building' });
@@ -24,6 +24,10 @@ export function makeArena(seed, spec) {
   const place = (xr, yr) => { for (let k = 0; k < 80; k++) { const x = rng.int(xr[0], xr[1]), y = rng.int(yr[0], yr[1]); if (free(x, y)) return [x, y]; } return [rng.int(xr[0], xr[1]), rng.int(yr[0], yr[1])]; };
   const add = (u) => { const o = { id: A.nextId++, r: UR, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, ai: { t: rng.range(0, 1), dir: rng.chance(0.5) ? 1 : -1, seen: 0, retreat: 0 }, ...u }; A.units.push(o); return o; };
   const p = spec.player, [px, py] = place([AW / 2 - 60, AW / 2 + 60], [AH - 44, AH - 24]);
+  if (spec.spectate) {
+    A.player = { id: 0, team: 'obs', x: -200, y: -200, r: 0, hp: 100, maxhp: 100, dead: true, gun: null, ang: 0, ai: {} };
+    for (const [side, list, y0, y1] of [['a', spec.sideA || [], AH - 140, AH - 30], ['e', spec.sideB || [], 26, 130]]) for (const e of list) { const [x, y] = place([40, AW - 40], [y0, y1]); add({ team: side, npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: side === 'a' ? -Math.PI / 2 : Math.PI / 2 }); }
+  } else
   A.player = add({ team: 'p', x: px, y: py, hp: p.hp, maxhp: 100, gun: gunOf(p.gun, p.ammo), look: p.look, name: p.name, ang: -Math.PI / 2 });
   for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
   for (const al of spec.allies || []) { const [x, y] = place([AW / 2 - 90, AW / 2 + 90], [AH - 60, AH - 30]); add({ team: 'p', npcId: al.npcId, x, y, hp: 70, maxhp: 70, gun: gunOf('pistol', 999), look: al.look, name: al.name, skill: 0.55, ang: -Math.PI / 2 }); }
@@ -48,7 +52,7 @@ export const hasLos = los;
 function fireGun(A, u, tx, ty, accuracy = 1) {
   const g = u.gun; if (!g || g.rl > 0 || g.cd > 0) return false; const W = WEAPONS[g.kind];
   if (g.clip <= 0) { reload(u); return false; }
-  g.clip--; g.cd = W.rate; u.flash = 0.06; A.stats.shots += u === A.player ? 1 : 0;
+  g.clip--; g.cd = W.rate; u.flash = 0.06; A.ev.push({ k: 'shot', gun: g.kind, mine: u === A.player }); A.stats.shots += u === A.player ? 1 : 0;
   const base = Math.atan2(ty - u.y, tx - u.x);
   for (let k = 0; k < W.pellets; k++) { const a = base + (A.rng.next() - 0.5) * 2 * W.spread / accuracy; A.bullets.push({ x: u.x + Math.cos(a) * 10, y: u.y + Math.sin(a) * 10, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed, from: u.id, team: u.team, dmg: W.dmg * (u === A.player ? 1 : 0.4), life: W.range / W.speed }); }
   return true;
@@ -59,11 +63,11 @@ function finishReload(u) { const g = u.gun, W = WEAPONS[g.kind], need = W.clip -
 export function stepArena(A, input, dt) {
   if (A.over) return A; dt = Math.min(dt, 0.05); A.t += dt; const P = A.player, rng = A.rng;
   // the player
-  if (!P.dead) {
+  if (!P.dead && !A.spec.spectate) {
     let mx = input.mx || 0, my = input.my || 0; const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; }
     const sp = 78 * (P.slow ? 0.6 : 1); P.vx = mx * sp; P.vy = my * sp; P.x += P.vx * dt; P.y += P.vy * dt; pushOut(P, A.walls);
     if (input.ax != null) P.ang = Math.atan2(input.ay - P.y, input.ax - P.x);
-    if (input.reload) reload(P);
+    if (input.reload || (P.gun && P.gun.clip <= 0)) { const was = P.gun && P.gun.rl; reload(P); if (P.gun && P.gun.rl > 0 && !(was > 0)) A.ev.push({ k: 'reload' }); }
     if (input.fire && P.gun) { if (!fireGun(A, P, P.x + Math.cos(P.ang) * 100, P.y + Math.sin(P.ang) * 100, 1)) { if (P.gun.clip <= 0) reload(P); } }
     if (P.x <= P.r + 1 || P.x >= AW - P.r - 1) { A.over = { outcome: 'fled' }; }
   }
@@ -84,7 +88,7 @@ export function stepArena(A, input, dt) {
     if (seen && ai.seen > 0.7 && d < W.range && ai.retreat <= 0) fireGun(A, u, tgt.x, tgt.y, 0.5 + (u.skill ?? 0.5) * 0.8);
   }
   // reinforcements: the police arrive
-  if (A.copTimer != null && A.t >= A.copTimer) { A.copTimer = null; for (let i = 0; i < ((A.spec.cops && A.spec.cops.n) || 2); i++) { const x = rng.chance(0.5) ? 24 : AW - 24, y = rng.int(150, 260); const u = { id: A.nextId++, team: 'cop', x, y, r: UR, hp: 80, maxhp: 80, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, skill: 0.55, gun: gunOf('pistol', 999), look: { skin: '#e8b88f', hair: '#2a1a21', jacket: '#2f4a7a' }, name: 'Officer', ai: { t: 1, dir: 1, seen: 0, retreat: 0 } }; A.units.push(u); } A.msgs.push('Sirens. The police are here.'); }
+  if (A.copTimer != null && A.t >= A.copTimer) { A.copTimer = null; for (let i = 0; i < ((A.spec.cops && A.spec.cops.n) || 2); i++) { const x = rng.chance(0.5) ? 24 : AW - 24, y = rng.int(150, 260); const u = { id: A.nextId++, team: 'cop', x, y, r: UR, hp: 80, maxhp: 80, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, skill: 0.55, gun: gunOf('pistol', 999), look: { skin: '#e8b88f', hair: '#2a1a21', jacket: '#2f4a7a' }, name: 'Officer', ai: { t: 1, dir: 1, seen: 0, retreat: 0 } }; A.units.push(u); } A.msgs.push('Sirens. The police are here.'); A.ev.push({ k: 'siren' }); }
   if (A.stats.civHit >= 2 && A.copTimer == null && !A.units.some(u => u.team === 'cop') && !A.spec.noCops) A.copTimer = A.t + 6;
   // bullets
   for (const b of A.bullets) {
@@ -92,7 +96,7 @@ export function stepArena(A, input, dt) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       if (A.walls.some(w => b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) || b.x < 0 || b.x > AW || b.y < 0 || b.y > AH) { b.life = 0; A.fx.push({ k: 'spark', x: b.x, y: b.y, t: 0.15 }); break; }
       for (const u of A.units) if (!u.dead && u.id !== b.from && hyp(u.x - b.x, u.y - b.y) < u.r + 1.5 && (b.team !== u.team || false)) {
-        if (u.team === 'civ' && b.team === 'civ') continue; u.hp -= b.dmg; u.hit = 0.15; b.life = 0; A.fx.push({ k: 'blood', x: u.x, y: u.y, t: 4 }); if (b.team === 'p') A.stats.hits++;
+        if (u.team === 'civ' && b.team === 'civ') continue; u.hp -= b.dmg; u.hit = 0.15; A.ev.push({ k: 'hit' }); b.life = 0; A.fx.push({ k: 'blood', x: u.x, y: u.y, t: 4 }); if (b.team === 'p') A.stats.hits++;
         if (u.team === 'civ') { A.stats.civHit++; if (b.team === 'p') A.msgs.push('Bystander hit!'); }
         if (u.hp <= 0) { u.dead = true; u.diedBy = b.team; if (u.team === 'e') A.stats.kills.e++; else if (u.team === 'cop') A.stats.kills.cop++; else if (u.team === 'civ') A.stats.kills.civ++; }
         break;
@@ -102,7 +106,10 @@ export function stepArena(A, input, dt) {
   }
   A.bullets = A.bullets.filter(b => b.life > 0); for (const f of A.fx) f.t -= dt; A.fx = A.fx.filter(f => f.t > 0);
   // the end
-  if (!A.over) {
+  if (!A.over && A.spec.spectate) {
+    const la = A.units.filter(u => u.team === 'a' && !u.dead).length, lb = A.units.filter(u => u.team === 'e' && !u.dead).length;
+    if (!la || !lb || A.t >= (A.spec.limit || 40)) A.over = { outcome: 'watched' };
+  } else if (!A.over) {
     if (P.hp <= 0) { P.dead = true; A.over = { outcome: 'down' }; }
     else if (!A.units.some(u => (u.team === 'e' || u.team === 'cop') && !u.dead) && A.copTimer == null) A.over = { outcome: 'won' };
     else if (A.t >= A.limit) A.over = { outcome: 'fled' };
@@ -128,7 +135,7 @@ function resultOf(A) {
 // A fight resolved without playing it: odds from the player's weapon, health, fitness and numbers against the enemy's.
 export function autoFight(rng, spec) {
   const p = spec.player, W = WEAPONS[p.gun], es = spec.enemies || [], cops = spec.cops ? spec.cops.n : 0;
-  const mine = (W ? W.dmg * W.pellets * 0.6 / W.rate * 0.12 : 0.5) * (0.5 + (p.fit ?? 50) / 100) * (p.hp / 100) + (p.crewBonus || 0), theirs = es.reduce((a, e) => a + (e.hp || 70) / 100 * (0.7 + (e.skill ?? 0.5)), 0) + cops * 1.1;
+  const mine = (W ? W.dmg * W.pellets * 0.6 / W.rate * 0.04 : 0.5) * (0.5 + (p.fit ?? 50) / 100) * (p.hp / 100) + (p.crewBonus || 0), theirs = es.reduce((a, e) => a + (e.hp || 70) / 100 * (0.7 + (e.skill ?? 0.5)), 0) + cops * 1.1;
   const odds = Math.max(0.05, Math.min(0.93, 0.5 + (mine - theirs) * 0.18)), won = rng.chance(odds), kills = { e: 0, cop: 0, civ: 0 }, dead = [], hurt = [];
   if (won) { for (const e of es) { dead.push(e.npcId); kills.e++; } kills.cop = 0; } else { for (const e of es) if (rng.chance(0.25)) { dead.push(e.npcId); kills.e++; } else if (rng.chance(0.5)) hurt.push(e.npcId); }
   const civ = Math.min(spec.civilians || 0, Math.round(es.length * (W && W.pellets > 1 ? 0.5 : 0.25) * rng.next() * 2));

@@ -19,7 +19,7 @@ const SPEC = {
   school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
   books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
   market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
-  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] }, court: { w: [4, 5], d: [3, 4], f: [2, 2] }, fire: { w: [5, 6], d: [3, 4], f: [2, 2] }, gym: { w: [4, 5], d: [3, 4], f: [1, 2] },
+  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] }, court: { w: [4, 5], d: [3, 4], f: [2, 2] }, fire: { w: [5, 6], d: [3, 4], f: [2, 2] }, gym: { w: [4, 5], d: [3, 4], f: [1, 2] }, gunshop: { w: [3, 4], d: [3, 4], f: [1, 1] },
   cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
 };
 const REQ = [   // big footprints first so they find a lot
@@ -113,7 +113,7 @@ export function build(seed, sizeKey, theme = 'river') {
   }
   const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
   const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
-  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']], ['court', ['founders', 'downtown']], ['fire', ['larkspur', 'oldtown']], ['gym', ['oldtown', 'larkspur']]]);
+  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']], ['court', ['founders', 'downtown']], ['fire', ['larkspur', 'oldtown']], ['gym', ['oldtown', 'larkspur']]].concat(sizeKey === 'small' ? [] : [['gunshop', ['millrace', 'riverside', 'oldtown']]]));
   const reqAll = S.tall ? reqBase.concat([['tower', ['core']], ['tower', ['core']], ['tower', ['core']], ['hotel', ['core', 'downtown']], ['bank', ['core', 'downtown']], ['bank', ['downtown', 'core']]]) : reqBase;
   if (S.tall) { SPEC.apts.f = [6, 10]; }
   for (const [kind, zs] of reqAll) {

@@ -13,6 +13,8 @@ import { mafiaAction } from './mafia.js';
 import { crimeAction } from './crime.js';
 import { fightAction, gunAction, crewAction } from './guns.js';
 import { shipAction } from './smuggle.js';
+import { carAction } from './vehicle.js';
+import { setMuted, setVolume, soundState } from './sound.js';
 import { rescueAction } from './emergency.js';
 import { Studio, loadLibrary } from './studio.js';
 import { applyEdit, EDIT_PHASE } from './worldedit.js';
@@ -81,6 +83,7 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'car': return carAction(sim, cmd.what);
       case 'fight': return fightAction(sim, cmd.mode, cmd.result);
       case 'gun': return gunAction(sim, cmd.what, cmd.id);
       case 'crew': return crewAction(sim, cmd.what, cmd.id);
@@ -144,6 +147,9 @@ class Game {
     else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
     else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }
     else if (s === 'follow') r.follow = !r.follow;
+    else if (s === 'mute') setMuted(!soundState().muted);
+    else if (s === 'vol+') setVolume(soundState().vol + 0.1);
+    else if (s === 'vol-') setVolume(soundState().vol - 0.1);
     this.ui.renderPanel();
   }
   loop(now) {

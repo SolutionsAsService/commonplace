@@ -42,6 +42,7 @@ export const KINDS = {
   court:   { title: 'Maplewood Courthouse', hours: [9, 17], days: [1,2,3,4,5], sign: 'COURTHOUSE' },
   fire:    { title: 'Maplewood Fire Station', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: 'FIRE STATION' },
   gym:     { title: 'Ironworks Gym', hours: [6, 22], days: [0,1,2,3,4,5,6], sign: 'GYM', price: 12 },
+  gunshop: { title: 'Hardy Arms', hours: [9, 18], days: [1,2,3,4,5,6], sign: 'ARMS', price: 0 },
   shelter: { title: 'Animal Shelter', hours: [9, 17], days: [1,2,3,4,5,6], sign: 'SHELTER' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
@@ -62,6 +63,7 @@ export const JOBS = {
   hotel:  [['Concierge',10],['Housekeeper',7],['Housekeeper',7],['Housekeeper',7],['Manager',15]],
   bank:   [['Teller',11],['Teller',11],['Loan officer',17],['Manager',24]],
   court:  [['Judge',20],['Clerk',9],['Bailiff',10]],
+  gunshop: [['Gunsmith',11],['Clerk',7]],
   shelter: [['Keeper',7],['Vet tech',9]],
   cafe:   [['Owner',8],['Barista',5]],
   bakery: [['Baker',7],['Assistant',5]],

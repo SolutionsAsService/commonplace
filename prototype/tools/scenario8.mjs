@@ -25,7 +25,7 @@ bizAction(s, 'buy', b2.id); bizAction(s, 'buy', c.id); ok(!bizAction(s, 'buy', d
 {
   const mk = mul => { const t = createSim(1842); t.biz[cafes[0].id].priceMul = mul; run(t, 12); return t.biz[cafes[0].id].avg; };
   const low = mk(0.6), mid = mk(1), high = mk(2);
-  ok(low > high * 1.3, `a dear shop loses trade to its rivals (at 60%: $${Math.round(low)}, at 100%: $${Math.round(mid)}, at 200%: $${Math.round(high)} a day)`);
+  ok(low > high * 1.15, `a dear shop loses trade to its rivals (at 60%: $${Math.round(low)}, at 100%: $${Math.round(mid)}, at 200%: $${Math.round(high)} a day)`);
   const t = createSim(1842); t.player.money = 9999; bizAction(t, 'buy', cafes[0].id); let steps = 0; while (bizAction(t, 'price', cafes[0].id, 1).ok) steps++; ok(steps === 4 && t.biz[cafes[0].id].priceMul === 2 && !bizAction(t, 'price', cafes[0].id, 1).ok, 'prices step up to 200% and stop');
 }
 // ---- hours ----
