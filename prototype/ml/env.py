@@ -41,11 +41,12 @@ def random_policy(obs, mask, rng):
 
 def scripted_policy(obs, mask, rng, A=None):
     """A reasonable person: look after needs, work when employed, get a job, otherwise earn a little and study."""
-    A = A or ["wait", "sleep", "eat", "shower", "work", "apply", "study_home", "study_school", "gig", "socialise", "buy_shop", "price_up", "price_down", "hire", "improve", "borrow", "repay", "sell_shop"]
+    A = A or ["wait", "sleep", "eat", "shower", "work", "apply", "study_home", "study_school", "gig", "socialise", "buy_shop", "price_up", "price_down", "hire", "improve", "borrow", "repay", "sell_shop", "relax"]
     ix = {n: i for i, n in enumerate(A)}
     energy, hunger, hygiene, social = obs[3] * 100, obs[4] * 100, obs[5] * 100, obs[6] * 100
     def ok(n): return mask[ix[n]] > 0
     if energy < 30 and ok("sleep"): return ix["sleep"]
+    if obs[7] * 100 < 30 and ok("relax"): return ix["relax"]
     if hunger < 35 and ok("eat"): return ix["eat"]
     if hygiene < 30 and ok("shower"): return ix["shower"]
     if ok("work") and energy > 40 and hunger > 25: return ix["work"]

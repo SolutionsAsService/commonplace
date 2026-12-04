@@ -6,7 +6,7 @@ import { canStartShift, vacancies, odds } from '../src/career.js';
 import { bizAction, bizPrice, ownedBy, dailyProfit, creditLimit, investCost, staffOf, OWNABLE, PRICE_STEPS } from '../src/business.js';
 import { hourOf, dowOf, DAY, dayOf } from '../src/state.js';
 
-export const ACTIONS = ['wait', 'sleep', 'eat', 'shower', 'work', 'apply', 'study_home', 'study_school', 'gig', 'socialise', 'buy_shop', 'price_up', 'price_down', 'hire', 'improve', 'borrow', 'repay', 'sell_shop'];
+export const ACTIONS = ['wait', 'sleep', 'eat', 'shower', 'work', 'apply', 'study_home', 'study_school', 'gig', 'socialise', 'buy_shop', 'price_up', 'price_down', 'hire', 'improve', 'borrow', 'repay', 'sell_shop', 'relax'];
 export const OBS_PLAYER = 36, OBS_WORLD = 14, OBS_DIM = OBS_PLAYER + OBS_WORLD;
 const SKILLS = ['writing', 'social', 'tech', 'service', 'trades', 'management'];
 const sgn = x => Math.sign(x) * Math.log1p(Math.abs(x) / 100) / 4;
@@ -36,7 +36,7 @@ export class MacroEnv {
     m[10] = buyable ? 1 : 0; m[11] = own.some(id => (s.biz[id].priceMul || 1) < 2) ? 1 : 0; m[12] = own.some(id => (s.biz[id].priceMul || 1) > 0.6) ? 1 : 0;
     m[13] = own.some(id => s.npcs.some(n => !n.job && n.role === 'Between jobs' && n.age >= 19 && n.age < 66) && staffOf(s, id).length < 3) ? 1 : 0;
     m[14] = own.some(id => (s.biz[id].level || 1) < 3 && p.money >= investCost(s, s.world.bldgs[id])) ? 1 : 0;
-    m[15] = (p.debt || 0) + 500 <= creditLimit(s, p) ? 1 : 0; m[16] = (p.debt || 0) > 0 && p.money >= 100 ? 1 : 0; m[17] = own.length ? 1 : 0;
+    m[15] = (p.debt || 0) + 500 <= creditLimit(s, p) ? 1 : 0; m[16] = (p.debt || 0) > 0 && p.money >= 100 ? 1 : 0; m[17] = own.length ? 1 : 0; m[18] = N.fun < 88 ? 1 : 0;
     return m;
   }
   buyable() {
@@ -74,6 +74,7 @@ export class MacroEnv {
       case 'improve': { const id = ownedBy(s, p).find(i => (s.biz[i].level || 1) < 3 && p.money >= investCost(s, s.world.bldgs[i])); ok = bizAction(s, 'invest', id).ok; used += this.adv(5); break; }
       case 'borrow': ok = bizAction(s, 'borrow', 0, 500).ok; used += this.adv(5); break;
       case 'repay': ok = bizAction(s, 'repay', 0, 500).ok; used += this.adv(5); break;
+      case 'relax': used += this.goto(homeBid); { const r = doHere(s, 'relax'); ok = r.ok !== false; used += this.until(() => p.st !== 'doing', 60); } break;
       case 'sell_shop': { const id = ownedBy(s, p).sort((a, b) => (s.biz[a].profit || 0) - (s.biz[b].profit || 0))[0]; ok = bizAction(s, 'sell', id).ok; used += this.adv(5); break; }
     }
     return { used: Math.max(used, 5), ok };
