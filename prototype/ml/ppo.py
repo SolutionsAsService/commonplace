@@ -30,13 +30,15 @@ def gae(T, gamma=0.995, lam=0.95):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--iters", type=int, default=40); ap.add_argument("--workers", type=int, default=4); ap.add_argument("--episodes", type=int, default=8)
-    ap.add_argument("--days", type=int, default=30); ap.add_argument("--mix", action="store_true", help="vary town size and starting money per episode"); ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "out")); ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--days", type=int, default=30); ap.add_argument("--mix", action="store_true", help="vary town size and starting money per episode"); ap.add_argument("--init", default=None); ap.add_argument("--sizes", default="hamlet,small,small,large"); ap.add_argument("--moneys", default="250,250,2500,6000"); ap.add_argument("--ent", type=float, default=0.02); ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "out")); ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed); torch.set_num_threads(2)
-    envs = [CommonplaceEnv("small", a.days) for _ in range(a.workers)]; net = AC(envs[0].obs_dim, envs[0].n_actions); opt = torch.optim.Adam(net.parameters(), lr=3e-4)
-    pool = ThreadPoolExecutor(a.workers); log = []; t0 = time.time(); ent_coef = 0.02
+    envs = [CommonplaceEnv("small", a.days) for _ in range(a.workers)]; net = AC(envs[0].obs_dim, envs[0].n_actions)
+    if a.init: net.load_state_dict(torch.load(a.init)); print('warm start from', a.init, flush=True)
+    opt = torch.optim.Adam(net.parameters(), lr=3e-4)
+    pool = ThreadPoolExecutor(a.workers); log = []; t0 = time.time(); ent_coef = a.ent
     for it in range(a.iters):
         seeds = [int(rng.integers(1, 5000)) for _ in range(a.episodes)]
-        cfg = [((str(rng.choice(['hamlet', 'small', 'small', 'large'])) if a.mix else None), (int(rng.choice([250, 250, 2500, 6000])) if a.mix else None)) for _ in seeds]
+        cfg = [((str(rng.choice(a.sizes.split(','))) if a.mix else None), (int(rng.choice([int(x) for x in a.moneys.split(',')])) if a.mix else None)) for _ in seeds]
         res = []
         for i in range(0, len(seeds), a.workers):
             fs = [pool.submit(rollout, envs[j], net, seeds[i + j], rng, *cfg[i + j]) for j in range(min(a.workers, len(seeds) - i))]; res += [f.result() for f in fs]
