@@ -2,7 +2,7 @@
 import os, sys, numpy as np, torch
 from env import CommonplaceEnv
 from ppo import AC
-HERE = os.path.dirname(os.path.abspath(__file__)); pdir = sys.argv[1] if len(sys.argv) > 1 else "out_v4"; days = int(sys.argv[2]) if len(sys.argv) > 2 else 60
+HERE = os.path.dirname(os.path.abspath(__file__)); main = __name__ == "__main__"; pdir = sys.argv[1] if main and len(sys.argv) > 1 else "out_v4"; days = int(sys.argv[2]) if main and len(sys.argv) > 2 else 60
 A = CommonplaceEnv("small", 1); names = A.actions; A.close(); ix = {n: i for i, n in enumerate(names)}
 net = AC(len(names) and 50, len(names)); net.load_state_dict(torch.load(os.path.join(HERE, pdir, "policy.pt"))); net.eval()
 def ppo(o, m, rng):

@@ -1,0 +1,4 @@
+large  $12000  ppo           return   109.3 ±  3.6  worth    3507  shops 0.0
+large  $12000  ppo+business  return   145.0 ± 34.6  worth   14244  shops 1.8
+city   $12000  ppo           return   107.9 ±  1.4  worth    3607  shops 0.0
+city   $12000  ppo+business  return   207.4 ± 47.0  worth   36298  shops 3.0
