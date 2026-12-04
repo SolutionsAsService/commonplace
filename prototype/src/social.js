@@ -221,7 +221,7 @@ export function policeTick(sim) {
   const officers = sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested && onShift(sim, o));
   for (const c of sim.cases) {
     if (!c.open) continue;
-    if (sim.t - c.opened > 3 * 1440) { c.open = false; log(sim, 'case', `The ${bname(sim, sim.facts[c.fact].place)} case went cold.`, [], false); continue; }
+    if (sim.t - c.opened > (c.murder ? 10 : 3) * 1440) { c.open = false; log(sim, 'case', c.murder ? 'A murder case has gone cold.' : `The ${bname(sim, sim.facts[c.fact].place)} case went cold.`, [], false); continue; }
     const next = c.leads.find(i => !c.interviewed.includes(i) && !(c.pendingInt === i));
     if (next == null) continue;
     const off = officers.find(o => o.act !== 'interview' && o.st !== 'moving' && (!o.plan.length || o.pi >= o.plan.length));
@@ -236,7 +236,8 @@ export function interview(sim, off, t, c) {
   c.interviewed.push(t.id);
   const k = t.know[f.id];
   sim.stats.interviews = (sim.stats.interviews || 0) + 1;
-  if (t.id === f.subjects[0]) { /* the culprit says nothing useful */ }
+  const culprit = f.killer ?? f.subjects[0], what = f.kind === 'murder' ? 'the murder' : `the ${bname(sim, f.place)} theft`;
+  if (t.id === culprit) { /* the culprit says nothing useful */ }
   else if (k) {
     let w = k.rel * 0.9 * (k.direct ? 1 : 0.5);
     if (k.suspect != null) {
@@ -245,25 +246,25 @@ export function interview(sim, off, t, c) {
     }
     off.bubble = t.bubble = { k: 'ask', until: sim.t + 10 };
   }
-  if (t.isPlayer) sim.alerts.push({ kind: 'interview', text: `Officer ${off.name.split(' ')[1]} stops you and asks what you saw at ${bname(sim, f.place)}${t.id === f.subjects[0] ? '. You keep your answers short.' : '.'}` });
-  if (nearPlayer(sim, t)) log(sim, 'interview', `Officer ${off.name.split(' ')[1]} questioned ${first(t.name)} about the ${bname(sim, f.place)} theft.`, [off.id, t.id], true);
+  if (t.isPlayer) sim.alerts.push({ kind: 'interview', text: `Officer ${off.name.split(' ')[1]} stops you and asks what you saw at ${bname(sim, f.place)}${t.id === culprit ? '. You keep your answers short.' : '.'}` });
+  if (nearPlayer(sim, t)) log(sim, 'interview', `Officer ${off.name.split(' ')[1]} questioned ${first(t.name)} about ${what}.`, [off.id, t.id], true);
   let top = null; for (const id in c.ev) if (!top || c.ev[id] > c.ev[top]) top = id;
   if (top != null && c.ev[top] >= 0.85 && c.open) arrest(sim, off, sim.byId[top], c);
 }
 export function arrest(sim, off, s, c) {
   c.open = false; c.arrested = s.id; sim.stats.arrests++;
-  const f = sim.facts[c.fact], guilty = f.subjects[0] === s.id;
+  const f = sim.facts[c.fact], murder = f.kind === 'murder', guilty = (f.killer ?? f.subjects[0]) === s.id, what = murder ? 'the murder' : `the ${bname(sim, f.place)} theft`;
   s.arrested = sim.t + 180; s.in = sim.world.bldgs.find(b => b.kind === 'police').id; s.path = []; s.st = 'doing'; s.act = 'held'; s.plan = []; s.pi = 0; s.until = s.arrested;
   s.money = Math.max(0, s.money - 40); s.needs.fun = clamp(s.needs.fun - 25);
-  remember(sim, s, { kind: 'arrested', with: off.id, place: s.in, val: -0.9, sig: 1, text: guilty ? 'Arrested over the theft' : 'Arrested for something I did not do' });
+  remember(sim, s, { kind: 'arrested', with: off.id, place: s.in, val: -0.9, sig: 1, text: guilty ? (murder ? 'Arrested over the murder' : 'Arrested over the theft') : 'Arrested for something I did not do' });
   const af = newFact(sim, { kind: 'arrest', subjects: [s.id], place: f.place, sev: 2, public: true, truth: guilty });
   for (const o of sim.npcs) if (o.job && sim.world.bldgs[o.job.bid].kind === 'police') learn(sim, o, af, 0.95, null, { direct: true });
   learn(sim, s, af, 0.99, s.id, { direct: true });
-  log(sim, 'arrest', `${s.name} was taken in over the ${bname(sim, f.place)} theft${guilty ? '' : ' (they did not do it)'}.`, [s.id], s.isPlayer || nearPlayer(sim, s));
-  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over the ${bname(sim, f.place)} theft. A witness named you. Fine: $40.` });
+  log(sim, 'arrest', `${s.name} was taken in over ${what}${guilty ? '' : ' (they did not do it)'}.`, [s.id], s.isPlayer || nearPlayer(sim, s));
+  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over ${what}. A witness named you. Fine: $40. You can switch to someone else in the family from the Property tab while you wait.` });
   s.wrongful = !guilty;
   const wit = sim.npcs.filter(o => o !== s && o.know[f.id] && o.know[f.id].direct && o.know[f.id].suspect === s.id && o.alive !== false).map(o => o.id);
-  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}`, def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
+  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}${murder ? ' (murder)' : ''}`, charge: murder ? 'murder' : 'theft', def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Your hearing is set for ${whenText(hc.t)} at the courthouse. Plead or fight it from the City tab.` });
 }
 export function release(sim, s) {

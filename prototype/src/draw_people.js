@@ -4,7 +4,7 @@ import { defaultLook } from './looks.js';
 
 // Outfit presets: flags the renderer understands (colours come from the look itself).
 export const OUTFITS = {
-  casual: { open: true }, hoodie: { closed: true, hood: true }, dress: { dress: true }, suit: { open: true, tie: true, formal: true }, uniform: { closed: true, badge: true, cap: true },
+  casual: { open: true }, hoodie: { closed: true, hood: true }, dress: { dress: true }, suit: { open: true, tie: true, formal: true }, uniform: { closed: true, badge: true, cap: true }, fire: { closed: true, helmet: true, reflect: true },
   coat: { coat: true }, scrubs: { closed: true, vneck: true }, apron: { apron: true }, overall: { vest: true }, student: { open: true, pack: true },
   senior: { cardigan: true, open: true }, kid: { closed: true, shorts: true },
 };
@@ -51,7 +51,7 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const shirt = g('shirt'), HS = HAIR_DEF[g('hair')] || HAIR_DEF.short, bottom = OF.shorts ? 'shorts' : g('bottom'), sleeve = OF.coat || OF.vest || OF.apron ? 'long' : g('sleeve');
   const hipY = y - 12 * z, shY = y - 24 * z, hx = sx, hy = y - 33.5 * z, R = 9 * z;
   const parts = [], add = (fn, fill) => parts.push([fn, fill]);
-  const hatId = OF.cap ? 'police' : g('hat'), hatCol = g('hatCol');
+  const mus = L.muscle || 0, hatId = OF.cap ? 'police' : OF.helmet ? 'fire' : g('hat'), hatCol = g('hatCol');
   // ---- behind the body ----
   const hasPack = g('bag') === 'backpack' || OF.pack, packFn = () => (back ? rr(ctx, sx - 6.6 * z * wd, shY + 1.5 * z, 13.2 * z * wd, 11 * z, 3 * z) : rr(ctx, sx - 7.4 * z * wd - fc * 1.2 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z));
   if (hasPack && !back) add(packFn, L.bagCol || '#e0525a');
@@ -76,7 +76,7 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
     add(() => rr(ctx, lx - 3.2 * z + fc * 0.7 * z, y - shHt - lift, 6.6 * z, shHt + 0.2 * z, 1.8 * z), shoeCol);
   }
   // ---- torso ----
-  const tw = 6.3 * z * wd, bodyFill = OF.dress ? jacket : (OF.vest || OF.apron) ? shirt : (OF.closed || OF.coat) ? jacket : shirt;
+  const tw = 6.3 * z * wd * (1 + 0.1 * mus), bodyFill = OF.dress ? jacket : (OF.vest || OF.apron) ? shirt : (OF.closed || OF.coat) ? jacket : shirt;
   if (OF.dress) add(() => { ctx.beginPath(); ctx.moveTo(sx - tw, shY + 4 * z); ctx.lineTo(sx + tw, shY + 4 * z); ctx.lineTo(sx + tw * 1.28, y - 7 * z); ctx.lineTo(sx - tw * 1.28, y - 7 * z); ctx.closePath(); }, jacket);
   else if (bottom === 'skirt') add(() => { ctx.beginPath(); ctx.moveTo(sx - tw, hipY - 3 * z); ctx.lineTo(sx + tw, hipY - 3 * z); ctx.lineTo(sx + tw * 1.3, hipY + 5 * z); ctx.lineTo(sx - tw * 1.3, hipY + 5 * z); ctx.closePath(); }, pants);
   add(() => rr(ctx, sx - tw, shY, tw * 2, 12.8 * z, 3.2 * z), bodyFill);
@@ -89,9 +89,11 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   // ---- arms and hands ----
   for (const s of [-1, 1]) {
     const swing = -s * step * 2.6 * z, ax = sx + s * (tw + 1.6 * z), top = shY + 1.2 * z + Math.max(0, swing) * 0.2, sl = OF.apron || OF.vest ? shirt : OF.dress ? skin : jacket;
-    if (sleeve === 'long') add(() => rr(ctx, ax - 2.2 * z, top, 4.4 * z, 8.4 * z + swing * 0.3, 2.2 * z), s < 0 ? shade(sl, -0.1) : sl);
-    else { add(() => rr(ctx, ax - 2 * z, top + 3 * z, 4 * z, 5.6 * z + swing * 0.3, 2 * z), skin); if (sleeve === 'short') add(() => rr(ctx, ax - 2.4 * z, top, 4.8 * z, 3.8 * z, 1.8 * z), s < 0 ? shade(sl, -0.1) : sl); }
-    add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, 2.3 * z, 0, 7); }, skin);
+    const aw = 1 + 0.55 * mus;
+    if (sleeve === 'long') add(() => rr(ctx, ax - 2.2 * z * aw, top, 4.4 * z * aw, 8.4 * z + swing * 0.3, 2.2 * z), s < 0 ? shade(sl, -0.1) : sl);
+    else { add(() => rr(ctx, ax - 2 * z * aw, top + 3 * z, 4 * z * aw, 5.6 * z + swing * 0.3, 2 * z), skin); if (sleeve === 'short') add(() => rr(ctx, ax - 2.4 * z * aw, top, 4.8 * z * aw, 3.8 * z, 1.8 * z), s < 0 ? shade(sl, -0.1) : sl); }
+    if (mus > 0.35) add(() => { ctx.beginPath(); ctx.arc(ax, top + 1.6 * z, (2.4 + 1.6 * mus) * z, 0, 7); }, sleeve === 'none' || sleeve === 'short' && !OF.closed ? sl : sl);
+    add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, (2.3 + 0.6 * mus) * z, 0, 7); }, skin);
   }
   if (hasPack && back) add(packFn, L.bagCol || '#e0525a');
   if (g('bag') === 'shoulder') add(() => rr(ctx, sx + tw * 0.5, hipY - 1 * z, 6 * z, 6 * z, 1.6 * z), L.bagCol || '#8a5a2a');
@@ -131,12 +133,13 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const hatPath = { beanie: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1.6 * z, R + 1.5 * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - R - 1.6 * z, hy - 3.6 * z, 2 * R + 3.2 * z, 3.6 * z, 1.6 * z)],
     cap: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.2 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z)],
     police: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.3 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z)],
+    fire: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.5 * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - R - 3 * z, hy - 3.4 * z, 2 * R + 6 * z, 3 * z, 1.4 * z)],
     beret: [() => { ctx.beginPath(); ctx.ellipse(hx + fc * 1.6 * z, hy - R + 0.4 * z, R + 2 * z, 4.2 * z, -0.12 * fc, 0, 7); }, () => { ctx.beginPath(); ctx.arc(hx + fc * 2 * z, hy - R - 3 * z, 1.1 * z, 0, 7); }],
     cowboy: [() => { ctx.beginPath(); ctx.ellipse(hx, hy - 3 * z, R + 7 * z, 3 * z, 0, 0, 7); }, () => rr(ctx, hx - R * 0.75, hy - R - 5.5 * z, R * 1.5, 8 * z, 3 * z)],
     bandana: [() => rr(ctx, hx - R - 0.4 * z, hy - 5.6 * z, 2 * R + 0.8 * z, 4 * z, 1.6 * z), () => { ctx.beginPath(); ctx.moveTo(hx - fc * (R + 0.4 * z), hy - 4 * z); ctx.lineTo(hx - fc * (R + 5 * z), hy - 6.5 * z); ctx.lineTo(hx - fc * (R + 4.5 * z), hy - 1.5 * z); ctx.closePath(); }],
     party: [() => { ctx.beginPath(); ctx.moveTo(hx - 6 * z, hy - R + 1.5 * z); ctx.lineTo(hx, hy - R - 13 * z); ctx.lineTo(hx + 6 * z, hy - R + 1.5 * z); ctx.closePath(); }, () => { ctx.beginPath(); ctx.arc(hx, hy - R - 13 * z, 1.7 * z, 0, 7); }] };
   const HP = hatPath[hatId];
-  if (HP && hatId !== 'headphones') { add(HP[0], hatId === 'police' ? '#2f4a7a' : hatCol); add(HP[1], hatId === 'police' ? '#1f2230' : shade(hatCol, -0.2)); }
+  if (HP && hatId !== 'headphones') { add(HP[0], hatId === 'police' ? '#2f4a7a' : hatId === 'fire' ? '#d9402a' : hatCol); add(HP[1], hatId === 'police' ? '#1f2230' : hatId === 'fire' ? '#f6c91c' : shade(hatCol, -0.2)); }
   if (hatId === 'headphones') { add(() => { ctx.beginPath(); ctx.arc(hx, hy, R + 1.6 * z, Math.PI * 1.08, Math.PI * 1.92); ctx.arc(hx, hy, R - 0.4 * z, Math.PI * 1.92, Math.PI * 1.08, true); ctx.closePath(); }, shade(hatCol, -0.1)); for (const s of [-1, 1]) add(() => rr(ctx, hx + s * (R + 0.4 * z) - 2.4 * z, hy - 1 * z, 4.8 * z, 7 * z, 2 * z), hatCol); }
   // ---- paint ----
   if (flat) { ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineWidth = ink * 2.1; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); fn(); ctx.fill(); } return [sx, y - 46 * z]; }
@@ -155,6 +158,7 @@ export function drawPerson(ctx, view, n, sx, sy, o = {}) {
   if (g('neck') === 'scarf') { ctx.fillStyle = g('neckCol'); rr(ctx, sx - 4.6 * z, shY - 2.4 * z, 9.2 * z, 3.6 * z, 1.8 * z); ctx.fill(); ctx.stroke(); rr(ctx, sx + fc * 1.5 * z, shY + 0.5 * z, 3 * z, 6.5 * z, 1.2 * z); ctx.fill(); ctx.stroke(); }
   if (g('neck') === 'necklace') { ctx.beginPath(); ctx.arc(sx, shY - 1.6 * z, 4.2 * z, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); ctx.fillStyle = g('neckCol'); ctx.beginPath(); ctx.arc(sx, shY + 2.8 * z, 1.4 * z, 0, 7); ctx.fill(); ctx.stroke(); }
   if (g('bag') === 'shoulder') { ln(sx - tw * 0.7, shY + 0.5 * z, sx + tw * 0.8, hipY - 0.5 * z); }
+  if (OF.reflect) { ctx.fillStyle = '#f6c91c'; ctx.fillRect(sx - tw, shY + 7.4 * z, tw * 2, 1.9 * z); }
   if (OF.badge) { ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.arc(sx + tw * 0.45, shY + 4.2 * z, 1.7 * z, 0, 7); ctx.fill(); ctx.stroke(); }
   if (OF.vest) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 1.1; ln(sx - tw * 0.8, shY + 7.5 * z, sx - 0.4 * z, shY + 7.5 * z); ln(sx + 0.4 * z, shY + 7.5 * z, sx + tw * 0.8, shY + 7.5 * z); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; }
   if (OF.vneck) { ln(sx - 2.4 * z, shY, sx, shY + 3.4 * z); ln(sx + 2.4 * z, shY, sx, shY + 3.4 * z); }

@@ -134,6 +134,10 @@ Write a will in shares; the law's quarter without one; contests with fees, settl
 
 A courthouse with a docket: criminal trials after arrests, neighbour disputes, small claims and estate contests; hearings in person; see D37. Next candidates: appeals and juries, tenant and landlord cases, bail, playing as a child, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 16: Crews, bodies, switching, the family (built)
+
+Fire station and fires, five police, gym and fitness, muscular builds, switching between family members, and the mafia; see D38. Next candidates: playing as a child, mob rivals and territory, arson investigations, injuries, bus riders and tiered simulation for City, an independent critic round.
+
 ## ML: agent and world model (built)
 
 `ml/`, see D35. Business play now exists as a behaviour-cloned policy (133 large, 143 city, no overrides). Next candidates: PPO fine-tune from the clone, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.

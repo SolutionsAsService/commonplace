@@ -25,7 +25,7 @@ function nextSlot(sim, minDays = 1) {
 }
 
 export function fileCase(sim, o) {
-  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
+  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', charge: o.charge || '', witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
     filed: sim.t, t: o.t ?? nextSlot(sim, o.minDays ?? 1), status: o.status || 'pending', plea: null, lawyer: false, summoned: false, verdict: null, text: o.text || '', gallery: [] };
   docket(sim).push(c); return c;
 }
@@ -86,12 +86,12 @@ function hearCase(sim, c, ct) {
   let text = '', convicted = false;
   if (c.kind === 'criminal') {
     const ev = Math.min(1, c.ev); let p = c.truth ? 0.62 + 0.18 * ev : 0.12 + 0.35 * ev; p += seated * 0.05;
-    p -= c.lawyer ? 0.18 : 0.06; if (c.plea === 'guilty') p = 1; if (absent) p = 0.95;
+    p -= c.lawyer ? 0.18 : 0.06; const dd = sim.byId[c.def]; if (dd && dd.mob) p -= 0.3; if (c.plea === 'guilty') p = 1; if (absent) p = 0.95;
     convicted = rng.chance(clamp(p, 0.03, 0.99));
     if (convicted && def) {
       const rec = def.record || 0; def.record = rec + 1;
-      const jail = rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
-      if (jail) { const days = rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
+      const murder = c.charge === 'murder', jail = murder || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
+      if (jail) { const days = murder ? rng.int(20, 40) : rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
       else { const pay = Math.min(fine, Math.max(0, Math.round(def.money))); def.money -= pay; c.sentence = `a fine of $${pay}`; }
       if (def.job) def.job.perf = Math.max(0, def.job.perf - 25);
       remember(sim, def, { kind: 'convicted', with: c.judge, place: ct.id, val: -0.9, sig: 1, text: c.truth ? 'Convicted at trial' : 'Convicted of something I did not do' });

@@ -180,7 +180,21 @@ function win(ctx, view, env, b, side, u, v, w, h, lit, o = {}) {
 
 // A building whose door faces +x (the right-hand face) is drawn by the same code with the building and the view transposed: the facade lands on the right face.
 // A building whose door faces away from the camera is drawn as a plain facade (windows where the door would be).
+function drawFire(ctx, view, b, t) {
+  const k = view.zoom, top = b.floors * 30 + 4, n = Math.max(3, Math.min(7, Math.round(b.w * 1.2)));
+  ctx.save(); ctx.lineJoin = 'round'; ctx.strokeStyle = '#2a1a21'; ctx.lineWidth = Math.max(1.4, view.ink * 0.8);
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n, [x, y] = view.p(b.x + b.w * f, b.y + b.h * (0.3 + 0.4 * ((i * 37) % 10) / 10), top), a = (26 + 11 * Math.sin(t * 0.012 + i * 2.1)) * k, w = (9 + 3 * Math.sin(t * 0.017 + i)) * k;
+    for (const [s, col] of [[1, '#e0502a'], [0.62, '#f6c91c']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w * s, y); ctx.quadraticCurveTo(x - w * s * 0.9, y - a * s * 0.6, x + Math.sin(t * 0.01 + i) * 2 * k, y - a * s); ctx.quadraticCurveTo(x + w * s * 0.9, y - a * s * 0.6, x + w * s, y); ctx.closePath(); if (s === 1) { ctx.fill(); ctx.stroke(); } else ctx.fill(); }
+  }
+  ctx.fillStyle = 'rgba(70,64,72,.55)'; for (let i = 0; i < 4; i++) { const [x, y] = view.p(b.x + b.w / 2, b.y + b.h / 2, top + 24 + i * 12); ctx.beginPath(); ctx.arc(x + Math.sin(t * 0.002 + i) * 8 * k, y - ((t * 0.02 + i * 14) % 40) * k * 0.4, (6 + i * 2) * k, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
 export function drawBuilding(ctx, view, sim, env, b) {
+  if (b.fire && !b.fire.out) { drawBuildingBase(ctx, view, sim, env, b); return drawFire(ctx, view, b, env.t || 0); }
+  return drawBuildingBase(ctx, view, sim, env, b);
+}
+function drawBuildingBase(ctx, view, sim, env, b) {
   if (b.kind === 'light') return drawLighthouse(ctx, view, sim, env, b);
   const side = b.side || 'S';
   if (side === 'E') {

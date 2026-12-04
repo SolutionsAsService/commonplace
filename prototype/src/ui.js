@@ -9,6 +9,8 @@ import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
 import { treeOf } from './family.js';
+import { healthOf, GYM_FEE, DOCTOR_FEE } from './body.js';
+import { switchables } from './dynasty.js';
 import { courtBuilding, judgeOf, myHearing, whenText, CLAIMS, FILING_FEE, LAWYER_FEE } from './court.js';
 import { OWNABLE, HOURS, RENTS, ownedBy, housesOf, bizPrice, investCost, dailyProfit, staffOf, hoursOf, creditLimit, housePrice } from './business.js';
 import { freeHomes } from './dynasty.js';
@@ -56,8 +58,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob]'); if (!t) return;
       const d = t.dataset;
+      if (d.mob) { const r = this.g.exec({ k: 'mob', what: d.mob }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.court) { const [what, id] = d.court.split(':'), r = this.g.exec({ k: 'court', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
@@ -121,7 +124,7 @@ export class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court', 'fire', 'murder'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
     if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
@@ -140,7 +143,7 @@ export class UI {
     if (k === 'tab') c.tab = v;
     else if (k === 'turn') c.turn = (c.turn + 1) % 4;
     else if (k === 'walk') c.walk = !c.walk;
-    else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
+    else if (k === 'body') { const [h, w, m = '0'] = v.split(','); L.h = +h; L.muscle = +m; L.bw = +w - 0.12 * +m; L.wide = +w; }
     else if (k === 'size') c.size = v;
     else if (k === 'theme') c.theme = v;
     else if (k === 'pet') c.pet = v;
@@ -172,7 +175,7 @@ export class UI {
     const PAGES = {
       face: () => row('FACE SHAPE', choice('faceShape', FACE_SHAPES)) + row('EYES', choice('eyeShape', EYE_SHAPES)) + row('EYE COLOR', color('eyes', EYE_COLS)) + row('EYEBROWS', choice('brows', BROWS)) + row('NOSE', choice('nose', NOSES)) + row('MOUTH', choice('mouth', MOUTHS)) + row('LIP COLOR', color('lip', ['#d9402a', '#c0392b', '#e8788a', '#8a3b4e', '#7a4ad0'], 'none')) + row('EYESHADOW', color('shadow', ['#7a4ad0', '#3a78c8', '#3fa59a', '#e8788a', '#f6c91c'], 'none')) + row('FRECKLES', tog('freckles')) + row('BEAUTY MARK', tog('mole')) + row('SCAR', tog('scar')) + row('BLUSH', tog('blush')),
       hair: () => row('STYLE', choice('hair', HAIR_STYLES)) + row('HAIR COLOR', color('hairCol', HAIR_COLS)) + row('FACIAL HAIR', choice('beard', FACIAL)) + row('BEARD COLOR', color('beardCol', HAIR_COLS, 'none')),
-      body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
+      body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h && +(v.split(',')[2] || 0) === (L.muscle || 0) ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
       outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
       extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
       world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD THEME', `<div class="sw-row">${THEME_KEYS.map(v => `<button class="sw-b ${(c.theme || 'river') === v ? 'on' : ''}" data-cr="theme:${v}">${WTHEMES[v].name}</button>`).join('')}</div><small>${esc(WTHEMES[c.theme || 'river'].blurb)}</small>`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
@@ -214,6 +217,9 @@ export class UI {
     const sim = this.sim, p = sim.player, gen = sim.generation || 1, chr = (sim.chronicle || []).slice(-6).reverse();
     let h = `<div class="sec">Your line</div><div class="kv"><span>Generation</span><b>${gen}</b></div>`;
     h += (sim.line || []).map(l => `<div class="kv"><span>${esc(l.name)}</span><b>${l.how}, ${l.age}</b></div>`).join('');
+    h += `<div class="kv"><span>Fitness</span><b>${Math.round(p.fit ?? 50)}</b></div><div class="kv"><span>Health</span><b>${healthOf(sim, p)}${p.ill > sim.t ? ' (a cold)' : ''}</b></div>`;
+    const sw = switchables(sim);
+    if (sw.length) h += '<div class="sec">Be someone else</div>' + sw.map(n => `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${n.age} · ${esc(n.job ? n.job.role : n.role || '')}${n.arrested ? ' · in a cell' : ''}${n.ill > sim.t ? ' · ill' : ''}</small></span><span class="r"><button class="btn dim" data-life="switch:${n.id}">Play</button></span></div>`).join('') + '<p class="hint">Switch to anyone in the family. The one you leave carries on as themselves: if they are in jail, they stay there.</p>';
     h += '<div class="sec">Let time pass</div><div class="btns">' + SKIP_CHOICES.map(([d, l]) => `<button class="btn dim" data-life="skip" data-n="${d}">${l}</button>`).join('') + '</div><p class="hint">The town lives on while you skip: jobs change, couples marry, children are born and grow, people grow old. You wake at 7 AM at home.</p>';
     const adult = (p.children || []).map(i => sim.byId[i]).filter(x => x && x.alive !== false && x.age >= 18);
     if (p.age >= 50 && adult.length) h += '<div class="sec">Hand over</div>' + adult.map(k => `<div class="row" style="cursor:default"><span><b>${esc(k.name)}</b><small>${k.age} · carries on from you</small></span><span class="r"><button class="btn dim" data-life="retire:${k.id}">Hand over</button></span></div>`).join('') + '<p class="hint">You stay in town, retired, with 40% of your money.</p>';
@@ -226,10 +232,10 @@ export class UI {
 
   // ----- left column -----
   renderNeeds() {
-    const p = this.sim.player, N = p.needs, health = clamp(55 + (N.hunger + N.energy + N.hygiene) / 3 * 0.45 - (N.hunger < 15 ? 25 : 0), 0, 100);
+    const p = this.sim.player, N = p.needs, health = healthOf(this.sim, p);
     const rows = [['heart', 'Health', health, '#d6303a'], ['food', 'Food', N.hunger, '#e0b24a'], ['bolt', 'Energy', N.energy, '#8a7ad6'], ['smile', 'Mood', p.mood, '#c9d24a'], ['drop', 'Hygiene', N.hygiene, '#4aa0b8'], ['people', 'Social', N.social, '#ab554c']];
     this.$('needs').innerHTML = rows.map(([i, l, v, c]) => `<div class="need" title="${l} ${Math.round(v)}">${ICON[i]}<div class="bar ${v < 20 ? 'low' : ''}" role="meter" aria-label="${l}" aria-valuenow="${Math.round(v)}"><i style="width:${Math.round(v)}%;--c1:${c}"></i></div></div>`).join('');
-    this.$('pname').textContent = p.name; this.$('prole').textContent = `Journalist · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
+    this.$('pname').textContent = p.name; this.$('prole').textContent = `${p.job && p.job.role !== 'Reporter' ? p.job.role : 'Journalist'}${p.ill > this.sim.t ? ' · under the weather' : ''} · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
     this.portrait();
   }
   portrait() {
@@ -270,11 +276,13 @@ export class UI {
       if (b) {
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
+        if (k === 'gym') h += btn('here', '', '\u{1F3CB}', 'Work out', 'data-what="workout"', false, `$${GYM_FEE}`);
+        if (k === 'clinic') h += btn('here', '', '\u2695', 'See the doctor', 'data-what="doctor"', false, `$${DOCTOR_FEE}`);
         if (k === 'diner') h += btn('here', '', '🍽', 'Order a meal', 'data-what="eat"', false, '$11');
         if (k === 'market') h += btn('here', '', '🛒', 'Buy food', 'data-what="eat"', false, '$9') + btn('here', '', '🤫', 'Pocket something', 'data-what="steal"');
         if (k === 'books') h += btn('here', '', '🤫', 'Pocket a book', 'data-what="steal"');
         h += btn('leave', '', '🚪', 'Leave');
-        if (!home && !['diner', 'market', 'books'].includes(k)) h += '<p class="hint">Click someone to talk. Click the EXIT mat to leave.</p>';
+        if (!home && !['diner', 'market', 'books', 'gym', 'clinic'].includes(k)) h += '<p class="hint">Click someone to talk. Click the EXIT mat to leave.</p>';
         else h += '<p class="hint">Click someone in the room to act on them.</p>';
       } else h += '<p class="hint">Click a person to talk, a building to go inside, or the ground to walk.</p>';
     }
@@ -431,6 +439,7 @@ export class UI {
       }
       h += '<p class="hint">Customers pick between shops by price, quality, staffing and distance, so a dear or understaffed shop loses trade to its rivals. You keep takings less 30% for stock, wages and $40 upkeep.</p>';
     }
+    if (sim.mafia && sim.mafia.demand) { const d = sim.mafia.demand; h += `<div class="sec">A visitor</div><div class="lead"><p><b>${esc(bname(sim, d.bid))}</b> <small>protection, $${d.amt} a month, answer by day ${Math.floor(d.until / 1440) - Math.floor(sim.t / 1440)} from now</small></p><div class="btns"><button class="btn" data-mob="pay" ${p.money < d.amt ? 'disabled' : ''}>Pay $${d.amt}</button><button class="btn dim" data-mob="refuse">Refuse</button></div><p class="hint">A man in a good coat says it would be a shame if anything happened to your shop.</p></div>`; }
     h += '<div class="sec">Town businesses</div>';
     for (const b of sim.world.bldgs) {
       const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length;

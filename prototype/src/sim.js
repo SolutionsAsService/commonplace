@@ -14,6 +14,9 @@ import { bizRoll, landlordDaily, pickShop, priceOf } from './business.js';
 import { initFamily, familyDaily } from './family.js';
 import { dynastyDaily, householdsDaily } from './dynasty.js';
 import { courtTick, courtDaily } from './court.js';
+import { initFit, bodyDaily, setFit } from './body.js';
+import { fireTick, fireDaily } from './emergency.js';
+import { initMafia, mafiaDaily, mafiaTick } from './mafia.js';
 import { loadMods, runMods } from './mods.js';
 import { applyEdits } from './worldedit.js';
 
@@ -30,7 +33,7 @@ export function createSim(seed = 1842, opts = {}) {
   sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim);
+  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim); initFit(sim); initMafia(sim);
   { const lk = applyEdits(sim.world, sim.edits, 'look'); sim.editReport.applied += lk.applied; sim.editReport.rejected.push(...lk.rejected); } loadMods(sim, opts.mods);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
@@ -65,10 +68,10 @@ export function tick(sim) {
   }
   petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
-  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); }
+  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -81,7 +84,7 @@ function moods(sim) {
   for (const n of sim.npcs) {
     const N = n.needs, base = (N.hunger + N.energy + N.social + N.fun + N.hygiene) / 5;
     let v = 0; for (const m of n.mem) if (sim.t - m.t < 600) v += m.val * 8 * (1 - (sim.t - m.t) / 600);
-    n.mood = clamp(base * 0.75 + 20 + v);
+    n.mood = clamp(base * 0.75 + 20 + v - (n.ill && n.ill > sim.t ? 15 : 0));
   }
 }
 function playerTick(sim, n) {
@@ -155,7 +158,7 @@ function jitterInside(sim, n) {
 }
 export function isOpen(sim, b, t) {
   const k = sim.kinds[b.kind]; if (!k.hours) return true;
-  const z = sim.biz[b.id]; if (z && z.closed) return false;
+  const z = sim.biz[b.id]; if (z && z.closed) return false; if (z && z.burnt && t < z.burnt) return false; if (b.fire && !b.fire.out) return false;
   const hr = z && z.hshift ? [k.hours[0] + z.hshift[0], k.hours[1] + z.hshift[1]] : k.hours, h = hourOf(t), dow = dowOf(t);
   if (hr[1] > 24) return (dow !== undefined) && (h >= hr[0] || h < hr[1] - 24);
   return k.days.includes(dow) && h >= hr[0] && h < hr[1];
@@ -187,6 +190,7 @@ function startDo(sim, n, d) {
   const b = n.in != null ? sim.world.bldgs[n.in] : null;
   if (n.act === 'eat' && b && (b.kind === 'diner' || b.kind === 'market' || b.kind === 'cafe' || b.kind === 'bakery')) { pay(sim, n, b, priceOf(sim, b)); }
   if (n.act === 'shop' && b && b.kind === 'hardware') { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'workout' && b && b.kind === 'gym') pay(sim, n, b, 12);
   if (n.act === 'drink' && b) { pay(sim, n, b, priceOf(sim, b)); }
   if (n.act === 'browse' && b && n.tr.consc > 0.3 && sim.rng.chance(0.9)) pay(sim, n, b, priceOf(sim, b));
   if (n.act === 'eat' && b && b === n.home) n.money = Math.max(0, n.money - 4);
@@ -201,10 +205,11 @@ function visitDone(sim, n, d) {
 }
 const ACT = {
   sleep: { energy: .28 }, work: { energy: -.02, fun: -.03 }, school: { fun: -.02, social: .07 }, eat: { hunger: 3 },
-  relax: { fun: .35, energy: .03 }, shop: { fun: .12 }, browse: { fun: .45 }, drink: { fun: .35, social: .15 }, shower: { hygiene: 3.2 }, chat: { social: .3 }, held: {}, interview: {}, idle: {},
+  relax: { fun: .35, energy: .03 }, shop: { fun: .12 }, browse: { fun: .45 }, drink: { fun: .35, social: .15 }, shower: { hygiene: 3.2 }, workout: { energy: -.12, fun: .12, hygiene: -.1, hunger: -.1 }, chat: { social: .3 }, held: {}, interview: {}, idle: {},
 };
 function applyAct(sim, n) {
   const a = ACT[n.act]; if (!a) return;
+  if (n.act === 'workout') setFit(n, (n.fit ?? 50) + 0.045);
   for (const k in a) n.needs[k] = clamp(n.needs[k] + a[k]);
   if (n.act === 'sleep' && n.needs.energy >= 98 && !n.isPlayer && sim.t >= n.actStart + 240) n.until = sim.t;
 }
@@ -246,6 +251,7 @@ function decide(sim, n) {
     cands.push({ u: ((h >= 6.5 && h < 12) ? 1.3 : 0.15) * (0.4 + (100 - N.hunger) / 100), plan: venuePlan(sim, n, 'bakery', 'Fresh bread') });
     if (n.age >= 20 && dow !== 0) cands.push({ u: 0.36, plan: venuePlan(sim, n, 'hardware', 'Picking things up') });
   }
+  if (n.age >= 16 && n.age < 72 && !(n.ill > sim.t) && n.money > 14) { const gym = sim.world.bldgs.find(b => b.kind === 'gym'); if (gym && !gym.fire) cands.push({ u: 0.22 + (n.fit < 45 ? 0.12 : 0) + n.tr.consc * 0.15 + (n.job && /^Fire/.test(n.job.role) ? 0.5 : 0), plan: [{ k: 'goto', bid: gym.id, act: 'workout', mins: sim.rng.int(40, 70), label: 'At the gym' }] }); }
   let best = null, bu = -1;
   for (const c of cands) { if (!c.plan) continue; const u = c.u * (0.85 + 0.3 * rng.next()); if (u > bu) { bu = u; best = c; } }
   if (!best) { n.nextDecide = sim.t + 10; return; }

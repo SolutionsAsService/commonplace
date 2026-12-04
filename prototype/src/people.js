@@ -35,13 +35,15 @@ const CAST = [
 ];
 
 export function shiftFor(kind, role, idx) {
-  const ownerish = ['Owner', 'Editor', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Manager', 'Foreman'].includes(role);
+  const ownerish = ['Owner', 'Editor', 'Mayor', 'Chief', 'Fire chief', 'Doctor', 'Principal', 'Manager', 'Foreman'].includes(role);
   switch (kind) {
     case 'diner': return ownerish ? [6, 15] : idx % 2 ? [13, 21] : [6, 14];
     case 'bar': return [16, 24];
     case 'police': return role === 'Chief' ? [8, 17] : idx % 2 ? [14, 22] : [6, 14];
     case 'market': return idx % 2 ? [13, 21] : [7, 15];
     case 'mill': return [6, 14];
+    case 'fire': return role === 'Fire chief' ? [8, 17] : idx % 2 ? [14, 22] : [6, 14];
+    case 'gym': return idx % 2 ? [14, 22] : [6, 14];
     case 'school': return [8, 15];
     case 'ledger': return ownerish ? [8, 17] : [9, 18];
     case 'books': return ownerish ? [9, 17] : [11, 19];
@@ -119,7 +121,7 @@ export function genPeople(sim) {
     D.JOBS[kind].forEach(([role, wage], idx) => {
       let who = people.find(p => p.role === role && p.cast && !p.job && CAST.find(c => c.name === p.name)?.role[0] === kind);
       if (!who) {
-        if (!['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor'].includes(role) && rng.chance(0.28)) return;           // left open: a vacancy
+        if (!['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor', 'Judge', 'Fire chief', 'Foreman'].includes(role) && rng.chance(0.28)) return;           // left open: a vacancy
         const pool = people.filter(p => !p.job && !p.isPlayer && !p.cast && p.age >= 19 && p.age < 66 && !used.has(p.id));
         if (!pool.length) return;
         who = rng.pick(pool);
@@ -137,6 +139,7 @@ export function genPeople(sim) {
     else if (p.age < 13) o = 'kid';
     else if (p.age < 18) o = 'student';
     else if (r === 'Officer' || r === 'Chief') { o = 'uniform'; L.jacket = '#2f4a7a'; }
+    else if (r === 'Firefighter' || r === 'Fire chief') { o = 'fire'; L.jacket = '#c8362a'; L.muscle = r === 'Firefighter' ? 1 : 0.6; L.bw = L.wide; L.wide = L.wide + 0.12 * L.muscle; L.sleeve = 'short'; }
     else if (r === 'Doctor') { o = 'coat'; L.jacket = '#f4f1ea'; L.shirt = '#7fc6c0'; }
     else if (r === 'Nurse') { o = 'scrubs'; L.jacket = '#3fa59a'; }
     else if (['diner', 'cafe', 'bakery'].includes(k) && r !== 'Owner' || ['diner', 'cafe', 'bakery'].includes(k)) { o = 'apron'; L.jacket = sim.rng.pick(APRON); L.shirt = '#fff4e0'; }

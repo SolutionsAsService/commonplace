@@ -1,4 +1,6 @@
 import { IW, IH, layout, inteWalk } from './interiors.js';
+import { bodyAction } from './body.js';
+import { mobHeat } from './mafia.js';
 import { goTo } from './sim.js';
 import { isOpen } from './sim.js';
 import { converse, transmit, learn, newFact, theft, nearPlayer } from './social.js';
@@ -186,6 +188,7 @@ export function doHere(sim, what) {
       const pay = Math.round((38 + p.level * 4) * Math.pow(0.7, p.gigsToday)); p.gigsToday++; p.money += pay; p.xp += 3; p.needs.energy = clamp(p.needs.energy - 10);
       return say(`Two hours of copy for a trade magazine: +$${pay}.`);
     }
+    case 'workout': case 'doctor': return bodyAction(sim, what);
     case 'steal': {
       if (!b || !(b.kind === 'books' || b.kind === 'market')) return say('Nothing here worth taking.', false);
       p.needs.fun = clamp(p.needs.fun + 6);
@@ -231,13 +234,13 @@ export function publish(sim, fid, mode) {
     f.truth = false; sf.truth = false;
   }
   p.level = 4 + Math.floor(p.xp / 100);
-  sim.stats.stories++;
+  sim.stats.stories++; if (f.kind === 'mob') mobHeat(sim);
   log(sim, 'story', out.text, f.subjects, true);
   return out;
 }
 export function setLook(sim, look, name) {
   const p = PL(sim);
-  p.look = { ...p.look, ...look };
+  p.look = { ...p.look, ...look }; if (look && look.muscle !== undefined) p.fit = 50 + 40 * (p.look.muscle || 0);
   if (name && name.trim()) p.name = name.trim().slice(0, 28);
   return { ok: true };
 }

@@ -19,13 +19,13 @@ export const SHOES = [['sneakers', 'Sneakers'], ['boots', 'Boots'], ['flats', 'F
 export const BOTTOMS = [['pants', 'Pants'], ['shorts', 'Shorts'], ['skirt', 'Skirt'], ['joggers', 'Joggers']];
 export const SLEEVES = [['long', 'Long'], ['short', 'Short'], ['none', 'Sleeveless']];
 export const OUTFIT_LIST = [['casual', 'Jacket and tee'], ['hoodie', 'Hoodie'], ['dress', 'Dress'], ['suit', 'Suit'], ['uniform', 'Uniform'], ['coat', 'Lab coat'], ['scrubs', 'Scrubs'], ['apron', 'Apron'], ['overall', 'Hi-vis vest'], ['student', 'Student'], ['senior', 'Cardigan'], ['kid', 'Kid']];
-export const BODIES = [['0.9,0.88', 'Petite'], ['0.96,0.94', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['1.1,1.28', 'Broad']];
+export const BODIES = [['0.9,0.88', 'Petite'], ['0.96,0.94', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['1.1,1.28', 'Broad'], ['1.08,1.22,1', 'Muscular'], ['0.98,1.3', 'Heavy']];
 
 // A complete default look; the customiser edits a copy.
 export function defaultLook() {
   return { faceShape: 'round', eyeShape: 'round', brows: 'thin', nose: 'dot', mouth: 'smile', freckles: false, mole: false, scar: false, blush: true, lip: null, shadow: null,
     beard: 'none', beardCol: null, glasses: 'none', hat: 'none', hatCol: '#e0525a', ear: 'none', neck: 'none', neckCol: '#e0525a', bag: 'none', outfit: 'casual',
-    jacket: '#8a6b3a', shirt: '#fcf3df', pants: '#2a1a21', shoeStyle: 'sneakers', shoeCol: '#fcf3df', bottom: 'pants', sleeve: 'long', hair: 'bun', hairCol: '#2a1a21', skin: '#c68a62', eyes: '#6b3a1a', h: 1, wide: 1 };
+    jacket: '#8a6b3a', shirt: '#fcf3df', pants: '#2a1a21', shoeStyle: 'sneakers', shoeCol: '#fcf3df', bottom: 'pants', sleeve: 'long', hair: 'bun', hairCol: '#2a1a21', skin: '#c68a62', eyes: '#6b3a1a', h: 1, wide: 1, muscle: 0 };
 }
 const pk = (rng, a) => a[Math.floor(rng.next() * a.length)];
 const ids = list => list.map(x => x[0]);

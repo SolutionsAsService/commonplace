@@ -6,8 +6,8 @@ import { roomOf } from './state.js';
 import { drawPetCached } from './draw_pets.js';
 
 const WH = 112; // wall height px
-const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
-const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], court: ['#a88a6a', '#96785a'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
+const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', fire: '#e8a090', gym: '#a8c0d8', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
+const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], court: ['#a88a6a', '#96785a'], fire: ['#8a8590', '#7a7580'], gym: ['#7a8aa0', '#6a7a90'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
 const ITEM = {
   bed: ['#a88ab8', '#7a5a8a'], nightstand: ['#a9684a', '#8a4b3a'], shelf: ['#7a4a32', '#5a3426'], sofa: ['#d06238', '#a04526'], table: ['#b8794e', '#8a5a3a'], kitchen: ['#d8d0c0', '#a8a090'], stool: ['#bb4d24', '#8a3a1c'], plant: ['#7b5a3a', '#5a3a2a'],
   lamp: ['#e0b24a', '#a08030'], record: ['#c9c0bc', '#7a727a'], counter: ['#c78a52', '#8a5a34'], booth: ['#ab554c', '#7a3a38'], grill: ['#9a9aa8', '#6a6a78'], neon: ['#2a1626', '#2a1626'],

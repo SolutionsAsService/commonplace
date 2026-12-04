@@ -5,6 +5,7 @@ import { makeNpc } from './people.js';
 import { partnerNow } from './romance.js';
 import * as D from './data.js';
 import { runMods } from './mods.js';
+import { ageFactor } from './body.js';
 
 // Families, ageing, births, deaths, inheritance. Kinship is stored on each person (parents, children), so a tree is a walk,
 // never a guess. Everything random here uses sim.rng after the opening, and the opening links use their own stream.
@@ -58,7 +59,7 @@ export function familyDaily(sim) {
   }
   for (const n of sim.npcs.slice()) {
     if (n.isPlayer || (n.cast && n.age < 80) || n.age < 65) continue;
-    if (rng.chance(8e-5 * Math.exp((n.age - 70) / 8))) die(sim, n);
+    if (rng.chance(8e-5 * Math.exp((n.age - 70) / 8) * ageFactor(n))) die(sim, n);
   }
   conceive(sim);
   for (const pr of sim.preg.slice()) if (sim.t >= pr.due) { sim.preg.splice(sim.preg.indexOf(pr), 1); arriveChild(sim, pr); }

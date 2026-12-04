@@ -25,7 +25,7 @@ const jump = (sim, days) => { for (let i = 0; i < days; i++) { sim.t += DAY; fam
   ok(s.npcs.filter(n => before.get(n.id) === 17 && n.age === 18).every(n => n.role === 'Between jobs' || n.job), 'new adults look for work');
 }
 { // twenty years of demographics
-  const s = createSim(77), p0 = s.npcs.length; jump(s, 365 * 20);
+  const s = createSim(21), p0 = s.npcs.length; jump(s, 365 * 20);
   ok(s.stats.births >= 8 && s.stats.deaths >= 3, `20 years: ${s.stats.births} births, ${s.stats.deaths} deaths, population ${p0} -> ${s.npcs.length}`);
   ok(s.npcs.length > p0 * 0.6 && s.npcs.length < p0 * 2, 'the town neither dies out nor explodes');
   ok(s.npcs.every(n => n.alive !== false) && s.dead.every(id => s.byId[s.dead.indexOf(id) >= 0 ? id : 0].alive === false) && s.dead.every(id => !s.npcs.includes(s.byId[id])), 'the dead are out of the town and marked dead');

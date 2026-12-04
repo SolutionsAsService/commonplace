@@ -324,6 +324,8 @@ const KINDS = {
   hotel:   { title: 'Grand Hotel', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: null, price: 60 },
   bank:    { title: 'First Bank', hours: [9, 17], days: [1,2,3,4,5], sign: null },
   court:   { title: 'Maplewood Courthouse', hours: [9, 17], days: [1,2,3,4,5], sign: 'COURTHOUSE' },
+  fire:    { title: 'Maplewood Fire Station', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: 'FIRE STATION' },
+  gym:     { title: 'Ironworks Gym', hours: [6, 22], days: [0,1,2,3,4,5,6], sign: 'GYM', price: 12 },
   shelter: { title: 'Animal Shelter', hours: [9, 17], days: [1,2,3,4,5,6], sign: 'SHELTER' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
@@ -335,7 +337,9 @@ const JOBS = {
   hall:   [['Mayor',14],['Clerk',8],['Clerk',8]],
   market: [['Manager',8],['Cashier',5],['Cashier',5]],
   bar:    [['Owner',9],['Bartender',6],['Bartender',6]],
-  police: [['Chief',13],['Officer',10],['Officer',10]],
+  police: [['Chief',13],['Officer',10],['Officer',10],['Officer',10],['Officer',10]],
+  fire:   [['Fire chief',15],['Firefighter',11],['Firefighter',11],['Firefighter',11]],
+  gym:    [['Trainer',9],['Trainer',9]],
   clinic: [['Doctor',16],['Nurse',10],['Nurse',10]],
   school: [['Principal',11],['Teacher',9],['Teacher',9],['Teacher',9]],
   tower:  [['Analyst',14],['Analyst',14],['Analyst',14],['Accountant',13],['Accountant',13],['Receptionist',10],['Receptionist',10],['Manager',22]],
@@ -373,13 +377,13 @@ const SHOES = [['sneakers', 'Sneakers'], ['boots', 'Boots'], ['flats', 'Flats'],
 const BOTTOMS = [['pants', 'Pants'], ['shorts', 'Shorts'], ['skirt', 'Skirt'], ['joggers', 'Joggers']];
 const SLEEVES = [['long', 'Long'], ['short', 'Short'], ['none', 'Sleeveless']];
 const OUTFIT_LIST = [['casual', 'Jacket and tee'], ['hoodie', 'Hoodie'], ['dress', 'Dress'], ['suit', 'Suit'], ['uniform', 'Uniform'], ['coat', 'Lab coat'], ['scrubs', 'Scrubs'], ['apron', 'Apron'], ['overall', 'Hi-vis vest'], ['student', 'Student'], ['senior', 'Cardigan'], ['kid', 'Kid']];
-const BODIES = [['0.9,0.88', 'Petite'], ['0.96,0.94', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['1.1,1.28', 'Broad']];
+const BODIES = [['0.9,0.88', 'Petite'], ['0.96,0.94', 'Slim'], ['1,1', 'Average'], ['1.05,1.14', 'Sturdy'], ['1.1,1.28', 'Broad'], ['1.08,1.22,1', 'Muscular'], ['0.98,1.3', 'Heavy']];
 
 // A complete default look; the customiser edits a copy.
 function defaultLook() {
   return { faceShape: 'round', eyeShape: 'round', brows: 'thin', nose: 'dot', mouth: 'smile', freckles: false, mole: false, scar: false, blush: true, lip: null, shadow: null,
     beard: 'none', beardCol: null, glasses: 'none', hat: 'none', hatCol: '#e0525a', ear: 'none', neck: 'none', neckCol: '#e0525a', bag: 'none', outfit: 'casual',
-    jacket: '#8a6b3a', shirt: '#fcf3df', pants: '#2a1a21', shoeStyle: 'sneakers', shoeCol: '#fcf3df', bottom: 'pants', sleeve: 'long', hair: 'bun', hairCol: '#2a1a21', skin: '#c68a62', eyes: '#6b3a1a', h: 1, wide: 1 };
+    jacket: '#8a6b3a', shirt: '#fcf3df', pants: '#2a1a21', shoeStyle: 'sneakers', shoeCol: '#fcf3df', bottom: 'pants', sleeve: 'long', hair: 'bun', hairCol: '#2a1a21', skin: '#c68a62', eyes: '#6b3a1a', h: 1, wide: 1, muscle: 0 };
 }
 const pk = (rng, a) => a[Math.floor(rng.next() * a.length)];
 const ids = list => list.map(x => x[0]);
@@ -523,7 +527,7 @@ const SPEC = {
   school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
   books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
   market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
-  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] }, court: { w: [4, 5], d: [3, 4], f: [2, 2] },
+  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] }, court: { w: [4, 5], d: [3, 4], f: [2, 2] }, fire: { w: [5, 6], d: [3, 4], f: [2, 2] }, gym: { w: [4, 5], d: [3, 4], f: [1, 2] },
   cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
 };
 const REQ = [   // big footprints first so they find a lot
@@ -617,7 +621,7 @@ function build(seed, sizeKey, theme = 'river') {
   }
   const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
   const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
-  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']], ['court', ['founders', 'downtown']]]);
+  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']], ['court', ['founders', 'downtown']], ['fire', ['larkspur', 'oldtown']], ['gym', ['oldtown', 'larkspur']]]);
   const reqAll = S.tall ? reqBase.concat([['tower', ['core']], ['tower', ['core']], ['tower', ['core']], ['hotel', ['core', 'downtown']], ['bank', ['core', 'downtown']], ['bank', ['downtown', 'core']]]) : reqBase;
   if (S.tall) { SPEC.apts.f = [6, 10]; }
   for (const [kind, zs] of reqAll) {
@@ -644,7 +648,7 @@ function build(seed, sizeKey, theme = 'river') {
       const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
         door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d }, side: 'S',
         wall: tintWall(rng.pick(z.wall), TH), wall2: tintWall(rng.pick(z.wall), TH), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
-        roof: o.k === 'court' ? 'cornice' : o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
+        roof: o.k === 'court' || o.k === 'fire' ? 'cornice' : o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
       if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
       if (b.zone === 'downtown' && (b.kind === 'cafe' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'apts')) b.floors = Math.max(b.floors, rng.int(1, 3));
       bldgs.push(b); x += o.w + base + (free - base * gaps > 1 ? 1 : 0);
@@ -1056,6 +1060,9 @@ function factText(sim, f) {
     case 'stake': return `Mayor ${s[0]} holds a stake in Mill Works while voting on its permit`;
     case 'debt': return `${s[0]} owes a lot of money to a gambling ring`;
     case 'argument': return `${s[0]} and ${s[1]} had a shouting match at ${place}`;
+    case 'fire': return f.headline || `A fire broke out at ${place}`;
+    case 'murder': return `${s[0]} was found dead; the police are asking questions`;
+    case 'mob': return `${s[0]} is said to run something crooked on the side`;
     case 'verdict': return f.headline || `${s[0]} was before the court`;
     case 'arrest': return `${s[0]} was taken in over the ${place} theft`;
     case 'story': return f.headline || `Ledger story about ${s[0]}`;
@@ -1084,6 +1091,8 @@ const SETS = {
   mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4)],
 };
 SETS.court = [F('desk', 3, 0, 3, 1, 1.2), F('flag', 1, 0, 1, 1, 2.4), F('flag', 7, 0, 1, 1, 2.4), F('desk', 1, 2, 2, 1, .8), F('desk', 6, 2, 2, 1, .8), F('rug', 3, 2, 3, 2, 0, '#6e2b3a'), F('bench', 1, 5, 3, 1, .6), F('bench', 5, 5, 3, 1, .6), F('cabinet', 8, 2, 1, 2, 1.3)];
+SETS.fire = [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('rug', 3, 3, 4, 2, 0, '#8a2b2b'), F('bench', 4, 5, 3, 1, .6)];
+SETS.gym = [F('bench', 1, 1, 3, 1, .6), F('bench', 1, 3, 3, 1, .6), F('rug', 5, 1, 3, 3, 0, '#3a4f6b'), F('cabinet', 8, 0, 1, 3, 1.5), F('desk', 4, 5, 2, 1, .8), F('plant', 8, 6, 1, 1, 1.1)];
 SETS.apts = SETS.home; SETS.house = SETS.home; SETS.shelter = SETS.clinic; SETS.tower = SETS.ledger; SETS.hotel = SETS.hall; SETS.bank = SETS.hall; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
 
 const cache = {};
@@ -1134,13 +1143,15 @@ const CAST = [
 ];
 
 function shiftFor(kind, role, idx) {
-  const ownerish = ['Owner', 'Editor', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Manager', 'Foreman'].includes(role);
+  const ownerish = ['Owner', 'Editor', 'Mayor', 'Chief', 'Fire chief', 'Doctor', 'Principal', 'Manager', 'Foreman'].includes(role);
   switch (kind) {
     case 'diner': return ownerish ? [6, 15] : idx % 2 ? [13, 21] : [6, 14];
     case 'bar': return [16, 24];
     case 'police': return role === 'Chief' ? [8, 17] : idx % 2 ? [14, 22] : [6, 14];
     case 'market': return idx % 2 ? [13, 21] : [7, 15];
     case 'mill': return [6, 14];
+    case 'fire': return role === 'Fire chief' ? [8, 17] : idx % 2 ? [14, 22] : [6, 14];
+    case 'gym': return idx % 2 ? [14, 22] : [6, 14];
     case 'school': return [8, 15];
     case 'ledger': return ownerish ? [8, 17] : [9, 18];
     case 'books': return ownerish ? [9, 17] : [11, 19];
@@ -1218,7 +1229,7 @@ function genPeople(sim) {
     D.JOBS[kind].forEach(([role, wage], idx) => {
       let who = people.find(p => p.role === role && p.cast && !p.job && CAST.find(c => c.name === p.name)?.role[0] === kind);
       if (!who) {
-        if (!['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor'].includes(role) && rng.chance(0.28)) return;           // left open: a vacancy
+        if (!['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor', 'Judge', 'Fire chief', 'Foreman'].includes(role) && rng.chance(0.28)) return;           // left open: a vacancy
         const pool = people.filter(p => !p.job && !p.isPlayer && !p.cast && p.age >= 19 && p.age < 66 && !used.has(p.id));
         if (!pool.length) return;
         who = rng.pick(pool);
@@ -1236,6 +1247,7 @@ function genPeople(sim) {
     else if (p.age < 13) o = 'kid';
     else if (p.age < 18) o = 'student';
     else if (r === 'Officer' || r === 'Chief') { o = 'uniform'; L.jacket = '#2f4a7a'; }
+    else if (r === 'Firefighter' || r === 'Fire chief') { o = 'fire'; L.jacket = '#c8362a'; L.muscle = r === 'Firefighter' ? 1 : 0.6; L.bw = L.wide; L.wide = L.wide + 0.12 * L.muscle; L.sleeve = 'short'; }
     else if (r === 'Doctor') { o = 'coat'; L.jacket = '#f4f1ea'; L.shirt = '#7fc6c0'; }
     else if (r === 'Nurse') { o = 'scrubs'; L.jacket = '#3fa59a'; }
     else if (['diner', 'cafe', 'bakery'].includes(k) && r !== 'Owner' || ['diner', 'cafe', 'bakery'].includes(k)) { o = 'apron'; L.jacket = sim.rng.pick(APRON); L.shirt = '#fff4e0'; }
@@ -1504,7 +1516,7 @@ function policeTick(sim) {
   const officers = sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested && onShift(sim, o));
   for (const c of sim.cases) {
     if (!c.open) continue;
-    if (sim.t - c.opened > 3 * 1440) { c.open = false; log(sim, 'case', `The ${bname(sim, sim.facts[c.fact].place)} case went cold.`, [], false); continue; }
+    if (sim.t - c.opened > (c.murder ? 10 : 3) * 1440) { c.open = false; log(sim, 'case', c.murder ? 'A murder case has gone cold.' : `The ${bname(sim, sim.facts[c.fact].place)} case went cold.`, [], false); continue; }
     const next = c.leads.find(i => !c.interviewed.includes(i) && !(c.pendingInt === i));
     if (next == null) continue;
     const off = officers.find(o => o.act !== 'interview' && o.st !== 'moving' && (!o.plan.length || o.pi >= o.plan.length));
@@ -1519,7 +1531,8 @@ function interview(sim, off, t, c) {
   c.interviewed.push(t.id);
   const k = t.know[f.id];
   sim.stats.interviews = (sim.stats.interviews || 0) + 1;
-  if (t.id === f.subjects[0]) { /* the culprit says nothing useful */ }
+  const culprit = f.killer ?? f.subjects[0], what = f.kind === 'murder' ? 'the murder' : `the ${bname(sim, f.place)} theft`;
+  if (t.id === culprit) { /* the culprit says nothing useful */ }
   else if (k) {
     let w = k.rel * 0.9 * (k.direct ? 1 : 0.5);
     if (k.suspect != null) {
@@ -1528,25 +1541,25 @@ function interview(sim, off, t, c) {
     }
     off.bubble = t.bubble = { k: 'ask', until: sim.t + 10 };
   }
-  if (t.isPlayer) sim.alerts.push({ kind: 'interview', text: `Officer ${off.name.split(' ')[1]} stops you and asks what you saw at ${bname(sim, f.place)}${t.id === f.subjects[0] ? '. You keep your answers short.' : '.'}` });
-  if (nearPlayer(sim, t)) log(sim, 'interview', `Officer ${off.name.split(' ')[1]} questioned ${first(t.name)} about the ${bname(sim, f.place)} theft.`, [off.id, t.id], true);
+  if (t.isPlayer) sim.alerts.push({ kind: 'interview', text: `Officer ${off.name.split(' ')[1]} stops you and asks what you saw at ${bname(sim, f.place)}${t.id === culprit ? '. You keep your answers short.' : '.'}` });
+  if (nearPlayer(sim, t)) log(sim, 'interview', `Officer ${off.name.split(' ')[1]} questioned ${first(t.name)} about ${what}.`, [off.id, t.id], true);
   let top = null; for (const id in c.ev) if (!top || c.ev[id] > c.ev[top]) top = id;
   if (top != null && c.ev[top] >= 0.85 && c.open) arrest(sim, off, sim.byId[top], c);
 }
 function arrest(sim, off, s, c) {
   c.open = false; c.arrested = s.id; sim.stats.arrests++;
-  const f = sim.facts[c.fact], guilty = f.subjects[0] === s.id;
+  const f = sim.facts[c.fact], murder = f.kind === 'murder', guilty = (f.killer ?? f.subjects[0]) === s.id, what = murder ? 'the murder' : `the ${bname(sim, f.place)} theft`;
   s.arrested = sim.t + 180; s.in = sim.world.bldgs.find(b => b.kind === 'police').id; s.path = []; s.st = 'doing'; s.act = 'held'; s.plan = []; s.pi = 0; s.until = s.arrested;
   s.money = Math.max(0, s.money - 40); s.needs.fun = clamp(s.needs.fun - 25);
-  remember(sim, s, { kind: 'arrested', with: off.id, place: s.in, val: -0.9, sig: 1, text: guilty ? 'Arrested over the theft' : 'Arrested for something I did not do' });
+  remember(sim, s, { kind: 'arrested', with: off.id, place: s.in, val: -0.9, sig: 1, text: guilty ? (murder ? 'Arrested over the murder' : 'Arrested over the theft') : 'Arrested for something I did not do' });
   const af = newFact(sim, { kind: 'arrest', subjects: [s.id], place: f.place, sev: 2, public: true, truth: guilty });
   for (const o of sim.npcs) if (o.job && sim.world.bldgs[o.job.bid].kind === 'police') learn(sim, o, af, 0.95, null, { direct: true });
   learn(sim, s, af, 0.99, s.id, { direct: true });
-  log(sim, 'arrest', `${s.name} was taken in over the ${bname(sim, f.place)} theft${guilty ? '' : ' (they did not do it)'}.`, [s.id], s.isPlayer || nearPlayer(sim, s));
-  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over the ${bname(sim, f.place)} theft. A witness named you. Fine: $40.` });
+  log(sim, 'arrest', `${s.name} was taken in over ${what}${guilty ? '' : ' (they did not do it)'}.`, [s.id], s.isPlayer || nearPlayer(sim, s));
+  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over ${what}. A witness named you. Fine: $40. You can switch to someone else in the family from the Property tab while you wait.` });
   s.wrongful = !guilty;
   const wit = sim.npcs.filter(o => o !== s && o.know[f.id] && o.know[f.id].direct && o.know[f.id].suspect === s.id && o.alive !== false).map(o => o.id);
-  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}`, def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
+  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}${murder ? ' (murder)' : ''}`, charge: murder ? 'murder' : 'theft', def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Your hearing is set for ${whenText(hc.t)} at the courthouse. Plead or fight it from the City tab.` });
 }
 function release(sim, s) {
@@ -1860,6 +1873,7 @@ const RM = { STAGES, STAGE_LABEL, coupleOf, partnerNow, couplesOf, makeCouple, b
 
 
 
+
 // Families, ageing, births, deaths, inheritance. Kinship is stored on each person (parents, children), so a tree is a walk,
 // never a guess. Everything random here uses sim.rng after the opening, and the opening links use their own stream.
 const lastOf = n => n.name.split(' ').slice(-1)[0];
@@ -1912,7 +1926,7 @@ function familyDaily(sim) {
   }
   for (const n of sim.npcs.slice()) {
     if (n.isPlayer || (n.cast && n.age < 80) || n.age < 65) continue;
-    if (rng.chance(8e-5 * Math.exp((n.age - 70) / 8))) die(sim, n);
+    if (rng.chance(8e-5 * Math.exp((n.age - 70) / 8) * ageFactor(n))) die(sim, n);
   }
   conceive(sim);
   for (const pr of sim.preg.slice()) if (sim.t >= pr.due) { sim.preg.splice(sim.preg.indexOf(pr), 1); arriveChild(sim, pr); }
@@ -2126,7 +2140,15 @@ function landlordDaily(sim, day) {
     if (payer.money >= b.rent) { payer.money -= b.rent; p.money += b.rent; b.arrears = 0; b.income = (b.income || 0) + b.rent; }
     else {
       b.arrears = (b.arrears || 0) + 1;
-      if (b.arrears >= 2) { const spot = freeHomes(sim).find(h => h.b.landlord == null && !h.b.rent); if (spot) { moveHousehold(sim, res, spot.b, spot.unit); chron(sim, `${payer.name}'s family is evicted from ${b.name || 'a house'}.`); b.arrears = 0; } }
+      if (b.arrears >= 2) {
+        let spot = freeHomes(sim).find(h => h.b.landlord == null && !h.b.rent);
+        if (!spot) {   // no empty home in town: they move in with the least crowded household
+          const load = new Map(); for (const n of sim.npcs) if (n.home.kind === 'house') load.set(n.home.id, (load.get(n.home.id) || 0) + 1);
+          const alt = sim.world.bldgs.filter(h => h.kind === 'house' && h !== b && h !== p.home && load.get(h.id) && load.get(h.id) + res.length <= 8).sort((x, y) => load.get(x.id) - load.get(y.id) || x.id - y.id)[0];
+          if (alt) spot = { b: alt, unit: null };
+        }
+        if (spot) { moveHousehold(sim, res, spot.b, spot.unit); chron(sim, `${payer.name}'s family is evicted from ${b.name || 'a house'}.`); b.arrears = 0; }
+      }
     }
   }
 }
@@ -2238,7 +2260,7 @@ function nextSlot(sim, minDays = 1) {
 }
 
 function fileCase(sim, o) {
-  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
+  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', charge: o.charge || '', witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
     filed: sim.t, t: o.t ?? nextSlot(sim, o.minDays ?? 1), status: o.status || 'pending', plea: null, lawyer: false, summoned: false, verdict: null, text: o.text || '', gallery: [] };
   docket(sim).push(c); return c;
 }
@@ -2299,12 +2321,12 @@ function hearCase(sim, c, ct) {
   let text = '', convicted = false;
   if (c.kind === 'criminal') {
     const ev = Math.min(1, c.ev); let p = c.truth ? 0.62 + 0.18 * ev : 0.12 + 0.35 * ev; p += seated * 0.05;
-    p -= c.lawyer ? 0.18 : 0.06; if (c.plea === 'guilty') p = 1; if (absent) p = 0.95;
+    p -= c.lawyer ? 0.18 : 0.06; const dd = sim.byId[c.def]; if (dd && dd.mob) p -= 0.3; if (c.plea === 'guilty') p = 1; if (absent) p = 0.95;
     convicted = rng.chance(clamp(p, 0.03, 0.99));
     if (convicted && def) {
       const rec = def.record || 0; def.record = rec + 1;
-      const jail = rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
-      if (jail) { const days = rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
+      const murder = c.charge === 'murder', jail = murder || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
+      if (jail) { const days = murder ? rng.int(20, 40) : rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
       else { const pay = Math.min(fine, Math.max(0, Math.round(def.money))); def.money -= pay; c.sentence = `a fine of $${pay}`; }
       if (def.job) def.job.perf = Math.max(0, def.job.perf - 25);
       remember(sim, def, { kind: 'convicted', with: c.judge, place: ct.id, val: -0.9, sig: 1, text: c.truth ? 'Convicted at trial' : 'Convicted of something I did not do' });
@@ -2364,7 +2386,209 @@ function courtAction(sim, what, id, n) {
 
 function myHearing(sim, within = 1e9) { const p = sim.player; return docket(sim).filter(c => c.status === 'pending' && (c.def === p.id || c.plaintiff === p.id) && c.t - sim.t <= within).sort((a, b) => a.t - b.t)[0] || null; }
 
+// ---- body.js ----
+// Bodies and health, kept light: fitness drifts down, the gym and some jobs push it up, it shows as muscle on the sprite,
+// helps health and lifespan, and now and then someone catches a cold. No chores: a cold passes by itself, the clinic is a shortcut.
+
+const GYM_FEE = 12, DOCTOR_FEE = 25;
+const muscleOf = fit => Math.round(clamp((fit - 58) / 36, 0, 1) * 5) / 5;
+const healthOf = (sim, n) => Math.round(clamp(55 + (n.needs.hunger + n.needs.energy + n.needs.hygiene) / 3 * 0.45 - (n.needs.hunger < 15 ? 25 : 0) + ((n.fit ?? 50) - 50) * 0.3 - (n.ill && n.ill > sim.t ? 25 : 0), 0, 100));
+const ageFactor = n => Math.exp(-((n.fit ?? 50) - 50) / 70);   // multiplies the death hazard: fit people live a little longer
+
+// Fitness changes the sprite: a new look object (the sprite cache keys on the object) with more muscle and a little more width.
+function setFit(n, v) {
+  n.fit = clamp(v); if (n.age < 16) return;
+  const m = muscleOf(n.fit), L = n.look;
+  if ((L.muscle || 0) !== m) { const bw = L.bw ?? L.wide ?? 1; n.look = { ...L, bw, muscle: m, wide: bw + 0.12 * m }; }
+}
+function initFit(sim) {
+  for (const n of sim.npcs) {
+    const r = n.job ? n.job.role : '';
+    let f = 36 + (n.id * 47 % 36) - Math.max(0, n.age - 48) * 0.7;
+    if (n.age < 16) f = 55; if (n.isPlayer) f = 50 + 40 * (n.look.muscle || 0);
+    if (r === 'Firefighter') f = 90; else if (r === 'Fire chief') f = 80; else if (r === 'Officer' || r === 'Chief') f = Math.max(f, 62);
+    setFit(n, clamp(f, 5, 98));
+  }
+}
+
+function bodyDaily(sim) {
+  const rng = sim.rng, clinic = sim.world.bldgs.find(b => b.kind === 'clinic');
+  for (const n of sim.npcs) {
+    const r = n.job ? n.job.role : '', duty = r === 'Firefighter' || r === 'Fire chief' ? 0.2 : r === 'Officer' ? 0.04 : 0;
+    setFit(n, (n.fit ?? 50) - 0.12 + duty);
+    if (n.ill && sim.t >= n.ill) n.ill = 0;
+    if (!n.ill && n.age >= 3 && rng.chance(0.011 * (1.5 - (n.fit ?? 50) / 100))) {
+      n.ill = sim.t + 3 * DAY;
+      if (n.isPlayer) sim.alerts.push({ kind: 'ill', title: 'Under the weather', text: `You have caught a cold. It passes in a few days, or the clinic will sort you out for $${DOCTOR_FEE}.` });
+    } else if (n.ill && !n.isPlayer && clinic && n.money >= DOCTOR_FEE && rng.chance(0.4)) { n.ill = 0; n.money -= DOCTOR_FEE; sim.biz[clinic.id].rev += DOCTOR_FEE; }
+  }
+}
+
+// ---- the player's side ----
+function bodyAction(sim, what) {
+  const p = sim.player, b = p.in != null ? sim.world.bldgs[p.in] : null, say = (text, ok = true) => { log(sim, 'act', text, [], true); return { text, ok }; };
+  if (what === 'workout') {
+    if (!b || b.kind !== 'gym') return say('Go to the gym.', false);
+    if (p.ill > sim.t) return say('You are in no state to lift anything.', false);
+    if (p.money < GYM_FEE) return say('Not enough cash for a day pass.', false);
+    if (p.needs.energy < 25) return say('Too tired. The weights will still be there.', false);
+    p.money -= GYM_FEE; sim.biz[b.id].rev += GYM_FEE; sim.biz[b.id].today += GYM_FEE;
+    p.act = 'workout'; p.st = 'doing'; p.actStart = sim.t; p.until = sim.t + 50;
+    return say(['You lift things and put them down, and feel briefly invincible.', 'You run in place next to a man who runs in place harder.', 'You do one pull-up. Nobody needs to know it was one.'][sim.t % 3]);
+  }
+  if (what === 'doctor') {
+    if (!b || b.kind !== 'clinic') return say('Go to the clinic.', false);
+    if (!(p.ill > sim.t)) return say('The doctor says you are fine and to stop checking.', false);
+    if (p.money < DOCTOR_FEE) return say(`A visit costs $${DOCTOR_FEE}.`, false);
+    p.money -= DOCTOR_FEE; sim.biz[b.id].rev += DOCTOR_FEE; p.ill = 0;
+    return say('The doctor prescribes rest, fluids and not reading the comments. You feel better.');
+  }
+  return { text: 'Unknown action.', ok: false };
+}
+
+// ---- emergency.js ----
+// Fires and the fire crew. A fire starts in a house or shop (an accident, or arson), people get out, the firefighters
+// run to it from wherever they are, and how quickly it goes out decides the damage. Towns without a crew burn longer.
+
+
+
+const WEIGHT = { house: 3, apts: 2, mill: 2, diner: 1, cafe: 1, bakery: 1, bar: 1, market: 1, books: 1, hardware: 1, gym: 1, ledger: 1, school: 0.5, clinic: 0.5 };
+const HEROICS = ['carried a cat out of a burning kitchen', 'rescued a cake', 'found the cause: a toaster, again', 'put it out in a single cold, hard look at the hose', 'was thanked by a very wet dog'];
+const isFirefighter = n => n.job && /^Fire/.test(n.job.role) && n.alive !== false;
+const firefighters = sim => sim.npcs.filter(n => isFirefighter(n) && !n.arrested);
+const onFire = sim => sim.world.bldgs.filter(b => b.fire && !b.fire.out);
+
+function startFire(sim, b, cause = 'accident') {
+  if (!b || (b.fire && !b.fire.out)) return null;
+  b.fire = { t0: sim.t, prog: 0, dmg: 0, out: false, cause, crew: 0 };
+  for (const n of sim.npcs) if (n.in === b.id) {
+    if (n.isPlayer) { exitBuilding(sim); sim.alerts.push({ kind: 'fire', title: 'Fire!', text: `Fire at ${bname(sim, b.id)}. You are out on the street before you have decided to move.` }); continue; }
+    n.in = null; n.x = n.px = b.front.x + 0.5; n.y = n.py = b.front.y + 0.5; n.path = []; n.plan = []; n.pi = 0; n.st = 'idle'; n.act = 'idle'; n.until = 0; n.nextDecide = sim.t + 5;
+  }
+  newFact(sim, { kind: 'fire', subjects: [], place: b.id, sev: 2, public: true, headline: `Fire at ${bname(sim, b.id)}${cause === 'arson' ? ', and the police do not think it was an accident' : ''}` });
+  log(sim, 'fire', `Fire at ${bname(sim, b.id)}!`, [], true);
+  const p = sim.player; if (isFirefighter(p)) sim.alerts.push({ kind: 'fire', title: 'The bell goes', text: `Fire at ${bname(sim, b.id)}. Your crew is on the way; so should you be.` });
+  return b.fire;
+}
+
+function fireTick(sim) {
+  const crews = firefighters(sim), station = sim.world.bldgs.some(b => b.kind === 'fire');
+  for (const b of onFire(sim)) {
+    const F = b.fire, here = sim.npcs.filter(n => n.in === b.id && n.resp === b.id && !n.arrested).length;
+    F.crew = here; F.prog += here * 9 + (station ? 2 : 6); F.dmg++;
+    for (const n of crews) if (!n.isPlayer && n.resp !== b.id && n.in !== b.id) { n.resp = b.id; n.plan = [{ k: 'goto', bid: b.id, act: 'work', until: sim.t + 150, label: 'Fighting the fire', force: true }]; n.pi = 0; n.st = 'idle'; n.startNow = true; }
+    if (F.prog >= 60) putOut(sim, b);
+  }
+}
+function putOut(sim, b) {
+  const F = b.fire, heavy = F.dmg > 14, z = sim.biz[b.id], rng = sim.rng; F.out = true; F.t1 = sim.t;
+  for (const n of sim.npcs) if (n.resp === b.id) n.resp = null;
+  if (b.kind === 'house' || b.kind === 'apts') for (const n of sim.npcs) if (n.home === b && !n.isPlayer) n.money = Math.round(n.money * (heavy ? 0.7 : 0.92));
+  if (heavy && z) { z.burnt = sim.t + Math.max(2, Math.round(F.dmg / 6)) * DAY; z.level = Math.max(1, (z.level || 1) - 1); }
+  const hero = sim.npcs.filter(n => isFirefighter(n) && n.in === b.id)[0];
+  const text = `The fire at ${bname(sim, b.id)} is out${heavy ? ` after a long fight; it will be closed for days` : ''}.${hero ? ` ${first(hero.name)} ${rng.pick(HEROICS)}.` : ''}`;
+  log(sim, 'fire', text, [], true); if (heavy) chron(sim, `A fire badly damages ${bname(sim, b.id)}.`);
+  if (hero && hero.isPlayer) hero.xp = (hero.xp || 0) + 5;
+}
+
+function fireDaily(sim) {
+  const rng = sim.rng; if (!rng.chance(0.014 * sim.npcs.length / 70)) return;
+  const bs = sim.world.bldgs.filter(b => WEIGHT[b.kind] && !(b.fire && !b.fire.out)), tot = bs.reduce((a, b) => a + WEIGHT[b.kind], 0); if (!tot) return;
+  let r = rng.next() * tot; for (const b of bs) { r -= WEIGHT[b.kind]; if (r <= 0) { startFire(sim, b); return; } }
+}
+
+// ---- mafia.js ----
+// The family. A small crew in every town, hidden among the neighbours, who now and then have someone killed and are
+// usually not caught: witnesses are few and unsure, the police case goes cold, and now and then the wrong person is
+// charged. A journalist who prints what the town whispers gets a visit; a shop owner gets offered protection.
+
+
+
+
+const SAFE = new Set(['Officer', 'Chief', 'Judge', 'Clerk', 'Bailiff', 'Firefighter', 'Fire chief', 'Doctor', 'Mayor']);
+const mobsters = sim => (sim.mafia ? sim.mafia.ids.map(i => sim.byId[i]).filter(n => n && n.alive !== false) : []);
+
+function initMafia(sim) {
+  const rng = sim.rng, pool = sim.npcs.filter(n => !n.isPlayer && !n.cast && n.age >= 22 && n.age < 66 && !(n.job && SAFE.has(n.job.role)) && n.home !== sim.player.home);
+  if (pool.length < 8) { sim.mafia = null; return; }
+  const boss = pool.filter(n => n.age >= 38).sort((a, b) => a.tr.agree - b.tr.agree || a.id - b.id)[0] || pool[0];
+  const crew = pool.filter(n => n !== boss && n.home !== boss.home).sort((a, b) => a.tr.consc - b.tr.consc || a.id - b.id).slice(0, clamp(Math.round(sim.world.pop / 35), 2, 6));
+  boss.mob = 'boss'; for (const n of crew) n.mob = 'soldier';
+  const M = sim.mafia = { ids: [boss.id, ...crew.map(n => n.id)], boss: boss.id, family: boss.name.split(' ').slice(1).join(' '), kills: [], heat: 0, demand: null, protect: {}, warnAt: 0 };
+  const f = newFact(sim, { kind: 'mob', subjects: [boss.id], place: null, sev: 2, public: false });
+  const gossips = pool.filter(n => !M.ids.includes(n.id)); for (let i = 0; i < 4 && gossips.length; i++) learn(sim, gossips.splice(rng.int(0, gossips.length - 1), 1)[0], f, 0.32, null, {});
+}
+
+function pickVictim(sim, M) {
+  const p = sim.player, cands = sim.npcs.filter(n => !n.isPlayer && n.age >= 19 && !n.arrested && !M.ids.includes(n.id)); if (!cands.length) return null;
+  const w = cands.map(n => 1 + (Object.keys(n.know).some(i => sim.facts[i] && (sim.facts[i].kind === 'mob' || sim.facts[i].kind === 'murder')) ? 3 : 0) + (n.job && (n.job.role === 'Reporter' || n.job.role === 'Editor') ? 2 : 0) + (n.money > 700 ? 1 : 0)
+    - (p.hh && p.hh.includes(n) ? 0.7 : 0)), tot = w.reduce((a, b) => a + b, 0); let r = sim.rng.next() * tot;
+  for (let i = 0; i < cands.length; i++) { r -= w[i]; if (r <= 0) return cands[i]; } return cands[cands.length - 1];
+}
+
+function hit(sim, M, live) {
+  const rng = sim.rng, v = pickVictim(sim, M); if (!v) return;
+  const killer = rng.pick(live), place = v.in != null ? v.in : null;
+  const wit = sim.npcs.filter(n => n !== v && n !== killer && !n.arrested && !M.ids.includes(n.id) && ((place != null && n.in === place) || (place == null && n.in == null && Math.hypot(n.x - v.x, n.y - v.y) < 5)));
+  const f = newFact(sim, { kind: 'murder', subjects: [v.id], place: place ?? v.home.id, sev: 3, public: true, present: wit.map(w => w.id) }); f.killer = killer.id;
+  for (const w of wit) if (rng.chance(0.45)) {
+    const others = sim.npcs.filter(o => o !== w && o !== v && o.age >= 16), suspect = rng.chance(0.55) ? killer.id : rng.pick(others).id;
+    learn(sim, w, f, rng.range(0.2, 0.45), null, { direct: true, suspect }); remember(sim, w, { kind: 'witness', with: suspect, place: f.place, val: -0.8, sig: 0.9, text: `Saw something I should not have seen` });
+  }
+  M.kills.push({ victim: v.id, t: sim.t, killer: killer.id, caught: false });
+  const name = v.name; die(sim, v); v.cause = 'murder';
+  for (const x of sim.facts) if (x.kind === 'death' && x.subjects[0] === v.id) x.published = true;        // the Ledger runs the murder, not both
+  sim.cases.push({ id: sim.cases.length, fact: f.id, open: true, ev: {}, interviewed: [], leads: wit.map(w => w.id), opened: sim.t, arrested: null, reporter: null, murder: true });
+  log(sim, 'murder', `${name} was found dead. The police are treating it as suspicious.`, [v.id], true); chron(sim, `${name} is found dead in suspicious circumstances.`);
+}
+
+function mafiaDaily(sim, day) {
+  const M = sim.mafia; if (!M) return; const rng = sim.rng, p = sim.player;
+  if (mobsters(sim).length < 2 && rng.chance(0.02)) { const c = sim.npcs.find(n => !n.isPlayer && !n.cast && !n.mob && n.age >= 22 && n.age < 60 && !(n.job && SAFE.has(n.job.role)) && n.tr.consc < 0.5); if (c) { c.mob = 'soldier'; M.ids.push(c.id); } }
+  const live = mobsters(sim).filter(n => !n.arrested); if (!live.length) return;
+  if (M.heat > 0 && day % 15 === 0) M.heat--;
+  const gate = clamp((sim.npcs.length / Math.max(1, sim.world.pop) - 0.7) / 0.3, 0, 1.5);                   // a thinned town is left alone
+  if (rng.chance(0.0022 * gate)) hit(sim, M, live);
+  // old murder cases: a rare break, and sometimes the wrong person
+  for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > 10 * DAY) { c.open = false; log(sim, 'case', 'A murder case has gone cold.', [], false); }
+  for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > DAY && rng.chance(0.012)) {
+    const f = sim.facts[c.fact], off = sim.npcs.find(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested); if (!off) continue;
+    const framed = rng.chance(0.2), s = framed ? rng.pick(sim.npcs.filter(n => !n.isPlayer && n.age >= 18 && !M.ids.includes(n.id))) : sim.byId[f.killer];
+    if (!s || s.alive === false || s.arrested) continue; c.ev[s.id] = 0.9; arrest(sim, off, s, c); const k = M.kills.find(x => x.victim === f.subjects[0]); if (k && !framed) k.caught = true;
+  }
+  // the player: protection, warnings, and a bad end for the stubborn
+  if (M.demand && sim.t > M.demand.until) refuse(sim);
+  const owned = Object.entries(sim.biz).filter(([, z]) => z.owner === p.id).map(([id]) => +id).filter(id => !(M.protect[id] > sim.t));
+  if (!M.demand && owned.length && rng.chance(0.012 * owned.length)) {
+    const bid = rng.pick(owned), amt = 120 + 40 * ((sim.biz[bid].level || 1) - 1) + rng.int(0, 60); M.demand = { bid, amt, until: sim.t + 5 * DAY };
+    sim.alerts.push({ kind: 'mob', title: 'A visitor', text: `A man in a very good coat admires ${bname(sim, bid)}. "A lovely shop. It would be a shame if anything happened to it. $${amt} a month keeps it lovely." Decide in the Business tab.` });
+  }
+  if (M.heat >= 2 && !p.dead && rng.chance(0.03)) {
+    p.dead = true; sim.succession = { t: sim.t }; chron(sim, `${p.name} is found dead after writing about the wrong people.`);
+    sim.alerts.push({ kind: 'succession', title: 'A life ends', text: `${p.name} has died. The police say there is nothing to suggest foul play, which is what they always say.` });
+  }
+}
+function mafiaTick(sim) {
+  const M = sim.mafia; if (M && M.warnAt && sim.t >= M.warnAt) { M.warnAt = 0; sim.alerts.push({ kind: 'mob', title: 'An envelope', text: 'Under your door: a photo of you outside your own front step, and the words "Be careful what you print." Nothing else.' }); }
+}
+function mobHeat(sim) { const M = sim.mafia; if (M) { M.heat++; M.warnAt = sim.t + 8 * 60; } }
+
+function refuse(sim) {
+  const M = sim.mafia, d = M.demand; M.demand = null; if (!d) return;
+  if (sim.rng.chance(0.65)) { const b = sim.world.bldgs[d.bid]; startFire(sim, b, 'arson'); chron(sim, `${bname(sim, d.bid)} burns in what the police call suspicious circumstances.`); }
+}
+function mafiaAction(sim, what) {
+  const M = sim.mafia, p = sim.player; if (!M || !M.demand) return { ok: false, text: 'Nobody is asking you for anything.' };
+  const d = M.demand;
+  if (what === 'pay') { if (p.money < d.amt) return { ok: false, text: `You do not have $${d.amt}.` }; p.money -= d.amt; M.protect[d.bid] = sim.t + 30 * DAY; M.demand = null; return { ok: true, text: `Paid. The man in the coat says it is a pleasure doing business, and that he never came.` }; }
+  if (what === 'refuse') { refuse(sim); return { ok: true, text: 'You refuse. The man in the coat nods slowly, as people do in films.' }; }
+  return { ok: false, text: 'Unknown action.' };
+}
+
 // ---- dynasty.js ----
+
+
+
 
 
 
@@ -2428,7 +2652,7 @@ const lastName = n => n.name.split(' ').slice(1).join(' ');
 // ---- the player's own life ends, or is handed on ----
 function dynastyDaily(sim) {
   const p = sim.player; if (p.dead) return;
-  if (p.age >= 55 && sim.rng.chance(8e-5 * Math.exp((p.age - 70) / 8))) {
+  if (p.age >= 55 && sim.rng.chance(8e-5 * Math.exp((p.age - 70) / 8) * ageFactor(p))) {
     p.dead = true; sim.succession = { t: sim.t };
     chron(sim, `${p.name} dies, aged ${p.age}.`);
     sim.alerts.push({ kind: 'succession', title: 'A life ends', text: `${p.name} has died, aged ${p.age}.` });
@@ -2523,7 +2747,7 @@ function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;
@@ -2540,7 +2764,29 @@ function skipTime(sim, days) {
   return { ok: true, text, from: c0 };
 }
 
+// ---- switching: play any adult in the family for a while. The one you leave carries on as themselves (jail included). ----
+function switchables(sim, p = sim.player) {
+  const ok = n => n && n.alive !== false && n !== p && n.age >= 16, seen = new Set(), out = [];
+  const add = n => { if (ok(n) && !seen.has(n.id)) { seen.add(n.id); out.push(n); } };
+  (p.hh || []).forEach(add); add(p.spouse != null ? sim.byId[p.spouse] : null); childrenOf(sim, p).forEach(add); (p.parents || []).forEach(i => add(sim.byId[i])); siblingsOf(sim, p).forEach(add);
+  return out.slice(0, 8);
+}
+function switchTo(sim, id) {
+  const old = sim.player, t = sim.byId[id];
+  if (old.dead) return { ok: false, text: 'Choose an heir first.' };
+  if (!t || !switchables(sim).includes(t)) return { ok: false, text: 'You can only switch to an adult in your family.' };
+  if (!t.skills) { t.skills = {}; for (const k of Object.keys(old.skills || {})) t.skills[k] = 10 + Math.round(((id * 13 + k.length * 7) % 20)); }
+  t.apps = t.apps || []; t.pending = null; t.level = t.level || 1; t.cred = t.cred ?? 40; t.xp = t.xp || 0; t.subs = t.subs || 0;
+  old.isPlayer = false; old.pending = null;
+  if (!old.arrested) { old.path = []; old.plan = []; old.pi = 0; if (old.st !== 'moving') { old.st = 'idle'; old.act = 'idle'; } old.until = 0; }
+  old.nextDecide = sim.t + 2; old.startNow = false;
+  t.isPlayer = true; sim.player = t;
+  if (!t.arrested) { t.path = []; t.plan = []; t.pi = 0; if (t.act !== 'sleep') { t.st = 'idle'; t.act = 'idle'; } t.until = 0; }
+  chron(sim, `You are ${t.name} now; ${first(old.name)} carries on as themselves.`);
+  return { ok: true, text: `You are ${t.name}.${t.arrested ? ' They are in a cell: you can wait it out, or switch back.' : ''}` };
+}
 function lifeAction(sim, what, id, n) {
+  if (what === 'switch') return switchTo(sim, +id);
   if (what === 'skip') { if (sim.player.dead) return { ok: false, text: 'Choose an heir first.' }; return skipTime(sim, +n || +id || 7); }
   if (what === 'succeed') return succeed(sim, +id, false);
   if (what === 'will') return writeWill(sim, +id, +n);
@@ -2683,7 +2929,7 @@ const BY_THEME = {
   desert: [['drought', 'The Long Dry', y => `In ${y} the canal ran thin for two summers. Water rights became the only subject at the town hall.`, ['hall']], ['rail', 'The Railway Comes', y => `The railway reached the water stop in ${y} and the well became a market.`, ['market']]],
   industrial: [['strike', 'The Foundry Strike', y => `A strike in ${y} lasted nine weeks. The mill kept its doors shut and the diner fed the picket for free.`, ['mill', 'diner']], ['smog', 'The Grey Winter', y => `A windless winter in ${y} sat soot on the whole town. Chimney rules followed.`, ['clinic']]],
 };
-const BUILT = { hall: [0, 14], court: [20, 110], mill: [8, 30], school: [14, 45], clinic: [40, 90], police: [50, 110], bar: [10, 80], diner: [30, 100], books: [20, 100], market: [25, 90], ledger: [30, 100], cafe: [70, 160], bakery: [10, 90], hardware: [10, 80], shelter: [140, 170], tower: [150, 185], hotel: [100, 170], bank: [20, 120], apts: [90, 175] };
+const BUILT = { hall: [0, 14], court: [20, 110], fire: [30, 100], gym: [100, 170], mill: [8, 30], school: [14, 45], clinic: [40, 90], police: [50, 110], bar: [10, 80], diner: [30, 100], books: [20, 100], market: [25, 90], ledger: [30, 100], cafe: [70, 160], bakery: [10, 90], hardware: [10, 80], shelter: [140, 170], tower: [150, 185], hotel: [100, 170], bank: [20, 120], apts: [90, 175] };
 
 function genHistory(sim) {
   const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;
@@ -2749,6 +2995,9 @@ function historyAction(sim, what) {
 
 
 
+
+
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -2762,7 +3011,7 @@ function createSim(seed = 1842, opts = {}) {
   sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim);
+  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim); initFit(sim); initMafia(sim);
   { const lk = applyEdits(sim.world, sim.edits, 'look'); sim.editReport.applied += lk.applied; sim.editReport.rejected.push(...lk.rejected); } loadMods(sim, opts.mods);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
@@ -2797,10 +3046,10 @@ function tick(sim) {
   }
   petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
-  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); }
+  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -2813,7 +3062,7 @@ function moods(sim) {
   for (const n of sim.npcs) {
     const N = n.needs, base = (N.hunger + N.energy + N.social + N.fun + N.hygiene) / 5;
     let v = 0; for (const m of n.mem) if (sim.t - m.t < 600) v += m.val * 8 * (1 - (sim.t - m.t) / 600);
-    n.mood = clamp(base * 0.75 + 20 + v);
+    n.mood = clamp(base * 0.75 + 20 + v - (n.ill && n.ill > sim.t ? 15 : 0));
   }
 }
 function playerTick(sim, n) {
@@ -2887,7 +3136,7 @@ function jitterInside(sim, n) {
 }
 function isOpen(sim, b, t) {
   const k = sim.kinds[b.kind]; if (!k.hours) return true;
-  const z = sim.biz[b.id]; if (z && z.closed) return false;
+  const z = sim.biz[b.id]; if (z && z.closed) return false; if (z && z.burnt && t < z.burnt) return false; if (b.fire && !b.fire.out) return false;
   const hr = z && z.hshift ? [k.hours[0] + z.hshift[0], k.hours[1] + z.hshift[1]] : k.hours, h = hourOf(t), dow = dowOf(t);
   if (hr[1] > 24) return (dow !== undefined) && (h >= hr[0] || h < hr[1] - 24);
   return k.days.includes(dow) && h >= hr[0] && h < hr[1];
@@ -2919,6 +3168,7 @@ function startDo(sim, n, d) {
   const b = n.in != null ? sim.world.bldgs[n.in] : null;
   if (n.act === 'eat' && b && (b.kind === 'diner' || b.kind === 'market' || b.kind === 'cafe' || b.kind === 'bakery')) { pay(sim, n, b, priceOf(sim, b)); }
   if (n.act === 'shop' && b && b.kind === 'hardware') { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'workout' && b && b.kind === 'gym') pay(sim, n, b, 12);
   if (n.act === 'drink' && b) { pay(sim, n, b, priceOf(sim, b)); }
   if (n.act === 'browse' && b && n.tr.consc > 0.3 && sim.rng.chance(0.9)) pay(sim, n, b, priceOf(sim, b));
   if (n.act === 'eat' && b && b === n.home) n.money = Math.max(0, n.money - 4);
@@ -2933,10 +3183,11 @@ function visitDone(sim, n, d) {
 }
 const ACT = {
   sleep: { energy: .28 }, work: { energy: -.02, fun: -.03 }, school: { fun: -.02, social: .07 }, eat: { hunger: 3 },
-  relax: { fun: .35, energy: .03 }, shop: { fun: .12 }, browse: { fun: .45 }, drink: { fun: .35, social: .15 }, shower: { hygiene: 3.2 }, chat: { social: .3 }, held: {}, interview: {}, idle: {},
+  relax: { fun: .35, energy: .03 }, shop: { fun: .12 }, browse: { fun: .45 }, drink: { fun: .35, social: .15 }, shower: { hygiene: 3.2 }, workout: { energy: -.12, fun: .12, hygiene: -.1, hunger: -.1 }, chat: { social: .3 }, held: {}, interview: {}, idle: {},
 };
 function applyAct(sim, n) {
   const a = ACT[n.act]; if (!a) return;
+  if (n.act === 'workout') setFit(n, (n.fit ?? 50) + 0.045);
   for (const k in a) n.needs[k] = clamp(n.needs[k] + a[k]);
   if (n.act === 'sleep' && n.needs.energy >= 98 && !n.isPlayer && sim.t >= n.actStart + 240) n.until = sim.t;
 }
@@ -2978,6 +3229,7 @@ function decide(sim, n) {
     cands.push({ u: ((h >= 6.5 && h < 12) ? 1.3 : 0.15) * (0.4 + (100 - N.hunger) / 100), plan: venuePlan(sim, n, 'bakery', 'Fresh bread') });
     if (n.age >= 20 && dow !== 0) cands.push({ u: 0.36, plan: venuePlan(sim, n, 'hardware', 'Picking things up') });
   }
+  if (n.age >= 16 && n.age < 72 && !(n.ill > sim.t) && n.money > 14) { const gym = sim.world.bldgs.find(b => b.kind === 'gym'); if (gym && !gym.fire) cands.push({ u: 0.22 + (n.fit < 45 ? 0.12 : 0) + n.tr.consc * 0.15 + (n.job && /^Fire/.test(n.job.role) ? 0.5 : 0), plan: [{ k: 'goto', bid: gym.id, act: 'workout', mins: sim.rng.int(40, 70), label: 'At the gym' }] }); }
   let best = null, bu = -1;
   for (const c of cands) { if (!c.plan) continue; const u = c.u * (0.85 + 0.3 * rng.next()); if (u > bu) { bu = u; best = c; } }
   if (!best) { n.nextDecide = sim.t + 10; return; }
@@ -3064,6 +3316,8 @@ function snapshotHash(sim) {
 }
 
 // ---- player.js ----
+
+
 
 
 
@@ -3251,6 +3505,7 @@ function doHere(sim, what) {
       const pay = Math.round((38 + p.level * 4) * Math.pow(0.7, p.gigsToday)); p.gigsToday++; p.money += pay; p.xp += 3; p.needs.energy = clamp(p.needs.energy - 10);
       return say(`Two hours of copy for a trade magazine: +$${pay}.`);
     }
+    case 'workout': case 'doctor': return bodyAction(sim, what);
     case 'steal': {
       if (!b || !(b.kind === 'books' || b.kind === 'market')) return say('Nothing here worth taking.', false);
       p.needs.fun = clamp(p.needs.fun + 6);
@@ -3296,13 +3551,13 @@ function publish(sim, fid, mode) {
     f.truth = false; sf.truth = false;
   }
   p.level = 4 + Math.floor(p.xp / 100);
-  sim.stats.stories++;
+  sim.stats.stories++; if (f.kind === 'mob') mobHeat(sim);
   log(sim, 'story', out.text, f.subjects, true);
   return out;
 }
 function setLook(sim, look, name) {
   const p = PL(sim);
-  p.look = { ...p.look, ...look };
+  p.look = { ...p.look, ...look }; if (look && look.muscle !== undefined) p.fit = 50 + 40 * (p.look.muscle || 0);
   if (name && name.trim()) p.name = name.trim().slice(0, 28);
   return { ok: true };
 }
@@ -3321,7 +3576,7 @@ function launchDispatch(sim) { const p = PL(sim); if (p.dispatch) return { ok: f
 
 // Outfit presets: flags the renderer understands (colours come from the look itself).
 const OUTFITS = {
-  casual: { open: true }, hoodie: { closed: true, hood: true }, dress: { dress: true }, suit: { open: true, tie: true, formal: true }, uniform: { closed: true, badge: true, cap: true },
+  casual: { open: true }, hoodie: { closed: true, hood: true }, dress: { dress: true }, suit: { open: true, tie: true, formal: true }, uniform: { closed: true, badge: true, cap: true }, fire: { closed: true, helmet: true, reflect: true },
   coat: { coat: true }, scrubs: { closed: true, vneck: true }, apron: { apron: true }, overall: { vest: true }, student: { open: true, pack: true },
   senior: { cardigan: true, open: true }, kid: { closed: true, shorts: true },
 };
@@ -3368,7 +3623,7 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const shirt = g('shirt'), HS = HAIR_DEF[g('hair')] || HAIR_DEF.short, bottom = OF.shorts ? 'shorts' : g('bottom'), sleeve = OF.coat || OF.vest || OF.apron ? 'long' : g('sleeve');
   const hipY = y - 12 * z, shY = y - 24 * z, hx = sx, hy = y - 33.5 * z, R = 9 * z;
   const parts = [], add = (fn, fill) => parts.push([fn, fill]);
-  const hatId = OF.cap ? 'police' : g('hat'), hatCol = g('hatCol');
+  const mus = L.muscle || 0, hatId = OF.cap ? 'police' : OF.helmet ? 'fire' : g('hat'), hatCol = g('hatCol');
   // ---- behind the body ----
   const hasPack = g('bag') === 'backpack' || OF.pack, packFn = () => (back ? rr(ctx, sx - 6.6 * z * wd, shY + 1.5 * z, 13.2 * z * wd, 11 * z, 3 * z) : rr(ctx, sx - 7.4 * z * wd - fc * 1.2 * z, shY + 1 * z, 13 * z * wd, 12 * z, 3 * z));
   if (hasPack && !back) add(packFn, L.bagCol || '#e0525a');
@@ -3393,7 +3648,7 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
     add(() => rr(ctx, lx - 3.2 * z + fc * 0.7 * z, y - shHt - lift, 6.6 * z, shHt + 0.2 * z, 1.8 * z), shoeCol);
   }
   // ---- torso ----
-  const tw = 6.3 * z * wd, bodyFill = OF.dress ? jacket : (OF.vest || OF.apron) ? shirt : (OF.closed || OF.coat) ? jacket : shirt;
+  const tw = 6.3 * z * wd * (1 + 0.1 * mus), bodyFill = OF.dress ? jacket : (OF.vest || OF.apron) ? shirt : (OF.closed || OF.coat) ? jacket : shirt;
   if (OF.dress) add(() => { ctx.beginPath(); ctx.moveTo(sx - tw, shY + 4 * z); ctx.lineTo(sx + tw, shY + 4 * z); ctx.lineTo(sx + tw * 1.28, y - 7 * z); ctx.lineTo(sx - tw * 1.28, y - 7 * z); ctx.closePath(); }, jacket);
   else if (bottom === 'skirt') add(() => { ctx.beginPath(); ctx.moveTo(sx - tw, hipY - 3 * z); ctx.lineTo(sx + tw, hipY - 3 * z); ctx.lineTo(sx + tw * 1.3, hipY + 5 * z); ctx.lineTo(sx - tw * 1.3, hipY + 5 * z); ctx.closePath(); }, pants);
   add(() => rr(ctx, sx - tw, shY, tw * 2, 12.8 * z, 3.2 * z), bodyFill);
@@ -3406,9 +3661,11 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   // ---- arms and hands ----
   for (const s of [-1, 1]) {
     const swing = -s * step * 2.6 * z, ax = sx + s * (tw + 1.6 * z), top = shY + 1.2 * z + Math.max(0, swing) * 0.2, sl = OF.apron || OF.vest ? shirt : OF.dress ? skin : jacket;
-    if (sleeve === 'long') add(() => rr(ctx, ax - 2.2 * z, top, 4.4 * z, 8.4 * z + swing * 0.3, 2.2 * z), s < 0 ? shade(sl, -0.1) : sl);
-    else { add(() => rr(ctx, ax - 2 * z, top + 3 * z, 4 * z, 5.6 * z + swing * 0.3, 2 * z), skin); if (sleeve === 'short') add(() => rr(ctx, ax - 2.4 * z, top, 4.8 * z, 3.8 * z, 1.8 * z), s < 0 ? shade(sl, -0.1) : sl); }
-    add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, 2.3 * z, 0, 7); }, skin);
+    const aw = 1 + 0.55 * mus;
+    if (sleeve === 'long') add(() => rr(ctx, ax - 2.2 * z * aw, top, 4.4 * z * aw, 8.4 * z + swing * 0.3, 2.2 * z), s < 0 ? shade(sl, -0.1) : sl);
+    else { add(() => rr(ctx, ax - 2 * z * aw, top + 3 * z, 4 * z * aw, 5.6 * z + swing * 0.3, 2 * z), skin); if (sleeve === 'short') add(() => rr(ctx, ax - 2.4 * z * aw, top, 4.8 * z * aw, 3.8 * z, 1.8 * z), s < 0 ? shade(sl, -0.1) : sl); }
+    if (mus > 0.35) add(() => { ctx.beginPath(); ctx.arc(ax, top + 1.6 * z, (2.4 + 1.6 * mus) * z, 0, 7); }, sleeve === 'none' || sleeve === 'short' && !OF.closed ? sl : sl);
+    add(() => { ctx.beginPath(); ctx.arc(ax + swing * 0.1, top + 9.4 * z + swing * 0.35, (2.3 + 0.6 * mus) * z, 0, 7); }, skin);
   }
   if (hasPack && back) add(packFn, L.bagCol || '#e0525a');
   if (g('bag') === 'shoulder') add(() => rr(ctx, sx + tw * 0.5, hipY - 1 * z, 6 * z, 6 * z, 1.6 * z), L.bagCol || '#8a5a2a');
@@ -3448,12 +3705,13 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   const hatPath = { beanie: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1.6 * z, R + 1.5 * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - R - 1.6 * z, hy - 3.6 * z, 2 * R + 3.2 * z, 3.6 * z, 1.6 * z)],
     cap: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.2 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z)],
     police: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.3 * z, Math.PI * 1.04, -0.04 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - 1 * z + (fc > 0 ? 3.5 * z : -13.5 * z), hy - 3.2 * z, 10 * z, 3.2 * z, 1.6 * z)],
+    fire: [() => { ctx.beginPath(); ctx.arc(hx, hy - 1 * z, R + 1.5 * z, Math.PI * 1.02, -0.02 * Math.PI); ctx.closePath(); }, () => rr(ctx, hx - R - 3 * z, hy - 3.4 * z, 2 * R + 6 * z, 3 * z, 1.4 * z)],
     beret: [() => { ctx.beginPath(); ctx.ellipse(hx + fc * 1.6 * z, hy - R + 0.4 * z, R + 2 * z, 4.2 * z, -0.12 * fc, 0, 7); }, () => { ctx.beginPath(); ctx.arc(hx + fc * 2 * z, hy - R - 3 * z, 1.1 * z, 0, 7); }],
     cowboy: [() => { ctx.beginPath(); ctx.ellipse(hx, hy - 3 * z, R + 7 * z, 3 * z, 0, 0, 7); }, () => rr(ctx, hx - R * 0.75, hy - R - 5.5 * z, R * 1.5, 8 * z, 3 * z)],
     bandana: [() => rr(ctx, hx - R - 0.4 * z, hy - 5.6 * z, 2 * R + 0.8 * z, 4 * z, 1.6 * z), () => { ctx.beginPath(); ctx.moveTo(hx - fc * (R + 0.4 * z), hy - 4 * z); ctx.lineTo(hx - fc * (R + 5 * z), hy - 6.5 * z); ctx.lineTo(hx - fc * (R + 4.5 * z), hy - 1.5 * z); ctx.closePath(); }],
     party: [() => { ctx.beginPath(); ctx.moveTo(hx - 6 * z, hy - R + 1.5 * z); ctx.lineTo(hx, hy - R - 13 * z); ctx.lineTo(hx + 6 * z, hy - R + 1.5 * z); ctx.closePath(); }, () => { ctx.beginPath(); ctx.arc(hx, hy - R - 13 * z, 1.7 * z, 0, 7); }] };
   const HP = hatPath[hatId];
-  if (HP && hatId !== 'headphones') { add(HP[0], hatId === 'police' ? '#2f4a7a' : hatCol); add(HP[1], hatId === 'police' ? '#1f2230' : shade(hatCol, -0.2)); }
+  if (HP && hatId !== 'headphones') { add(HP[0], hatId === 'police' ? '#2f4a7a' : hatId === 'fire' ? '#d9402a' : hatCol); add(HP[1], hatId === 'police' ? '#1f2230' : hatId === 'fire' ? '#f6c91c' : shade(hatCol, -0.2)); }
   if (hatId === 'headphones') { add(() => { ctx.beginPath(); ctx.arc(hx, hy, R + 1.6 * z, Math.PI * 1.08, Math.PI * 1.92); ctx.arc(hx, hy, R - 0.4 * z, Math.PI * 1.92, Math.PI * 1.08, true); ctx.closePath(); }, shade(hatCol, -0.1)); for (const s of [-1, 1]) add(() => rr(ctx, hx + s * (R + 0.4 * z) - 2.4 * z, hy - 1 * z, 4.8 * z, 7 * z, 2 * z), hatCol); }
   // ---- paint ----
   if (flat) { ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineWidth = ink * 2.1; ctx.lineJoin = 'round'; for (const [fn] of parts) { fn(); ctx.stroke(); fn(); ctx.fill(); } return [sx, y - 46 * z]; }
@@ -3472,6 +3730,7 @@ function drawPerson(ctx, view, n, sx, sy, o = {}) {
   if (g('neck') === 'scarf') { ctx.fillStyle = g('neckCol'); rr(ctx, sx - 4.6 * z, shY - 2.4 * z, 9.2 * z, 3.6 * z, 1.8 * z); ctx.fill(); ctx.stroke(); rr(ctx, sx + fc * 1.5 * z, shY + 0.5 * z, 3 * z, 6.5 * z, 1.2 * z); ctx.fill(); ctx.stroke(); }
   if (g('neck') === 'necklace') { ctx.beginPath(); ctx.arc(sx, shY - 1.6 * z, 4.2 * z, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); ctx.fillStyle = g('neckCol'); ctx.beginPath(); ctx.arc(sx, shY + 2.8 * z, 1.4 * z, 0, 7); ctx.fill(); ctx.stroke(); }
   if (g('bag') === 'shoulder') { ln(sx - tw * 0.7, shY + 0.5 * z, sx + tw * 0.8, hipY - 0.5 * z); }
+  if (OF.reflect) { ctx.fillStyle = '#f6c91c'; ctx.fillRect(sx - tw, shY + 7.4 * z, tw * 2, 1.9 * z); }
   if (OF.badge) { ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.arc(sx + tw * 0.45, shY + 4.2 * z, 1.7 * z, 0, 7); ctx.fill(); ctx.stroke(); }
   if (OF.vest) { ctx.strokeStyle = '#fff'; ctx.lineWidth = ink * 1.1; ln(sx - tw * 0.8, shY + 7.5 * z, sx - 0.4 * z, shY + 7.5 * z); ln(sx + 0.4 * z, shY + 7.5 * z, sx + tw * 0.8, shY + 7.5 * z); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; }
   if (OF.vneck) { ln(sx - 2.4 * z, shY, sx, shY + 3.4 * z); ln(sx + 2.4 * z, shY, sx, shY + 3.4 * z); }
@@ -3960,7 +4219,21 @@ function win(ctx, view, env, b, side, u, v, w, h, lit, o = {}) {
 
 // A building whose door faces +x (the right-hand face) is drawn by the same code with the building and the view transposed: the facade lands on the right face.
 // A building whose door faces away from the camera is drawn as a plain facade (windows where the door would be).
+function drawFire(ctx, view, b, t) {
+  const k = view.zoom, top = b.floors * 30 + 4, n = Math.max(3, Math.min(7, Math.round(b.w * 1.2)));
+  ctx.save(); ctx.lineJoin = 'round'; ctx.strokeStyle = '#2a1a21'; ctx.lineWidth = Math.max(1.4, view.ink * 0.8);
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n, [x, y] = view.p(b.x + b.w * f, b.y + b.h * (0.3 + 0.4 * ((i * 37) % 10) / 10), top), a = (26 + 11 * Math.sin(t * 0.012 + i * 2.1)) * k, w = (9 + 3 * Math.sin(t * 0.017 + i)) * k;
+    for (const [s, col] of [[1, '#e0502a'], [0.62, '#f6c91c']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w * s, y); ctx.quadraticCurveTo(x - w * s * 0.9, y - a * s * 0.6, x + Math.sin(t * 0.01 + i) * 2 * k, y - a * s); ctx.quadraticCurveTo(x + w * s * 0.9, y - a * s * 0.6, x + w * s, y); ctx.closePath(); if (s === 1) { ctx.fill(); ctx.stroke(); } else ctx.fill(); }
+  }
+  ctx.fillStyle = 'rgba(70,64,72,.55)'; for (let i = 0; i < 4; i++) { const [x, y] = view.p(b.x + b.w / 2, b.y + b.h / 2, top + 24 + i * 12); ctx.beginPath(); ctx.arc(x + Math.sin(t * 0.002 + i) * 8 * k, y - ((t * 0.02 + i * 14) % 40) * k * 0.4, (6 + i * 2) * k, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
 function drawBuilding(ctx, view, sim, env, b) {
+  if (b.fire && !b.fire.out) { drawBuildingBase(ctx, view, sim, env, b); return drawFire(ctx, view, b, env.t || 0); }
+  return drawBuildingBase(ctx, view, sim, env, b);
+}
+function drawBuildingBase(ctx, view, sim, env, b) {
   if (b.kind === 'light') return drawLighthouse(ctx, view, sim, env, b);
   const side = b.side || 'S';
   if (side === 'E') {
@@ -4215,8 +4488,8 @@ function drawTreeStyled(ctx, view, tr) {
 
 
 const WH = 112; // wall height px
-const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
-const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], court: ['#a88a6a', '#96785a'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
+const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', fire: '#e8a090', gym: '#a8c0d8', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
+const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], court: ['#a88a6a', '#96785a'], fire: ['#8a8590', '#7a7580'], gym: ['#7a8aa0', '#6a7a90'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
 const ITEM = {
   bed: ['#a88ab8', '#7a5a8a'], nightstand: ['#a9684a', '#8a4b3a'], shelf: ['#7a4a32', '#5a3426'], sofa: ['#d06238', '#a04526'], table: ['#b8794e', '#8a5a3a'], kitchen: ['#d8d0c0', '#a8a090'], stool: ['#bb4d24', '#8a3a1c'], plant: ['#7b5a3a', '#5a3a2a'],
   lamp: ['#e0b24a', '#a08030'], record: ['#c9c0bc', '#7a727a'], counter: ['#c78a52', '#8a5a34'], booth: ['#ab554c', '#7a3a38'], grill: ['#9a9aa8', '#6a6a78'], neon: ['#2a1626', '#2a1626'],
@@ -4343,8 +4616,8 @@ function drawItem(ctx, view, it, env, wall) {
 
 // Look inside: the building as a dollhouse. Floors stacked, the two back walls of each storey, furniture, and the people who are in there right now.
 const FLOOR_H = 30, GROUND_H = 36;
-const WALLS = { diner: '#f4a878', books: '#e0b890', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', market: '#f2e0c0', bar: '#d6a8c8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#c4c4d0', cafe: '#f4c8a0', bakery: '#f6d8a8', hardware: '#d8d0b8' };
-const FLOORS = { diner: '#f1d9b7', books: '#c98a8a', ledger: '#9a7a5a', hall: '#d9c3a8', court: '#a88a6a', market: '#e6d0b0', bar: '#b87a56', police: '#8d8a92', clinic: '#e0e8e0', school: '#c79a62', mill: '#8a8590', cafe: '#e8c898', bakery: '#e8d4b0', hardware: '#c8b898' };
+const WALLS = { diner: '#f4a878', books: '#e0b890', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', fire: '#e8a090', gym: '#a8c0d8', market: '#f2e0c0', bar: '#d6a8c8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#c4c4d0', cafe: '#f4c8a0', bakery: '#f6d8a8', hardware: '#d8d0b8' };
+const FLOORS = { diner: '#f1d9b7', books: '#c98a8a', ledger: '#9a7a5a', hall: '#d9c3a8', court: '#a88a6a', fire: '#8a8590', gym: '#7a8aa0', market: '#e6d0b0', bar: '#b87a56', police: '#8d8a92', clinic: '#e0e8e0', school: '#c79a62', mill: '#8a8590', cafe: '#e8c898', bakery: '#e8d4b0', hardware: '#c8b898' };
 const tallKind = b => b.kind === 'tower' || b.kind === 'hotel' || b.kind === 'bank';
 const realHeights = b => (b.kind === 'diner' ? [40] : b.kind === 'market' ? [44] : tallKind(b) ? Array.from({ length: b.floors }, (_, f) => (f === 0 ? TOWER_GROUND : TOWER_FLOOR)) : Array.from({ length: b.floors }, (_, f) => (f === 0 ? GROUND_H : FLOOR_H)));
 const totalHeight = b => realHeights(b).reduce((s, h) => s + h, 0);
@@ -4730,6 +5003,8 @@ class Studio {
 
 
 
+
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -4768,8 +5043,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob]'); if (!t) return;
       const d = t.dataset;
+      if (d.mob) { const r = this.g.exec({ k: 'mob', what: d.mob }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.court) { const [what, id] = d.court.split(':'), r = this.g.exec({ k: 'court', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
@@ -4833,7 +5109,7 @@ class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court', 'fire', 'murder'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
     if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
@@ -4852,7 +5128,7 @@ class UI {
     if (k === 'tab') c.tab = v;
     else if (k === 'turn') c.turn = (c.turn + 1) % 4;
     else if (k === 'walk') c.walk = !c.walk;
-    else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
+    else if (k === 'body') { const [h, w, m = '0'] = v.split(','); L.h = +h; L.muscle = +m; L.bw = +w - 0.12 * +m; L.wide = +w; }
     else if (k === 'size') c.size = v;
     else if (k === 'theme') c.theme = v;
     else if (k === 'pet') c.pet = v;
@@ -4884,7 +5160,7 @@ class UI {
     const PAGES = {
       face: () => row('FACE SHAPE', choice('faceShape', FACE_SHAPES)) + row('EYES', choice('eyeShape', EYE_SHAPES)) + row('EYE COLOR', color('eyes', EYE_COLS)) + row('EYEBROWS', choice('brows', BROWS)) + row('NOSE', choice('nose', NOSES)) + row('MOUTH', choice('mouth', MOUTHS)) + row('LIP COLOR', color('lip', ['#d9402a', '#c0392b', '#e8788a', '#8a3b4e', '#7a4ad0'], 'none')) + row('EYESHADOW', color('shadow', ['#7a4ad0', '#3a78c8', '#3fa59a', '#e8788a', '#f6c91c'], 'none')) + row('FRECKLES', tog('freckles')) + row('BEAUTY MARK', tog('mole')) + row('SCAR', tog('scar')) + row('BLUSH', tog('blush')),
       hair: () => row('STYLE', choice('hair', HAIR_STYLES)) + row('HAIR COLOR', color('hairCol', HAIR_COLS)) + row('FACIAL HAIR', choice('beard', FACIAL)) + row('BEARD COLOR', color('beardCol', HAIR_COLS, 'none')),
-      body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
+      body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h && +(v.split(',')[2] || 0) === (L.muscle || 0) ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
       outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
       extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
       world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD THEME', `<div class="sw-row">${THEME_KEYS.map(v => `<button class="sw-b ${(c.theme || 'river') === v ? 'on' : ''}" data-cr="theme:${v}">${WTHEMES[v].name}</button>`).join('')}</div><small>${esc(WTHEMES[c.theme || 'river'].blurb)}</small>`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
@@ -4926,6 +5202,9 @@ class UI {
     const sim = this.sim, p = sim.player, gen = sim.generation || 1, chr = (sim.chronicle || []).slice(-6).reverse();
     let h = `<div class="sec">Your line</div><div class="kv"><span>Generation</span><b>${gen}</b></div>`;
     h += (sim.line || []).map(l => `<div class="kv"><span>${esc(l.name)}</span><b>${l.how}, ${l.age}</b></div>`).join('');
+    h += `<div class="kv"><span>Fitness</span><b>${Math.round(p.fit ?? 50)}</b></div><div class="kv"><span>Health</span><b>${healthOf(sim, p)}${p.ill > sim.t ? ' (a cold)' : ''}</b></div>`;
+    const sw = switchables(sim);
+    if (sw.length) h += '<div class="sec">Be someone else</div>' + sw.map(n => `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${n.age} · ${esc(n.job ? n.job.role : n.role || '')}${n.arrested ? ' · in a cell' : ''}${n.ill > sim.t ? ' · ill' : ''}</small></span><span class="r"><button class="btn dim" data-life="switch:${n.id}">Play</button></span></div>`).join('') + '<p class="hint">Switch to anyone in the family. The one you leave carries on as themselves: if they are in jail, they stay there.</p>';
     h += '<div class="sec">Let time pass</div><div class="btns">' + SKIP_CHOICES.map(([d, l]) => `<button class="btn dim" data-life="skip" data-n="${d}">${l}</button>`).join('') + '</div><p class="hint">The town lives on while you skip: jobs change, couples marry, children are born and grow, people grow old. You wake at 7 AM at home.</p>';
     const adult = (p.children || []).map(i => sim.byId[i]).filter(x => x && x.alive !== false && x.age >= 18);
     if (p.age >= 50 && adult.length) h += '<div class="sec">Hand over</div>' + adult.map(k => `<div class="row" style="cursor:default"><span><b>${esc(k.name)}</b><small>${k.age} · carries on from you</small></span><span class="r"><button class="btn dim" data-life="retire:${k.id}">Hand over</button></span></div>`).join('') + '<p class="hint">You stay in town, retired, with 40% of your money.</p>';
@@ -4938,10 +5217,10 @@ class UI {
 
   // ----- left column -----
   renderNeeds() {
-    const p = this.sim.player, N = p.needs, health = clamp(55 + (N.hunger + N.energy + N.hygiene) / 3 * 0.45 - (N.hunger < 15 ? 25 : 0), 0, 100);
+    const p = this.sim.player, N = p.needs, health = healthOf(this.sim, p);
     const rows = [['heart', 'Health', health, '#d6303a'], ['food', 'Food', N.hunger, '#e0b24a'], ['bolt', 'Energy', N.energy, '#8a7ad6'], ['smile', 'Mood', p.mood, '#c9d24a'], ['drop', 'Hygiene', N.hygiene, '#4aa0b8'], ['people', 'Social', N.social, '#ab554c']];
     this.$('needs').innerHTML = rows.map(([i, l, v, c]) => `<div class="need" title="${l} ${Math.round(v)}">${ICON[i]}<div class="bar ${v < 20 ? 'low' : ''}" role="meter" aria-label="${l}" aria-valuenow="${Math.round(v)}"><i style="width:${Math.round(v)}%;--c1:${c}"></i></div></div>`).join('');
-    this.$('pname').textContent = p.name; this.$('prole').textContent = `Journalist · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
+    this.$('pname').textContent = p.name; this.$('prole').textContent = `${p.job && p.job.role !== 'Reporter' ? p.job.role : 'Journalist'}${p.ill > this.sim.t ? ' · under the weather' : ''} · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
     this.portrait();
   }
   portrait() {
@@ -4982,11 +5261,13 @@ class UI {
       if (b) {
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
+        if (k === 'gym') h += btn('here', '', '\u{1F3CB}', 'Work out', 'data-what="workout"', false, `$${GYM_FEE}`);
+        if (k === 'clinic') h += btn('here', '', '\u2695', 'See the doctor', 'data-what="doctor"', false, `$${DOCTOR_FEE}`);
         if (k === 'diner') h += btn('here', '', '🍽', 'Order a meal', 'data-what="eat"', false, '$11');
         if (k === 'market') h += btn('here', '', '🛒', 'Buy food', 'data-what="eat"', false, '$9') + btn('here', '', '🤫', 'Pocket something', 'data-what="steal"');
         if (k === 'books') h += btn('here', '', '🤫', 'Pocket a book', 'data-what="steal"');
         h += btn('leave', '', '🚪', 'Leave');
-        if (!home && !['diner', 'market', 'books'].includes(k)) h += '<p class="hint">Click someone to talk. Click the EXIT mat to leave.</p>';
+        if (!home && !['diner', 'market', 'books', 'gym', 'clinic'].includes(k)) h += '<p class="hint">Click someone to talk. Click the EXIT mat to leave.</p>';
         else h += '<p class="hint">Click someone in the room to act on them.</p>';
       } else h += '<p class="hint">Click a person to talk, a building to go inside, or the ground to walk.</p>';
     }
@@ -5143,6 +5424,7 @@ class UI {
       }
       h += '<p class="hint">Customers pick between shops by price, quality, staffing and distance, so a dear or understaffed shop loses trade to its rivals. You keep takings less 30% for stock, wages and $40 upkeep.</p>';
     }
+    if (sim.mafia && sim.mafia.demand) { const d = sim.mafia.demand; h += `<div class="sec">A visitor</div><div class="lead"><p><b>${esc(bname(sim, d.bid))}</b> <small>protection, $${d.amt} a month, answer by day ${Math.floor(d.until / 1440) - Math.floor(sim.t / 1440)} from now</small></p><div class="btns"><button class="btn" data-mob="pay" ${p.money < d.amt ? 'disabled' : ''}>Pay $${d.amt}</button><button class="btn dim" data-mob="refuse">Refuse</button></div><p class="hint">A man in a good coat says it would be a shame if anything happened to your shop.</p></div>`; }
     h += '<div class="sec">Town businesses</div>';
     for (const b of sim.world.bldgs) {
       const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length;
@@ -5222,6 +5504,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -5285,6 +5568,7 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'mob': return mafiaAction(sim, cmd.what);
       case 'court': return courtAction(sim, cmd.what, cmd.id, cmd.n);
       case 'life': return lifeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);

@@ -57,6 +57,9 @@ export function factText(sim, f) {
     case 'stake': return `Mayor ${s[0]} holds a stake in Mill Works while voting on its permit`;
     case 'debt': return `${s[0]} owes a lot of money to a gambling ring`;
     case 'argument': return `${s[0]} and ${s[1]} had a shouting match at ${place}`;
+    case 'fire': return f.headline || `A fire broke out at ${place}`;
+    case 'murder': return `${s[0]} was found dead; the police are asking questions`;
+    case 'mob': return `${s[0]} is said to run something crooked on the side`;
     case 'verdict': return f.headline || `${s[0]} was before the court`;
     case 'arrest': return `${s[0]} was taken in over the ${place} theft`;
     case 'story': return f.headline || `Ledger story about ${s[0]}`;

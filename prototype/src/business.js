@@ -94,7 +94,15 @@ export function landlordDaily(sim, day) {
     if (payer.money >= b.rent) { payer.money -= b.rent; p.money += b.rent; b.arrears = 0; b.income = (b.income || 0) + b.rent; }
     else {
       b.arrears = (b.arrears || 0) + 1;
-      if (b.arrears >= 2) { const spot = freeHomes(sim).find(h => h.b.landlord == null && !h.b.rent); if (spot) { moveHousehold(sim, res, spot.b, spot.unit); chron(sim, `${payer.name}'s family is evicted from ${b.name || 'a house'}.`); b.arrears = 0; } }
+      if (b.arrears >= 2) {
+        let spot = freeHomes(sim).find(h => h.b.landlord == null && !h.b.rent);
+        if (!spot) {   // no empty home in town: they move in with the least crowded household
+          const load = new Map(); for (const n of sim.npcs) if (n.home.kind === 'house') load.set(n.home.id, (load.get(n.home.id) || 0) + 1);
+          const alt = sim.world.bldgs.filter(h => h.kind === 'house' && h !== b && h !== p.home && load.get(h.id) && load.get(h.id) + res.length <= 8).sort((x, y) => load.get(x.id) - load.get(y.id) || x.id - y.id)[0];
+          if (alt) spot = { b: alt, unit: null };
+        }
+        if (spot) { moveHousehold(sim, res, spot.b, spot.unit); chron(sim, `${payer.name}'s family is evicted from ${b.name || 'a house'}.`); b.arrears = 0; }
+      }
     }
   }
 }
