@@ -15,7 +15,7 @@ ok(cafes.every(c => s.biz[c.id].avg > 40), `cafes trade (${cafes.map(c => Math.r
 ok(s.biz[shops.find(b => b.kind === 'diner').id].avg > 100 && s.biz[shops.find(b => b.kind === 'bar').id].avg > 20, 'the diner and bar trade');
 
 // ---- buying ----
-const [a, b2, c] = cafes, d = shops.find(x => x.kind === 'diner'); p.money = 100;
+const [a, b2] = cafes, c = cafes[2] || shops.find(x => x.kind === 'bakery' || x.kind === 'hardware'), d = shops.find(x => x.kind === 'diner'); p.money = 100;
 ok(!bizAction(s, 'buy', a.id).ok && /costs/.test(bizAction(s, 'buy', a.id).text), 'too poor to buy');
 ok(!bizAction(s, 'buy', s.world.bldgs.find(x => x.kind === 'hall').id).ok && !bizAction(s, 'invest', a.id).ok && !bizAction(s, 'price', a.id, 1).ok, 'the town hall, and shops you do not own, cannot be run');
 p.money = 30000; const price = bizPrice(s, a); ok(bizAction(s, 'buy', a.id).ok && p.money === 30000 - price && s.biz[a.id].owner === p.id, `buy a cafe for $${price}`);

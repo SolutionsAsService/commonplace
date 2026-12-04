@@ -1,4 +1,5 @@
 import { makeCouple, cheat } from './romance.js';
+import { fileCase, whenText } from './court.js';
 import { rel, clamp, remember, log, nm, first, bname, bld, onShift, hourOf, factText, roomOf } from './state.js';
 
 // ---------- facts and knowledge ----------
@@ -261,10 +262,13 @@ export function arrest(sim, off, s, c) {
   log(sim, 'arrest', `${s.name} was taken in over the ${bname(sim, f.place)} theft${guilty ? '' : ' (they did not do it)'}.`, [s.id], s.isPlayer || nearPlayer(sim, s));
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over the ${bname(sim, f.place)} theft. A witness named you. Fine: $40.` });
   s.wrongful = !guilty;
+  const wit = sim.npcs.filter(o => o !== s && o.know[f.id] && o.know[f.id].direct && o.know[f.id].suspect === s.id && o.alive !== false).map(o => o.id);
+  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}`, def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
+  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Your hearing is set for ${whenText(hc.t)} at the courthouse. Plead or fight it from the City tab.` });
 }
 export function release(sim, s) {
   s.arrested = 0; s.in = null; const pd = sim.world.bldgs.find(b => b.kind === 'police'); s.x = s.px = pd.front.x; s.y = s.py = pd.front.y; s.st = 'idle'; s.act = 'idle';
-  if (s.wrongful) { const f = newFact(sim, { kind: 'cleared', subjects: [s.id], place: null, sev: 1, public: true }); learn(sim, s, f, 1, null, { direct: true }); s.wrongful = false; log(sim, 'cleared', `${s.name} was released with no charge.`, [s.id], nearPlayer(sim, s)); }
+  if (s.wrongful) { const f = newFact(sim, { kind: 'cleared', subjects: [s.id], place: null, sev: 1, public: true }); learn(sim, s, f, 1, null, { direct: true }); s.wrongful = false; log(sim, 'cleared', `${s.name} was released on bail to await a hearing.`, [s.id], nearPlayer(sim, s)); }
 }
 
 // ---------- the Ledger ----------

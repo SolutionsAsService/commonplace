@@ -28,7 +28,7 @@ const BY_THEME = {
   desert: [['drought', 'The Long Dry', y => `In ${y} the canal ran thin for two summers. Water rights became the only subject at the town hall.`, ['hall']], ['rail', 'The Railway Comes', y => `The railway reached the water stop in ${y} and the well became a market.`, ['market']]],
   industrial: [['strike', 'The Foundry Strike', y => `A strike in ${y} lasted nine weeks. The mill kept its doors shut and the diner fed the picket for free.`, ['mill', 'diner']], ['smog', 'The Grey Winter', y => `A windless winter in ${y} sat soot on the whole town. Chimney rules followed.`, ['clinic']]],
 };
-const BUILT = { hall: [0, 14], mill: [8, 30], school: [14, 45], clinic: [40, 90], police: [50, 110], bar: [10, 80], diner: [30, 100], books: [20, 100], market: [25, 90], ledger: [30, 100], cafe: [70, 160], bakery: [10, 90], hardware: [10, 80], shelter: [140, 170], tower: [150, 185], hotel: [100, 170], bank: [20, 120], apts: [90, 175] };
+const BUILT = { hall: [0, 14], court: [20, 110], mill: [8, 30], school: [14, 45], clinic: [40, 90], police: [50, 110], bar: [10, 80], diner: [30, 100], books: [20, 100], market: [25, 90], ledger: [30, 100], cafe: [70, 160], bakery: [10, 90], hardware: [10, 80], shelter: [140, 170], tower: [150, 185], hotel: [100, 170], bank: [20, 120], apts: [90, 175] };
 
 export function genHistory(sim) {
   const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;

@@ -19,7 +19,7 @@ const SPEC = {
   school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
   books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
   market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
-  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] },
+  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] }, court: { w: [4, 5], d: [3, 4], f: [2, 2] },
   cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
 };
 const REQ = [   // big footprints first so they find a lot
@@ -113,7 +113,7 @@ export function build(seed, sizeKey, theme = 'river') {
   }
   const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
   const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
-  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']]]);
+  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']], ['court', ['founders', 'downtown']]]);
   const reqAll = S.tall ? reqBase.concat([['tower', ['core']], ['tower', ['core']], ['tower', ['core']], ['hotel', ['core', 'downtown']], ['bank', ['core', 'downtown']], ['bank', ['downtown', 'core']]]) : reqBase;
   if (S.tall) { SPEC.apts.f = [6, 10]; }
   for (const [kind, zs] of reqAll) {
@@ -140,7 +140,7 @@ export function build(seed, sizeKey, theme = 'river') {
       const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
         door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d }, side: 'S',
         wall: tintWall(rng.pick(z.wall), TH), wall2: tintWall(rng.pick(z.wall), TH), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
-        roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
+        roof: o.k === 'court' ? 'cornice' : o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
       if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
       if (b.zone === 'downtown' && (b.kind === 'cafe' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'apts')) b.floors = Math.max(b.floors, rng.int(1, 3));
       bldgs.push(b); x += o.w + base + (free - base * gaps > 1 ? 1 : 0);

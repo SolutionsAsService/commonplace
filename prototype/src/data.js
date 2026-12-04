@@ -39,6 +39,7 @@ export const KINDS = {
   tower:   { title: 'Office Tower', hours: [8, 19], days: [1,2,3,4,5], sign: null },
   hotel:   { title: 'Grand Hotel', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: null, price: 60 },
   bank:    { title: 'First Bank', hours: [9, 17], days: [1,2,3,4,5], sign: null },
+  court:   { title: 'Maplewood Courthouse', hours: [9, 17], days: [1,2,3,4,5], sign: 'COURTHOUSE' },
   shelter: { title: 'Animal Shelter', hours: [9, 17], days: [1,2,3,4,5,6], sign: 'SHELTER' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
@@ -56,6 +57,7 @@ export const JOBS = {
   tower:  [['Analyst',14],['Analyst',14],['Analyst',14],['Accountant',13],['Accountant',13],['Receptionist',10],['Receptionist',10],['Manager',22]],
   hotel:  [['Concierge',10],['Housekeeper',7],['Housekeeper',7],['Housekeeper',7],['Manager',15]],
   bank:   [['Teller',11],['Teller',11],['Loan officer',17],['Manager',24]],
+  court:  [['Judge',20],['Clerk',9],['Bailiff',10]],
   shelter: [['Keeper',7],['Vet tech',9]],
   cafe:   [['Owner',8],['Barista',5]],
   bakery: [['Baker',7],['Assistant',5]],

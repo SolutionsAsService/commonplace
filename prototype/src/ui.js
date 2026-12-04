@@ -9,6 +9,7 @@ import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
 import { treeOf } from './family.js';
+import { courtBuilding, judgeOf, myHearing, whenText, CLAIMS, FILING_FEE, LAWYER_FEE } from './court.js';
 import { OWNABLE, HOURS, RENTS, ownedBy, housesOf, bizPrice, investCost, dailyProfit, staffOf, hoursOf, creditLimit, housePrice } from './business.js';
 import { freeHomes } from './dynasty.js';
 import { KEY, slotsOf } from './career.js';
@@ -55,8 +56,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court]'); if (!t) return;
       const d = t.dataset;
+      if (d.court) { const [what, id] = d.court.split(':'), r = this.g.exec({ k: 'court', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
         const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
@@ -119,7 +121,7 @@ export class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
     if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
@@ -259,6 +261,7 @@ export class UI {
         h += leads.length ? leads.map(f => btn('verb', '', '📣', 'Tell: ' + short(factText(sim, f)), `data-verb="gossip" data-tid="${sel.id}" data-arg="${f.id}"`)).join('') : '<p class="hint">You have no leads to share yet.</p>';
         const asks = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public).slice(-4);
         h += asks.map(f => btn('verb', '', '🔍', 'Ask: ' + short(factText(sim, f)), `data-verb="ask" data-tid="${sel.id}" data-arg="${f.id}"`)).join('');
+        if (sel.age >= 18 && sel !== p) h += CLAIMS.map(v => btn('verb', '', '⚖', `Take to court for $${v}`, `data-court="sue:${sel.id}" data-n="${v}"`, false, '$' + FILING_FEE)).join('');
         if (sel.name === 'Walt Brennan') h += `<button class="act" data-tab="career">📰 Pitch a story</button>`;
       }
       h += `<button class="act" data-cmd="select">✕ Deselect</button>`;
@@ -447,10 +450,26 @@ export class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
+    h += this.courtBlock();
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
     for (const [id, z] of Object.entries(ZONES)) { const bs = sim.world.bldgs.filter(b => b.zone === id), res = sim.npcs.filter(n => n.home.zone === id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:linear-gradient(${z.a} 50%,${z.b} 50%)"></span><span><b>${z.name}</b><small>${bs.length} buildings · ${res} residents</small></span></div>`; }
     return h;
+  }
+  courtBlock() {
+    const sim = this.sim, p = sim.player, ct = courtBuilding(sim), dk = sim.docket || []; if (!ct) return '';
+    const judge = judgeOf(sim), here = p.in === ct.id, mine = dk.filter(c => c.status === 'pending' && (c.def === p.id || c.plaintiff === p.id));
+    let h = `<div class="sec">${esc(ct.name || ct.title)}</div><div class="kv"><span>On the bench</span><b>${judge ? esc(judge.name) : 'nobody'}</b></div><div class="kv"><span>Cases heard</span><b>${dk.filter(c => c.status === 'decided').length}</b></div>`;
+    for (const c of mine) {
+      const crim = c.kind === 'criminal' && c.def === p.id;
+      h += `<div class="lead"><p><b>${esc(c.title)}</b> <small>${c.kind === 'criminal' ? 'charged' : 'claim $' + c.claim} · ${whenText(c.t)}</small></p>` +
+        (crim ? `<div class="btns"><button class="btn ${c.plea === 'guilty' ? '' : 'dim'}" data-court="plea:${c.id}" data-n="0">Plead guilty</button><button class="btn ${c.plea === 'fight' ? '' : 'dim'}" data-court="plea:${c.id}" data-n="1">Fight it</button></div>` : '') +
+        `<div class="btns"><button class="btn dim" data-court="lawyer:${c.id}" ${c.lawyer || p.money < LAWYER_FEE ? 'disabled' : ''}>${c.lawyer ? 'Lawyer hired' : 'Hire a lawyer $' + LAWYER_FEE}</button>${c.kind === 'smallclaims' ? `<button class="btn dim" data-court="withdraw:${c.id}">Withdraw</button>` : ''}</div><p class="hint">${here ? 'You are at the courthouse.' : 'Be at the courthouse when it is called, or the judge decides without you.'}</p></div>`;
+    }
+    const up = dk.filter(c => c.status === 'pending' && !mine.includes(c)).slice(0, 4), done = dk.filter(c => c.status === 'decided').slice(-5).reverse();
+    if (up.length) h += '<div class="sec">On the docket</div>' + up.map(c => `<div class="ev"><time>${whenText(c.t)}</time>${esc(c.title)}${c.ground ? ' (' + esc(c.ground) + ')' : ''}</div>`).join('');
+    if (done.length) h += '<div class="sec">Recent verdicts</div>' + done.map(c => `<div class="ev"><time>${esc(c.kind)}</time>${esc(c.title)}: ${esc(c.text || c.verdict || '')}</div>`).join('');
+    return h + '<p class="hint">Hearings are public. Go to the courthouse to watch: the parties, witnesses and family come in, and the verdict is in the next Ledger. To sue someone, open their page, More, Take to court.</p>';
   }
   historyBlock() {
     const sim = this.sim, H = sim.history, p = sim.player, hall = sim.world.bldgs.find(b => b.kind === 'hall'), here = hall && p.in === hall.id, th = WTHEMES[sim.theme || 'river'];

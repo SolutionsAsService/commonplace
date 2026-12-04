@@ -3,6 +3,7 @@ import { dailyJobs } from './career.js';
 import { dailyRomance } from './romance.js';
 import { familyDaily, childrenOf, siblingsOf, grandchildrenOf, die } from './family.js';
 import { runMods } from './mods.js';
+import { recordEstate, courtDaily, courtResolve, myHearing, whenText } from './court.js';
 import { bizRoll, handOnBusinesses, settleDebt, landlordDaily } from './business.js';
 
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
@@ -107,7 +108,7 @@ function estate(sim, old, heir) {
     if (sim.rng.next() < odds) {
       const fee = Math.round(Math.min(gift, money * 0.08)), settle = Math.round(Math.min(gift - fee, money * 0.15)); gift -= fee + settle; paid[n.id] = got + settle;
       const r = rel(n, heir), q = rel(heir, n); r.aff = Math.max(-100, r.aff - 30); q.aff = Math.max(-100, q.aff - 30); r.trust = Math.max(0, r.trust - 25);
-      notes.push(`${n.name} contests the will; fees $${fee}, settles for $${settle}.`); chron(sim, `${n.name} contests ${old.name}'s will and wins $${settle} after $${fee} in fees.`);
+      notes.push(`${n.name} contests the will; fees $${fee}, settles for $${settle}.`); recordEstate(sim, { dead: old.name, heir: heir.id, kin: n.id, kinName: n.name, fee, settle }); chron(sim, `${n.name} contests ${old.name}'s will and wins $${settle} after $${fee} in fees.`);
     } else { const r = rel(n, heir); r.aff = Math.max(-100, r.aff - 8); notes.push(`${n.name} is bitter but lets it lie.`); }
   }
   for (const [k, v] of Object.entries(paid)) { const n = sim.byId[k]; if (n) n.money = (n.money || 0) + v; }
@@ -147,6 +148,7 @@ export function succeed(sim, id, retire = false) {
 export function skipTime(sim, days) {
   days = Math.max(1, Math.min(3650 * 3, Math.round(days)));
   const p = sim.player, c0 = (sim.chronicle || []).length, s0 = { ...sim.stats }, pop0 = sim.npcs.length, p0 = { money: p.money, age: p.age };
+  const hr = myHearing(sim, days * DAY); if (hr) return { ok: false, text: `You have a hearing on ${whenText(hr.t)}. Attend it first.` };
   let day = dayOf(sim.t), done = 0;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
@@ -155,7 +157,7 @@ export function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    landlordDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;

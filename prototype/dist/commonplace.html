@@ -323,6 +323,7 @@ const KINDS = {
   tower:   { title: 'Office Tower', hours: [8, 19], days: [1,2,3,4,5], sign: null },
   hotel:   { title: 'Grand Hotel', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: null, price: 60 },
   bank:    { title: 'First Bank', hours: [9, 17], days: [1,2,3,4,5], sign: null },
+  court:   { title: 'Maplewood Courthouse', hours: [9, 17], days: [1,2,3,4,5], sign: 'COURTHOUSE' },
   shelter: { title: 'Animal Shelter', hours: [9, 17], days: [1,2,3,4,5,6], sign: 'SHELTER' },
   light:   { title: 'Maple Point Lighthouse', decor: true },
 };
@@ -340,6 +341,7 @@ const JOBS = {
   tower:  [['Analyst',14],['Analyst',14],['Analyst',14],['Accountant',13],['Accountant',13],['Receptionist',10],['Receptionist',10],['Manager',22]],
   hotel:  [['Concierge',10],['Housekeeper',7],['Housekeeper',7],['Housekeeper',7],['Manager',15]],
   bank:   [['Teller',11],['Teller',11],['Loan officer',17],['Manager',24]],
+  court:  [['Judge',20],['Clerk',9],['Bailiff',10]],
   shelter: [['Keeper',7],['Vet tech',9]],
   cafe:   [['Owner',8],['Barista',5]],
   bakery: [['Baker',7],['Assistant',5]],
@@ -521,7 +523,7 @@ const SPEC = {
   school: { w: [5, 6], d: [4, 5], f: [2, 2] }, clinic: { w: [4, 5], d: [3, 4], f: [2, 2] }, police: { w: [4, 4], d: [3, 4], f: [2, 2] },
   books: { w: [3, 3], d: [3, 4], f: [2, 2] }, diner: { w: [3, 4], d: [3, 4], f: [1, 1] }, ledger: { w: [3, 3], d: [3, 4], f: [3, 3] },
   market: { w: [4, 4], d: [3, 4], f: [1, 1] }, bar: { w: [3, 4], d: [3, 4], f: [2, 2] }, mill: { w: [5, 6], d: [4, 5], f: [3, 3] },
-  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] },
+  tower: { w: [4, 6], d: [4, 5], f: [10, 28] }, hotel: { w: [5, 6], d: [4, 5], f: [8, 14] }, bank: { w: [4, 5], d: [4, 4], f: [4, 6] }, shelter: { w: [3, 4], d: [3, 4], f: [1, 1] }, court: { w: [4, 5], d: [3, 4], f: [2, 2] },
   cafe: { w: [3, 3], d: [3, 3], f: [1, 2] }, bakery: { w: [3, 3], d: [3, 3], f: [1, 2] }, hardware: { w: [4, 4], d: [3, 4], f: [1, 1] },
 };
 const REQ = [   // big footprints first so they find a lot
@@ -615,7 +617,7 @@ function build(seed, sizeKey, theme = 'river') {
   }
   const capOf = r => r.x1 - r.x0 + 1, left = r => capOf(r) - r.used;
   const fitsRow = (r, k) => r.d >= SPEC[k].d[0] && left(r) >= SPEC[k].w[0];
-  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']]]);
+  const reqBase = sizeKey === 'hamlet' ? REQ : REQ.concat([['shelter', ['oldtown', 'larkspur']], ['court', ['founders', 'downtown']]]);
   const reqAll = S.tall ? reqBase.concat([['tower', ['core']], ['tower', ['core']], ['tower', ['core']], ['hotel', ['core', 'downtown']], ['bank', ['core', 'downtown']], ['bank', ['downtown', 'core']]]) : reqBase;
   if (S.tall) { SPEC.apts.f = [6, 10]; }
   for (const [kind, zs] of reqAll) {
@@ -642,7 +644,7 @@ function build(seed, sizeKey, theme = 'river') {
       const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
         door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d }, side: 'S',
         wall: tintWall(rng.pick(z.wall), TH), wall2: tintWall(rng.pick(z.wall), TH), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
-        roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
+        roof: o.k === 'court' ? 'cornice' : o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
       if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
       if (b.zone === 'downtown' && (b.kind === 'cafe' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'apts')) b.floors = Math.max(b.floors, rng.int(1, 3));
       bldgs.push(b); x += o.w + base + (free - base * gaps > 1 ? 1 : 0);
@@ -1054,6 +1056,7 @@ function factText(sim, f) {
     case 'stake': return `Mayor ${s[0]} holds a stake in Mill Works while voting on its permit`;
     case 'debt': return `${s[0]} owes a lot of money to a gambling ring`;
     case 'argument': return `${s[0]} and ${s[1]} had a shouting match at ${place}`;
+    case 'verdict': return f.headline || `${s[0]} was before the court`;
     case 'arrest': return `${s[0]} was taken in over the ${place} theft`;
     case 'story': return f.headline || `Ledger story about ${s[0]}`;
     case 'cleared': return `${s[0]} was released with no charge`;
@@ -1080,6 +1083,7 @@ const SETS = {
   school: [F('board', 2, 0, 5, 1, 2), F('desk', 1, 2, 1, 1, .6), F('desk', 3, 2, 1, 1, .6), F('desk', 5, 2, 1, 1, .6), F('desk', 1, 4, 1, 1, .6), F('desk', 3, 4, 1, 1, .6), F('desk', 5, 4, 1, 1, .6), F('desk', 7, 3, 2, 1, .8)],
   mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4)],
 };
+SETS.court = [F('desk', 3, 0, 3, 1, 1.2), F('flag', 1, 0, 1, 1, 2.4), F('flag', 7, 0, 1, 1, 2.4), F('desk', 1, 2, 2, 1, .8), F('desk', 6, 2, 2, 1, .8), F('rug', 3, 2, 3, 2, 0, '#6e2b3a'), F('bench', 1, 5, 3, 1, .6), F('bench', 5, 5, 3, 1, .6), F('cabinet', 8, 2, 1, 2, 1.3)];
 SETS.apts = SETS.home; SETS.house = SETS.home; SETS.shelter = SETS.clinic; SETS.tower = SETS.ledger; SETS.hotel = SETS.hall; SETS.bank = SETS.hall; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
 
 const cache = {};
@@ -1278,6 +1282,7 @@ function genPeople(sim) {
 }
 
 // ---- social.js ----
+
 
 
 // ---------- facts and knowledge ----------
@@ -1540,10 +1545,13 @@ function arrest(sim, off, s, c) {
   log(sim, 'arrest', `${s.name} was taken in over the ${bname(sim, f.place)} theft${guilty ? '' : ' (they did not do it)'}.`, [s.id], s.isPlayer || nearPlayer(sim, s));
   if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over the ${bname(sim, f.place)} theft. A witness named you. Fine: $40.` });
   s.wrongful = !guilty;
+  const wit = sim.npcs.filter(o => o !== s && o.know[f.id] && o.know[f.id].direct && o.know[f.id].suspect === s.id && o.alive !== false).map(o => o.id);
+  const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}`, def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });
+  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Your hearing is set for ${whenText(hc.t)} at the courthouse. Plead or fight it from the City tab.` });
 }
 function release(sim, s) {
   s.arrested = 0; s.in = null; const pd = sim.world.bldgs.find(b => b.kind === 'police'); s.x = s.px = pd.front.x; s.y = s.py = pd.front.y; s.st = 'idle'; s.act = 'idle';
-  if (s.wrongful) { const f = newFact(sim, { kind: 'cleared', subjects: [s.id], place: null, sev: 1, public: true }); learn(sim, s, f, 1, null, { direct: true }); s.wrongful = false; log(sim, 'cleared', `${s.name} was released with no charge.`, [s.id], nearPlayer(sim, s)); }
+  if (s.wrongful) { const f = newFact(sim, { kind: 'cleared', subjects: [s.id], place: null, sev: 1, public: true }); learn(sim, s, f, 1, null, { direct: true }); s.wrongful = false; log(sim, 'cleared', `${s.name} was released on bail to await a hearing.`, [s.id], nearPlayer(sim, s)); }
 }
 
 // ---------- the Ledger ----------
@@ -2203,7 +2211,161 @@ function handOnBusinesses(sim, from, to) {
 }
 function settleDebt(old) { const pay = Math.min(old.money, old.debt || 0); if (pay > 0) { old.money -= pay; old.debt -= pay; } }
 
+// ---- court.js ----
+// The courthouse: criminal trials after arrests, civil disputes between townspeople, small claims the player can file,
+// and estate contests. Hearings are held in person: parties, witnesses and the gallery walk to the courthouse,
+// the judge decides on the evidence, and the verdict becomes a public fact the town talks about.
+
+
+const courtBuilding = sim => sim.world.bldgs.find(b => b.kind === 'court') || sim.world.bldgs.find(b => b.kind === 'hall');
+const judgeOf = sim => sim.npcs.find(n => n.job && n.job.role === 'Judge' && n.alive !== false) || sim.npcs.find(n => n.job && n.job.role === 'Mayor' && n.alive !== false);
+const FILING_FEE = 30, LAWYER_FEE = 150, CLAIMS = [100, 300, 600];
+const docket = sim => (sim.docket = sim.docket || []);
+const sur = n => (n ? n.name.split(' ').slice(1).join(' ') || n.name : 'the town');
+const when = t => new Date(Date.UTC(2026, 9, 13 + dayOf(t))).toISOString().slice(5, 10) + ' ' + String(Math.floor(hourOf(t))).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const whenText = when;
+
+// the next free hearing slot: a weekday, from 10:00, forty minutes apart
+function nextSlot(sim, minDays = 1) {
+  let d = dayOf(sim.t) + minDays;
+  for (;;) {
+    if (dowOf(d * DAY) >= 1 && dowOf(d * DAY) <= 5) {
+      const taken = docket(sim).filter(c => c.status === 'pending' && dayOf(c.t) === d).length;
+      if (taken < 8) return d * DAY + 10 * 60 + taken * 40;
+    }
+    d++;
+  }
+}
+
+function fileCase(sim, o) {
+  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
+    filed: sim.t, t: o.t ?? nextSlot(sim, o.minDays ?? 1), status: o.status || 'pending', plea: null, lawyer: false, summoned: false, verdict: null, text: o.text || '', gallery: [] };
+  docket(sim).push(c); return c;
+}
+
+// An estate contest was settled at the reading of the will: kept on the docket as a decided case.
+function recordEstate(sim, o) {
+  const c = fileCase(sim, { kind: 'estate', title: `Estate of ${o.dead}`, def: o.heir, plaintiff: o.kin, claim: o.settle, status: 'decided', t: sim.t, minDays: 0 });
+  c.verdict = 'settled'; c.text = `${o.kinName} contested the will: fees $${o.fee}, settlement $${o.settle}.`; c.decided = sim.t; return c;
+}
+
+// ---- each day ----
+function courtDaily(sim, day) {
+  const rng = sim.rng, adults = sim.npcs.filter(n => n.age >= 18 && n.alive !== false && !n.isPlayer && !n.arrested);
+  if (adults.length < 6 || !rng.chance(0.16)) return;
+  const busy = new Set(docket(sim).filter(c => c.status === 'pending').flatMap(c => [c.def, c.plaintiff]));
+  const start = rng.int(0, adults.length - 1);
+  for (let i = 0; i < adults.length; i++) {
+    const a = adults[(start + i) % adults.length]; if (busy.has(a.id)) continue;
+    let pick = null, low = -5;
+    for (const k in a.rel) { const r = a.rel[k], b = sim.byId[k]; if (r.aff < low && b && !b.isPlayer && b.age >= 18 && b.alive !== false && !busy.has(b.id)) { low = r.aff; pick = b; } }
+    if (!pick) continue;
+    const claim = rng.pick([80, 120, 200, 350]), why = rng.pick(['a fence and a boundary', 'a broken promise over a repair', 'a debt after a falling-out', 'noise and a ruined garden', 'a spoiled rumour']);
+    fileCase(sim, { kind: 'civil', title: `${sur(a)} v. ${sur(pick)}`, plaintiff: a.id, def: pick.id, claim, ground: why, ev: clamp(0.3 + (a.tr.consc - pick.tr.consc) * 0.4, 0.05, 0.9) });
+    return;
+  }
+}
+
+// ---- hearings ----
+function courtTick(sim) {
+  const ct = courtBuilding(sim); if (!ct) return;
+  for (const c of docket(sim)) {
+    if (c.status !== 'pending') continue;
+    if (!c.summoned && sim.t >= c.t - 90) summon(sim, c, ct);
+    if (sim.t >= c.t) hearCase(sim, c, ct);
+  }
+}
+// time skipped or a hearing missed: decide everything due now without anyone walking
+function courtResolve(sim) { const ct = courtBuilding(sim); if (ct) for (const c of docket(sim)) if (c.status === 'pending' && sim.t >= c.t) hearCase(sim, c, ct); }
+
+function summon(sim, c, ct) {
+  c.summoned = true;
+  const ids = [c.def, c.plaintiff, ...c.witnesses, c.officer].filter(i => i != null);
+  const def = sim.byId[c.def]; if (def && def.hh) for (const m of def.hh) if (m !== def && m.age >= 18 && m.alive !== false && c.gallery.length < 2 && sim.rng.chance(0.5)) { c.gallery.push(m.id); ids.push(m.id); }
+  for (const id of ids) {
+    const n = sim.byId[id]; if (!n || n.alive === false) continue;
+    if (n.isPlayer) { if (id === c.def || id === c.plaintiff) sim.alerts.push({ kind: 'hearing', title: 'A hearing today', text: `${c.title} is heard at ${when(c.t)} at ${ct.name || ct.title}. Be there, or the judge will decide without you.` }); continue; }
+    if (n.arrested || n.job && sim.world.bldgs[n.job.bid] === ct) continue;
+    n.plan = [{ k: 'goto', bid: ct.id, act: 'chat', until: c.t + 70, label: 'At the courthouse', force: true }]; n.pi = 0; n.st = 'idle'; n.startNow = true;
+  }
+  log(sim, 'court', `${c.title} is called at the courthouse at ${when(c.t)}.`, ids.slice(0, 2), false);
+}
+
+const surname = n => sur(n);
+function hearCase(sim, c, ct) {
+  const rng = sim.rng, def = sim.byId[c.def], pl = sim.byId[c.plaintiff], judge = judgeOf(sim), here = n => !!n && n.in === ct.id;
+  c.status = 'decided'; c.decided = sim.t; c.judge = judge ? judge.id : null; sim.stats.trials = (sim.stats.trials || 0) + 1;
+  const seated = c.witnesses.filter(i => here(sim.byId[i])).length, absent = def && def.isPlayer && !here(def), bench = judge ? `Judge ${surname(judge)}` : 'The bench';
+  let text = '', convicted = false;
+  if (c.kind === 'criminal') {
+    const ev = Math.min(1, c.ev); let p = c.truth ? 0.62 + 0.18 * ev : 0.12 + 0.35 * ev; p += seated * 0.05;
+    p -= c.lawyer ? 0.18 : 0.06; if (c.plea === 'guilty') p = 1; if (absent) p = 0.95;
+    convicted = rng.chance(clamp(p, 0.03, 0.99));
+    if (convicted && def) {
+      const rec = def.record || 0; def.record = rec + 1;
+      const jail = rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
+      if (jail) { const days = rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
+      else { const pay = Math.min(fine, Math.max(0, Math.round(def.money))); def.money -= pay; c.sentence = `a fine of $${pay}`; }
+      if (def.job) def.job.perf = Math.max(0, def.job.perf - 25);
+      remember(sim, def, { kind: 'convicted', with: c.judge, place: ct.id, val: -0.9, sig: 1, text: c.truth ? 'Convicted at trial' : 'Convicted of something I did not do' });
+      text = `${bench} finds ${def.name} guilty${c.plea === 'guilty' ? ' on a plea' : absent ? ' in absence' : ''}: ${c.sentence}.`; if (!c.truth) c.wrongful = true;
+    } else {
+      if (def) { remember(sim, def, { kind: 'acquitted', with: c.judge, place: ct.id, val: c.truth ? 0.3 : 0.6, sig: 0.8, text: 'Found not guilty' }); def.wrongful = false; }
+      text = `${bench} finds ${def ? def.name : 'the accused'} not guilty${c.truth ? ' (the evidence fell short)' : ''}.`; if (c.truth) c.walked = true;
+    }
+    c.verdict = convicted ? 'guilty' : 'not guilty';
+  } else if (c.kind === 'civil' || c.kind === 'smallclaims') {
+    let p = 0.3 + c.ev * 0.5 + seated * 0.04 + (c.lawyer ? 0.15 : 0); if (def && def.isPlayer && absent) p = 0.95; if (pl && pl.isPlayer && !here(pl)) p = 0.05;
+    const win = rng.chance(clamp(p, 0.04, 0.95)); c.verdict = win ? 'for the plaintiff' : 'for the defendant';
+    if (win && def && pl) { const pay = Math.min(c.claim, Math.max(0, Math.round(def.money))); def.money -= pay; pl.money += pay; c.paid = pay; text = `${bench} finds for ${pl.name}: ${def.name} pays $${pay}${pay < c.claim ? ' (all they have)' : ''}.`; }
+    else text = `${bench} finds for ${def ? def.name : 'the defendant'}; ${pl ? first(pl.name) : 'the plaintiff'} recovers nothing.`;
+    if (pl && pl.isPlayer && !win) pl.money = Math.max(-1000, pl.money - 20);
+    if (def && pl) for (const [a, b] of [[def, pl], [pl, def]]) { const r = rel(a, b); r.aff = Math.max(-100, r.aff - 12); r.trust = Math.max(0, r.trust - 8); }
+  }
+  c.text = text;
+  const f = newFact(sim, { kind: 'verdict', subjects: [c.def ?? c.plaintiff].filter(x => x != null), place: ct.id, sev: c.kind === 'criminal' ? 2 : 1, public: true, truth: !c.wrongful, headline: text });
+  for (const id of [c.def, c.plaintiff, c.judge, ...c.witnesses, ...c.gallery]) { const n = sim.byId[id]; if (n && n.alive !== false) learn(sim, n, f, 0.95, null, { direct: here(n) || n.isPlayer }); }
+  const near = [def, pl].some(n => n && n.isPlayer) || sim.player.in === ct.id;
+  log(sim, 'court', `${c.title}: ${text}`, [c.def, c.plaintiff].filter(x => x != null), near);
+  if (def && def.isPlayer || pl && pl.isPlayer) sim.alerts.push({ kind: 'verdict', title: 'The verdict', text });
+  if (c.kind === 'criminal' && convicted) chron(sim, `${def.name} is convicted at the courthouse.`);
+  if (c.wrongful) chron(sim, `${def.name} is convicted of a theft they did not commit.`);
+}
+
+// ---- the player's side ----
+function courtAction(sim, what, id, n) {
+  const p = sim.player, c = docket(sim)[+id];
+  if (what === 'sue') {
+    const d = sim.byId[+id], claim = +n; if (!CLAIMS.includes(claim)) return { ok: false, text: 'Choose a claim.' };
+    if (!d || d === p || d.alive === false || d.age < 18) return { ok: false, text: 'You cannot sue them.' };
+    if (p.arrested) return { ok: false, text: 'Not from a cell.' };
+    if (docket(sim).some(x => x.status === 'pending' && x.plaintiff === p.id)) return { ok: false, text: 'You already have a claim waiting to be heard.' };
+    if (p.money < FILING_FEE) return { ok: false, text: `Filing costs $${FILING_FEE}.` };
+    let ev = 0.1, ground = 'a grievance with little to show for it';
+    for (const fid in p.know) { const f = sim.facts[fid], k = p.know[fid]; if (f && f.kind === 'theft' && f.subjects[0] === d.id && !f.distorted) { const s = k.direct ? 0.55 : 0.35; if (s > ev) { ev = s; ground = `a theft at ${sim.world.bldgs[f.place].name || sim.world.bldgs[f.place].title}`; } } }
+    if (ev < 0.3) { const r = rel(p, d, false); if (r && r.aff < -20) { ev = 0.25; ground = 'a falling-out and a debt'; } }
+    p.money -= FILING_FEE; const k = fileCase(sim, { kind: 'smallclaims', title: `${sur(p)} v. ${sur(d)}`, plaintiff: p.id, def: d.id, claim, ground, ev });
+    return { ok: true, text: `Filed: ${k.title} for $${claim}, heard ${when(k.t)}. The grounds are ${ground}.` };
+  }
+  if (!c || c.status !== 'pending') return { ok: false, text: 'That case is not waiting.' };
+  if (what === 'plea') {
+    if (c.def !== p.id || c.kind !== 'criminal') return { ok: false, text: 'Only the accused can plead.' };
+    if (n === 0) { c.plea = 'guilty'; return { ok: true, text: 'You will plead guilty: a lighter fine, no trial.' }; }
+    c.plea = 'fight'; return { ok: true, text: 'You will contest the charge.' };
+  }
+  if (what === 'lawyer') {
+    if (c.lawyer) return { ok: false, text: 'You already have a lawyer.' }; if (c.def !== p.id && c.plaintiff !== p.id) return { ok: false, text: 'It is not your case.' };
+    if (p.money < LAWYER_FEE) return { ok: false, text: `A lawyer costs $${LAWYER_FEE}.` };
+    p.money -= LAWYER_FEE; c.lawyer = true; return { ok: true, text: 'A lawyer will speak for you.' };
+  }
+  if (what === 'withdraw') { if (c.plaintiff !== p.id || c.kind !== 'smallclaims') return { ok: false, text: 'You can only withdraw your own claim.' }; c.status = 'decided'; c.verdict = 'withdrawn'; c.text = 'You withdrew the claim.'; c.decided = sim.t; p.money += Math.round(FILING_FEE / 2); return { ok: true, text: 'The claim is withdrawn; half the fee comes back.' }; }
+  return { ok: false, text: 'Unknown action.' };
+}
+
+function myHearing(sim, within = 1e9) { const p = sim.player; return docket(sim).filter(c => c.status === 'pending' && (c.def === p.id || c.plaintiff === p.id) && c.t - sim.t <= within).sort((a, b) => a.t - b.t)[0] || null; }
+
 // ---- dynasty.js ----
+
 
 
 
@@ -2312,7 +2474,7 @@ function estate(sim, old, heir) {
     if (sim.rng.next() < odds) {
       const fee = Math.round(Math.min(gift, money * 0.08)), settle = Math.round(Math.min(gift - fee, money * 0.15)); gift -= fee + settle; paid[n.id] = got + settle;
       const r = rel(n, heir), q = rel(heir, n); r.aff = Math.max(-100, r.aff - 30); q.aff = Math.max(-100, q.aff - 30); r.trust = Math.max(0, r.trust - 25);
-      notes.push(`${n.name} contests the will; fees $${fee}, settles for $${settle}.`); chron(sim, `${n.name} contests ${old.name}'s will and wins $${settle} after $${fee} in fees.`);
+      notes.push(`${n.name} contests the will; fees $${fee}, settles for $${settle}.`); recordEstate(sim, { dead: old.name, heir: heir.id, kin: n.id, kinName: n.name, fee, settle }); chron(sim, `${n.name} contests ${old.name}'s will and wins $${settle} after $${fee} in fees.`);
     } else { const r = rel(n, heir); r.aff = Math.max(-100, r.aff - 8); notes.push(`${n.name} is bitter but lets it lie.`); }
   }
   for (const [k, v] of Object.entries(paid)) { const n = sim.byId[k]; if (n) n.money = (n.money || 0) + v; }
@@ -2352,6 +2514,7 @@ function succeed(sim, id, retire = false) {
 function skipTime(sim, days) {
   days = Math.max(1, Math.min(3650 * 3, Math.round(days)));
   const p = sim.player, c0 = (sim.chronicle || []).length, s0 = { ...sim.stats }, pop0 = sim.npcs.length, p0 = { money: p.money, age: p.age };
+  const hr = myHearing(sim, days * DAY); if (hr) return { ok: false, text: `You have a hearing on ${whenText(hr.t)}. Attend it first.` };
   let day = dayOf(sim.t), done = 0;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
@@ -2360,7 +2523,7 @@ function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    landlordDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;
@@ -2520,7 +2683,7 @@ const BY_THEME = {
   desert: [['drought', 'The Long Dry', y => `In ${y} the canal ran thin for two summers. Water rights became the only subject at the town hall.`, ['hall']], ['rail', 'The Railway Comes', y => `The railway reached the water stop in ${y} and the well became a market.`, ['market']]],
   industrial: [['strike', 'The Foundry Strike', y => `A strike in ${y} lasted nine weeks. The mill kept its doors shut and the diner fed the picket for free.`, ['mill', 'diner']], ['smog', 'The Grey Winter', y => `A windless winter in ${y} sat soot on the whole town. Chimney rules followed.`, ['clinic']]],
 };
-const BUILT = { hall: [0, 14], mill: [8, 30], school: [14, 45], clinic: [40, 90], police: [50, 110], bar: [10, 80], diner: [30, 100], books: [20, 100], market: [25, 90], ledger: [30, 100], cafe: [70, 160], bakery: [10, 90], hardware: [10, 80], shelter: [140, 170], tower: [150, 185], hotel: [100, 170], bank: [20, 120], apts: [90, 175] };
+const BUILT = { hall: [0, 14], court: [20, 110], mill: [8, 30], school: [14, 45], clinic: [40, 90], police: [50, 110], bar: [10, 80], diner: [30, 100], books: [20, 100], market: [25, 90], ledger: [30, 100], cafe: [70, 160], bakery: [10, 90], hardware: [10, 80], shelter: [140, 170], tower: [150, 185], hotel: [100, 170], bank: [20, 120], apts: [90, 175] };
 
 function genHistory(sim) {
   const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;
@@ -2568,6 +2731,7 @@ function historyAction(sim, what) {
 }
 
 // ---- sim.js ----
+
 
 
 
@@ -2633,10 +2797,10 @@ function tick(sim) {
   }
   petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
-  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
+  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -4051,8 +4215,8 @@ function drawTreeStyled(ctx, view, tr) {
 
 
 const WH = 112; // wall height px
-const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
-const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
+const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
+const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], court: ['#a88a6a', '#96785a'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
 const ITEM = {
   bed: ['#a88ab8', '#7a5a8a'], nightstand: ['#a9684a', '#8a4b3a'], shelf: ['#7a4a32', '#5a3426'], sofa: ['#d06238', '#a04526'], table: ['#b8794e', '#8a5a3a'], kitchen: ['#d8d0c0', '#a8a090'], stool: ['#bb4d24', '#8a3a1c'], plant: ['#7b5a3a', '#5a3a2a'],
   lamp: ['#e0b24a', '#a08030'], record: ['#c9c0bc', '#7a727a'], counter: ['#c78a52', '#8a5a34'], booth: ['#ab554c', '#7a3a38'], grill: ['#9a9aa8', '#6a6a78'], neon: ['#2a1626', '#2a1626'],
@@ -4179,8 +4343,8 @@ function drawItem(ctx, view, it, env, wall) {
 
 // Look inside: the building as a dollhouse. Floors stacked, the two back walls of each storey, furniture, and the people who are in there right now.
 const FLOOR_H = 30, GROUND_H = 36;
-const WALLS = { diner: '#f4a878', books: '#e0b890', ledger: '#b8c4d8', hall: '#e8a0a8', market: '#f2e0c0', bar: '#d6a8c8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#c4c4d0', cafe: '#f4c8a0', bakery: '#f6d8a8', hardware: '#d8d0b8' };
-const FLOORS = { diner: '#f1d9b7', books: '#c98a8a', ledger: '#9a7a5a', hall: '#d9c3a8', market: '#e6d0b0', bar: '#b87a56', police: '#8d8a92', clinic: '#e0e8e0', school: '#c79a62', mill: '#8a8590', cafe: '#e8c898', bakery: '#e8d4b0', hardware: '#c8b898' };
+const WALLS = { diner: '#f4a878', books: '#e0b890', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', market: '#f2e0c0', bar: '#d6a8c8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#c4c4d0', cafe: '#f4c8a0', bakery: '#f6d8a8', hardware: '#d8d0b8' };
+const FLOORS = { diner: '#f1d9b7', books: '#c98a8a', ledger: '#9a7a5a', hall: '#d9c3a8', court: '#a88a6a', market: '#e6d0b0', bar: '#b87a56', police: '#8d8a92', clinic: '#e0e8e0', school: '#c79a62', mill: '#8a8590', cafe: '#e8c898', bakery: '#e8d4b0', hardware: '#c8b898' };
 const tallKind = b => b.kind === 'tower' || b.kind === 'hotel' || b.kind === 'bank';
 const realHeights = b => (b.kind === 'diner' ? [40] : b.kind === 'market' ? [44] : tallKind(b) ? Array.from({ length: b.floors }, (_, f) => (f === 0 ? TOWER_GROUND : TOWER_FLOOR)) : Array.from({ length: b.floors }, (_, f) => (f === 0 ? GROUND_H : FLOOR_H)));
 const totalHeight = b => realHeights(b).reduce((s, h) => s + h, 0);
@@ -4565,6 +4729,7 @@ class Studio {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -4603,8 +4768,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court]'); if (!t) return;
       const d = t.dataset;
+      if (d.court) { const [what, id] = d.court.split(':'), r = this.g.exec({ k: 'court', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
         const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
@@ -4667,7 +4833,7 @@ class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
     if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
@@ -4807,6 +4973,7 @@ class UI {
         h += leads.length ? leads.map(f => btn('verb', '', '📣', 'Tell: ' + short(factText(sim, f)), `data-verb="gossip" data-tid="${sel.id}" data-arg="${f.id}"`)).join('') : '<p class="hint">You have no leads to share yet.</p>';
         const asks = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public).slice(-4);
         h += asks.map(f => btn('verb', '', '🔍', 'Ask: ' + short(factText(sim, f)), `data-verb="ask" data-tid="${sel.id}" data-arg="${f.id}"`)).join('');
+        if (sel.age >= 18 && sel !== p) h += CLAIMS.map(v => btn('verb', '', '⚖', `Take to court for $${v}`, `data-court="sue:${sel.id}" data-n="${v}"`, false, '$' + FILING_FEE)).join('');
         if (sel.name === 'Walt Brennan') h += `<button class="act" data-tab="career">📰 Pitch a story</button>`;
       }
       h += `<button class="act" data-cmd="select">✕ Deselect</button>`;
@@ -4995,10 +5162,26 @@ class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
+    h += this.courtBlock();
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
     for (const [id, z] of Object.entries(ZONES)) { const bs = sim.world.bldgs.filter(b => b.zone === id), res = sim.npcs.filter(n => n.home.zone === id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:linear-gradient(${z.a} 50%,${z.b} 50%)"></span><span><b>${z.name}</b><small>${bs.length} buildings · ${res} residents</small></span></div>`; }
     return h;
+  }
+  courtBlock() {
+    const sim = this.sim, p = sim.player, ct = courtBuilding(sim), dk = sim.docket || []; if (!ct) return '';
+    const judge = judgeOf(sim), here = p.in === ct.id, mine = dk.filter(c => c.status === 'pending' && (c.def === p.id || c.plaintiff === p.id));
+    let h = `<div class="sec">${esc(ct.name || ct.title)}</div><div class="kv"><span>On the bench</span><b>${judge ? esc(judge.name) : 'nobody'}</b></div><div class="kv"><span>Cases heard</span><b>${dk.filter(c => c.status === 'decided').length}</b></div>`;
+    for (const c of mine) {
+      const crim = c.kind === 'criminal' && c.def === p.id;
+      h += `<div class="lead"><p><b>${esc(c.title)}</b> <small>${c.kind === 'criminal' ? 'charged' : 'claim $' + c.claim} · ${whenText(c.t)}</small></p>` +
+        (crim ? `<div class="btns"><button class="btn ${c.plea === 'guilty' ? '' : 'dim'}" data-court="plea:${c.id}" data-n="0">Plead guilty</button><button class="btn ${c.plea === 'fight' ? '' : 'dim'}" data-court="plea:${c.id}" data-n="1">Fight it</button></div>` : '') +
+        `<div class="btns"><button class="btn dim" data-court="lawyer:${c.id}" ${c.lawyer || p.money < LAWYER_FEE ? 'disabled' : ''}>${c.lawyer ? 'Lawyer hired' : 'Hire a lawyer $' + LAWYER_FEE}</button>${c.kind === 'smallclaims' ? `<button class="btn dim" data-court="withdraw:${c.id}">Withdraw</button>` : ''}</div><p class="hint">${here ? 'You are at the courthouse.' : 'Be at the courthouse when it is called, or the judge decides without you.'}</p></div>`;
+    }
+    const up = dk.filter(c => c.status === 'pending' && !mine.includes(c)).slice(0, 4), done = dk.filter(c => c.status === 'decided').slice(-5).reverse();
+    if (up.length) h += '<div class="sec">On the docket</div>' + up.map(c => `<div class="ev"><time>${whenText(c.t)}</time>${esc(c.title)}${c.ground ? ' (' + esc(c.ground) + ')' : ''}</div>`).join('');
+    if (done.length) h += '<div class="sec">Recent verdicts</div>' + done.map(c => `<div class="ev"><time>${esc(c.kind)}</time>${esc(c.title)}: ${esc(c.text || c.verdict || '')}</div>`).join('');
+    return h + '<p class="hint">Hearings are public. Go to the courthouse to watch: the parties, witnesses and family come in, and the verdict is in the next Ledger. To sue someone, open their page, More, Take to court.</p>';
   }
   historyBlock() {
     const sim = this.sim, H = sim.history, p = sim.player, hall = sim.world.bldgs.find(b => b.kind === 'hall'), here = hall && p.in === hall.id, th = WTHEMES[sim.theme || 'river'];
@@ -5025,6 +5208,7 @@ const short = s => (s.length > 42 ? s.slice(0, 40) + '…' : s);
 const p_in = sim => sim.player.in != null;
 
 // ---- main.js ----
+
 
 
 
@@ -5101,6 +5285,7 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'court': return courtAction(sim, cmd.what, cmd.id, cmd.n);
       case 'life': return lifeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);
