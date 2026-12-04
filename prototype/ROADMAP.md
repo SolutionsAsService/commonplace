@@ -166,6 +166,10 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 25: The county (built)
+
+A SHADW Terrain county of connected towns with a sheriff and country voice; see D47. Next candidates: rural crime (cattle rustling, moonshine), road events, towns laid out from the realm's own buildings, a live Terrain call, more counties.
+
 ## Slice 24: Doing time (built)
 
 A cell block, work, study, crews, shivs, parole, visits and yard fights; see D46. Next candidates: a real prison building and riots, NPC traffic and driving in a fight, barns and farm work for the country map, bus riders and tiered simulation for City, an independent critic round.

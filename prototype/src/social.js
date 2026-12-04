@@ -1,4 +1,5 @@
 import { makeCouple, cheat } from './romance.js';
+import { copWord } from './flavor.js';
 import { fileCase, whenText } from './court.js';
 import { rel, clamp, remember, log, nm, first, bname, bld, onShift, hourOf, factText, roomOf } from './state.js';
 
@@ -246,8 +247,8 @@ export function interview(sim, off, t, c) {
     }
     off.bubble = t.bubble = { k: 'ask', until: sim.t + 10 };
   }
-  if (t.isPlayer) sim.alerts.push({ kind: 'interview', text: `Officer ${off.name.split(' ')[1]} stops you and asks what you saw at ${bname(sim, f.place)}${t.id === culprit ? '. You keep your answers short.' : '.'}` });
-  if (nearPlayer(sim, t)) log(sim, 'interview', `Officer ${off.name.split(' ')[1]} questioned ${first(t.name)} about ${what}.`, [off.id, t.id], true);
+  if (t.isPlayer) sim.alerts.push({ kind: 'interview', text: `${copWord(sim)} ${off.name.split(' ')[1]} stops you and asks what you saw at ${bname(sim, f.place)}${t.id === culprit ? '. You keep your answers short.' : '.'}` });
+  if (nearPlayer(sim, t)) log(sim, 'interview', `${copWord(sim)} ${off.name.split(' ')[1]} questioned ${first(t.name)} about ${what}.`, [off.id, t.id], true);
   let top = null; for (const id in c.ev) if (!top || c.ev[id] > c.ev[top]) top = id;
   if (top != null && c.ev[top] >= 0.85 && c.open) arrest(sim, off, sim.byId[top], c);
 }
@@ -256,9 +257,9 @@ export function arrest(sim, off, s, c) {
   const f = sim.facts[c.fact], murder = f.kind === 'murder', guilty = (f.killer ?? f.subjects[0]) === s.id, what = murder ? 'the murder' : f.kind === 'fire' ? 'the fire' : f.kind === 'assault' ? 'the assault' : `the ${bname(sim, f.place)} theft`, charge = murder ? 'murder' : f.kind === 'fire' ? 'arson' : f.kind === 'assault' ? 'assault' : 'theft';
   if (guilty && !s.isPlayer && !c.chased && sim.rng.chance(clamp(0.08 + ((s.fit ?? 50) - (off.fit ?? 50)) / 220 + (s.gang || s.crew || s.mob ? 0.1 : 0), 0, 0.5))) {
     c.chased = true; c.ev[s.id] = 0.6; c.open = true; c.arrested = null; sim.stats.arrests--;
-    log(sim, 'chase', `${first(s.name)} bolts when Officer ${off.name.split(' ').slice(1).join(' ')} turns up, and gets away over a wall.`, [s.id, off.id], nearPlayer(sim, s)); return;
+    log(sim, 'chase', `${first(s.name)} bolts when ${copWord(sim)} ${off.name.split(' ').slice(1).join(' ')} turns up, and gets away over a wall.`, [s.id, off.id], nearPlayer(sim, s)); return;
   }
-  if (guilty && !s.isPlayer && c.chased) log(sim, 'chase', `Officer ${off.name.split(' ').slice(1).join(' ')} finally runs ${first(s.name)} down.`, [s.id, off.id], nearPlayer(sim, s));
+  if (guilty && !s.isPlayer && c.chased) log(sim, 'chase', `${copWord(sim)} ${off.name.split(' ').slice(1).join(' ')} finally runs ${first(s.name)} down.`, [s.id, off.id], nearPlayer(sim, s));
   s.arrested = sim.t + 180; s.in = sim.world.bldgs.find(b => b.kind === 'police').id; s.path = []; s.st = 'doing'; s.act = 'held'; s.plan = []; s.pi = 0; s.until = s.arrested;
   s.money = Math.max(0, s.money - 40); s.needs.fun = clamp(s.needs.fun - 25);
   remember(sim, s, { kind: 'arrested', with: off.id, place: s.in, val: -0.9, sig: 1, text: guilty ? (murder ? 'Arrested over the murder' : 'Arrested over the theft') : 'Arrested for something I did not do' });
@@ -266,7 +267,7 @@ export function arrest(sim, off, s, c) {
   for (const o of sim.npcs) if (o.job && sim.world.bldgs[o.job.bid].kind === 'police') learn(sim, o, af, 0.95, null, { direct: true });
   learn(sim, s, af, 0.99, s.id, { direct: true });
   log(sim, 'arrest', `${s.name} was taken in over ${what}${guilty ? '' : ' (they did not do it)'}.`, [s.id], s.isPlayer || nearPlayer(sim, s));
-  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `Officer ${off.name} has taken you in for questioning over ${what}. A witness named you. Fine: $40. You can switch to someone else in the family from the Property tab while you wait.` });
+  if (s.isPlayer) sim.alerts.push({ kind: 'arrest', text: `${copWord(sim)} ${off.name} has taken you in for questioning over ${what}. A witness named you. Fine: $40. You can switch to someone else in the family from the Property tab while you wait.` });
   s.wrongful = !guilty;
   const wit = sim.npcs.filter(o => o !== s && o.know[f.id] && o.know[f.id].direct && o.know[f.id].suspect === s.id && o.alive !== false).map(o => o.id);
   const hc = fileCase(sim, { kind: 'criminal', title: `State v. ${s.name.split(' ').slice(1).join(' ') || s.name}${charge !== 'theft' ? ' (' + charge + ')' : ''}`, charge, def: s.id, ev: c.ev[s.id] || 0.85, truth: guilty, place: f.place, witnesses: wit, officer: off.id });

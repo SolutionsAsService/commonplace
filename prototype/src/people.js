@@ -22,6 +22,8 @@ export function makeNpc(sim, o) {
   return n;
 }
 export function resetIds() { NEXT = 0; }
+export const getNextId = () => NEXT;
+export const setNextId = n => { NEXT = n; };
 
 const CAST = [
   { name: 'Theo Marsh', sex: 'm', age: 34, home: 'apts', role: ['books', 'Clerk'], hair: 'curls', hairCol: '#4a2c1a', jacket: '#8a6b3a', unit: 'B' },

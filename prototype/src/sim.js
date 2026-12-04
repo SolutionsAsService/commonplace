@@ -1,4 +1,5 @@
 import { RNG, fnv } from './rng.js';
+import { applyFlavor } from './flavor.js';
 import { genWorld, findPath, walkable } from './world.js';
 import * as D from './data.js';
 import { genPeople } from './people.js';
@@ -34,8 +35,8 @@ export function createSim(seed = 1842, opts = {}) {
   sim.size = size; sim.theme = opts.theme || 'river'; sim.world = genWorld(seed, size, sim.theme);
   sim.edits = opts.edits || []; sim.editReport = applyEdits(sim.world, sim.edits, 'structure');
   sim.laws = { guns: (WTHEMES_LAW[sim.theme] || 'licence') };
-  for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; if (b.kind === 'gunshop' && sim.laws.guns === 'free') b.title = 'Feed & Firearms'; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
-  sim.history = genHistory(sim);
+  for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
+  applyFlavor(sim); sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
   initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim); initFit(sim); initMafia(sim); initUnder(sim); for (const n of sim.npcs) if (!n.isPlayer && n.age >= 22 && n.age < 75 && !n.armed && sim.rng.chance(sim.laws.guns === 'free' ? 0.3 : 0.03)) n.armed = 'legal';

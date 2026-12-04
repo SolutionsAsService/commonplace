@@ -22,6 +22,7 @@ import { Studio, loadLibrary } from './studio.js';
 import { applyEdit, EDIT_PHASE } from './worldedit.js';
 import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
 
+import { Realm } from './realm.js';
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -30,7 +31,7 @@ class Game {
     this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small'; this.theme = new URLSearchParams(location.search).get('theme') || 'river'; this.edits = []; this.mods = loadLibrary().filter(m => m.on).map(m => ({ name: m.name, src: m.src }));
     this.cmds = []; this.speed = 2; this.prevSpeed = 1; this.acc = 0; this.playing = false;
     this.cv = document.getElementById('cv');
-    this.boot(this.seed);
+    const cq = new URLSearchParams(location.search).get('county'); if (cq) this.bootCounty(cq); else this.boot(this.seed);
     this.ui = new UI(this); this.ui.state.title = true; this.studio = new Studio(this);
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
@@ -57,7 +58,15 @@ class Game {
   }
   undoEdit() { if (!this.edits.length) return 'Nothing to undo.'; this.edits.pop(); this.applyConfig(this.config()); return 'Undid the last edit.'; }
   boot(seed, cmds = [], upto = null, size = this.size, theme = this.theme) {
-    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.sim.manualFights = true; this.cmds = [];
+    this.seed = seed; this.size = size; this.theme = theme; this.realm = null; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.sim.manualFights = true; this.cmds = [];
+    this.finishBoot(cmds, upto);
+  }
+  // a county: connected towns from a SHADW Terrain realm map; you start in one and travel between them
+  bootCounty(key, cmds = [], upto = null) {
+    this.county = key; this.realm = new Realm(key, { mods: this.mods, manualFights: true }); this.sim = this.realm.open(); this.seed = this.sim.seed; this.size = this.sim.size; this.theme = this.sim.theme; this.cmds = [];
+    this.finishBoot(cmds, upto);
+  }
+  finishBoot(cmds, upto) {
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
@@ -99,21 +108,27 @@ class Game {
       case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
+      case 'travel': return this.travel(cmd.to, cmd.mode);
     }
   }
+  travel(to, mode) {
+    if (!this.realm) return { ok: false, text: 'There is no road out of this town.' };
+    const r = this.realm.travel(to, mode); if (r.ok) { this.sim = this.realm.sim; this.seed = this.sim.seed; this.size = this.sim.size; this.theme = this.sim.theme; if (this.renderer) { this.renderer.setSim(this.sim); this.renderer.follow = true; } if (this.ui) { this.ui.state.selected = null; } this.townCard(); }
+    return r;
+  }
   replay(cmds, upto) {
-    const sim = this.sim; let i = 0; const sorted = cmds.slice();
-    while (sim.t < upto) { while (i < sorted.length && sorted[i].t <= sim.t) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; } tick(sim); }
+    let i = 0; const sorted = cmds.slice();
+    while (this.sim.t < upto) { while (i < sorted.length && sorted[i].t <= this.sim.t) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; } tick(this.sim); }
     while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
   }
-  hash() { return snapshotHash(this.sim); }
-  townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
+  hash() { if (!this.realm) return snapshotHash(this.sim); return [...this.realm.towns.keys()].sort().map(k => k + ':' + snapshotHash(this.realm.towns.get(k).sim)).join('|') + '@' + this.realm.current; }
+  townCard() { const tb = document.querySelector('#town-card b'); if (tb) tb.textContent = this.sim.townName || 'Maplewood'; const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
-  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ county: this.realm ? this.county : undefined, seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
     let s; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
     if (!s) { this.ui.toast('No save found.'); return false; }
-    this.edits = Array.isArray(s.edits) ? s.edits : []; this.mods = Array.isArray(s.mods) ? s.mods : []; this.boot(s.seed, s.cmds, s.t, s.size || 'small', s.theme || 'river'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
+    this.edits = Array.isArray(s.edits) ? s.edits : []; this.mods = Array.isArray(s.mods) ? s.mods : []; if (s.county) this.bootCounty(s.county, s.cmds, s.t); else this.boot(s.seed, s.cmds, s.t, s.size || 'small', s.theme || 'river'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
@@ -146,6 +161,7 @@ class Game {
   setting(s) {
     const r = this.renderer;
     if (s === 'save') this.save(); else if (s === 'load') this.load(); else if (s === 'new') this.newWorld();
+    else if (s.startsWith('county:')) { this.edits = []; this.bootCounty(s.slice(7)); this.ui.state.selected = null; this.ui.cSel = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); this.ui.toast('A county of connected towns. Open the City tab for the map.', 6000); }
     else if (s === 'cam-city') { r.cam.tz = 0.7; r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 20; }
     else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
     else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }

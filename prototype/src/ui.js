@@ -1,3 +1,7 @@
+import { roleLabel, flavorOf } from './flavor.js';
+import { COUNTY_KEYS, drawCounty } from './county.js';
+import { COUNTY_DATA } from './county_data.js';
+import { MODES } from './realm.js';
 import { C } from './theme.js';
 import { ZONES, KINDS } from './data.js';
 import { drawPerson } from './draw_people.js';
@@ -70,8 +74,10 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty]'); if (!t) return;
       const d = t.dataset;
+      if (d.cty) { this.cSel = d.cty; this.renderPanel(); return; }
+      if (d.trav) { const [to, mode] = d.trav.split(':'), r = this.g.exec({ k: 'travel', to, mode }); this.toast(r && r.text, 7000); this.cSel = null; this.state.selected = null; this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.prison) { const [what, id] = d.prison.split(':'), r = this.g.exec({ k: 'prison', what, id }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
       if (d.car) { const r = this.g.exec({ k: 'car', what: d.car }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.ship) { const [route, esc] = d.ship.split(':'), r = this.g.exec({ k: 'ship', route, escort: esc === '1' }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -139,7 +145,7 @@ export class UI {
     document.querySelectorAll('.speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === this.g.speed));
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
     const zone = b ? b.zone : this.nearZone(p);
-    this.$('where').innerHTML = `<b>Maplewood</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
+    this.$('where').innerHTML = `<b>${esc(this.sim.townName || "Maplewood")}</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     this.renderXray();
     const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
@@ -231,7 +237,7 @@ export class UI {
   successionModal() {
     const sim = this.sim, p = sim.player, c = heirCandidates(sim, p), last = (sim.chronicle || []).slice(-3);
     this.g.prevSpeed = this.g.speed || 1; this.g.setSpeed(0);
-    const row = x => { const n = x.n, inh = (n.age < 18 ? 'grows up first, ' : '') + 'carries $' + Math.max(0, Math.round(p.money)); return `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${x.label} · ${n.age} · ${esc(n.role || '')} · ${inh}</small></span><span class="r"><button class="btn" data-life="succeed:${n.id}">Play</button></span></div>`; };
+    const row = x => { const n = x.n, inh = (n.age < 18 ? 'grows up first, ' : '') + 'carries $' + Math.max(0, Math.round(p.money)); return `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${x.label} · ${n.age} · ${esc(roleLabel(this.sim, n.role) || '')} · ${inh}</small></span><span class="r"><button class="btn" data-life="succeed:${n.id}">Play</button></span></div>`; };
     const m = this.$('modal'); m.querySelector('.plate').innerHTML = `<h2>${esc(p.name)} has died</h2><p>Aged ${p.age}. Generation ${sim.generation || 1} of the line ends. Choose who you are next; they keep your money, houses, pets and part of your skill and standing. The town goes on.</p>${c.map(row).join('')}${last.length ? '<div class="sec">The chronicle</div>' + last.map(e => `<div class="ev">${esc(e.text)}</div>`).join('') : ''}`;
     m.classList.remove('hidden');
   }
@@ -241,7 +247,7 @@ export class UI {
     h += (sim.line || []).map(l => `<div class="kv"><span>${esc(l.name)}</span><b>${l.how}, ${l.age}</b></div>`).join('');
     h += `<div class="kv"><span>Fitness</span><b>${Math.round(p.fit ?? 50)}</b></div><div class="kv"><span>Health</span><b>${healthOf(sim, p)}${p.ill > sim.t ? ' (a cold)' : ''}</b></div>`;
     const sw = switchables(sim);
-    if (sw.length) h += '<div class="sec">Be someone else</div>' + sw.map(n => `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${n.age} · ${esc(n.job ? n.job.role : n.role || '')}${n.arrested ? ' · in a cell' : ''}${n.ill > sim.t ? ' · ill' : ''}</small></span><span class="r"><button class="btn dim" data-life="switch:${n.id}">Play</button></span></div>`).join('') + '<p class="hint">Switch to anyone in the family. The one you leave carries on as themselves: if they are in jail, they stay there.</p>';
+    if (sw.length) h += '<div class="sec">Be someone else</div>' + sw.map(n => `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${n.age} · ${esc(roleLabel(sim, n.job ? n.job.role : n.role || ''))}${n.arrested ? ' · in a cell' : ''}${n.ill > sim.t ? ' · ill' : ''}</small></span><span class="r"><button class="btn dim" data-life="switch:${n.id}">Play</button></span></div>`).join('') + '<p class="hint">Switch to anyone in the family. The one you leave carries on as themselves: if they are in jail, they stay there.</p>';
     h += '<div class="sec">Let time pass</div><div class="btns">' + SKIP_CHOICES.map(([d, l]) => `<button class="btn dim" data-life="skip" data-n="${d}">${l}</button>`).join('') + '</div><p class="hint">The town lives on while you skip: jobs change, couples marry, children are born and grow, people grow old. You wake at 7 AM at home.</p>';
     const adult = (p.children || []).map(i => sim.byId[i]).filter(x => x && x.alive !== false && x.age >= 18);
     if (p.age >= 50 && adult.length) h += '<div class="sec">Hand over</div>' + adult.map(k => `<div class="row" style="cursor:default"><span><b>${esc(k.name)}</b><small>${k.age} · carries on from you</small></span><span class="r"><button class="btn dim" data-life="retire:${k.id}">Hand over</button></span></div>`).join('') + '<p class="hint">You stay in town, retired, with 40% of your money.</p>';
@@ -257,7 +263,7 @@ export class UI {
     const p = this.sim.player, N = p.needs, health = healthOf(this.sim, p);
     const rows = [['heart', 'Health', health, '#d6303a'], ['food', 'Food', N.hunger, '#e0b24a'], ['bolt', 'Energy', N.energy, '#8a7ad6'], ['smile', 'Mood', p.mood, '#c9d24a'], ['drop', 'Hygiene', N.hygiene, '#4aa0b8'], ['people', 'Social', N.social, '#ab554c']];
     this.$('needs').innerHTML = rows.map(([i, l, v, c]) => `<div class="need" title="${l} ${Math.round(v)}">${ICON[i]}<div class="bar ${v < 20 ? 'low' : ''}" role="meter" aria-label="${l}" aria-valuenow="${Math.round(v)}"><i style="width:${Math.round(v)}%;--c1:${c}"></i></div></div>`).join('');
-    this.$('pname').textContent = p.name; this.$('prole').textContent = `${p.job ? p.job.role : p.age < 18 ? 'Student' : p.crime ? 'Freelance' : p.name === this.sim.line0 ? 'Journalist' : 'Freelance'}${p.ill > this.sim.t ? ' · under the weather' : ''}${p.hurt > this.sim.t ? ' · hurt' : ''} · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
+    this.$('pname').textContent = p.name; this.$('prole').textContent = `${p.job ? roleLabel(this.sim, p.job.role) : p.age < 18 ? 'Student' : p.crime ? 'Freelance' : p.name === this.sim.line0 ? 'Journalist' : 'Freelance'}${p.ill > this.sim.t ? ' · under the weather' : ''}${p.hurt > this.sim.t ? ' · hurt' : ''} · Lv. ${p.level}`; this.$('pmoney').textContent = `$${Math.round(p.money).toLocaleString()}`;
     this.portrait();
   }
   portrait() {
@@ -287,7 +293,7 @@ export class UI {
     }
     if (sel && sel !== p) {
       const r = rel(p, sel, false);
-      h += `<h3>Actions · ${esc(first(sel.name))}</h3><p class="hint">${esc(sel.role || '')} · ${esc(relLabel(r, sel))}</p>`;
+      h += `<h3>Actions · ${esc(first(sel.name))}</h3><p class="hint">${esc(roleLabel(this.sim, sel.role) || '')} · ${esc(relLabel(r, sel))}</p>`;
       for (const [v, l, ico] of VERBS) h += btn('verb', '', ico, l, `data-verb="${v}" data-tid="${sel.id}"`);
       h += `<button class="act" data-more>…<span></span>More${this.more ? ' ▴' : ' ▾'}</button>`;
       if (this.more) {
@@ -358,18 +364,19 @@ export class UI {
     else if (T === 'journal') body = this.journal();
     else if (T === 'settings') body = this.settings();
     el.innerHTML = `<div class="ph"><h2>${esc(title)}</h2><button class="x" data-x aria-label="Close panel">×</button></div><div class="body">${body}</div>`;
+    if (T === 'city') this.drawCountyMap();
   }
   meter(label, v, c = '#e09e4d', lo = 0, hi = 100) { const pct = Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); return `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${pct}%;--c1:${c}"></i></div><b>${Math.round(v)}</b></div>`; }
   peopleList() {
     const sim = this.sim, p = sim.player, rows = Object.keys(p.rel).map(Number).map(id => sim.byId[id]).filter(Boolean).sort((a, b) => (rel(p, b).fam + rel(p, b).aff) - (rel(p, a).fam + rel(p, a).aff));
     if (this.netMode) return this.networkView();
-    return `<div class="btns"><button class="btn" data-net="list">List</button><button class="btn dim" data-net="graph">Network</button></div><p class="hint">${rows.length} people you know. Click one to see how it stands.</p>` + rows.map(n => { const r = rel(p, n); return `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.role || '')} · ${esc(relLabel(r, n))}</small></span><span class="r">${this.whereIs(n)}</span></button>`; }).join('');
+    return `<div class="btns"><button class="btn" data-net="list">List</button><button class="btn dim" data-net="graph">Network</button></div><p class="hint">${rows.length} people you know. Click one to see how it stands.</p>` + rows.map(n => { const r = rel(p, n); return `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(roleLabel(this.sim, n.role) || '')} · ${esc(relLabel(r, n))}</small></span><span class="r">${this.whereIs(n)}</span></button>`; }).join('');
   }
   whereIs(n) { const sim = this.sim; if (n.arrested) return 'in custody'; if (n.in != null) return esc(bname(sim, n.in)); return 'outside'; }
   personSheet(id) {
     const sim = this.sim, p = sim.player, n = sim.byId[id], r = rel(p, n, false) || { aff: 0, trust: 0, attr: 0, fam: 0 };
     const mems = n.mem.filter(m => m.with === p.id).slice(-3).reverse();
-    const jobLine = n.job ? `${n.job.role} at ${bname(sim, n.job.bid)}` : (n.role || '');
+    const jobLine = n.job ? `${roleLabel(sim, n.job.role)} at ${bname(sim, n.job.bid)}` : (roleLabel(sim, n.role) || '');
     return `<button class="btn dim" data-person-back style="display:none"></button><div class="btns"><button class="btn dim" data-tab="people">← All people</button></div>
       <h3 style="margin:2px 0">${esc(n.name)}</h3><small>${n.age} · ${esc(n.stage)} · ${esc(jobLine)}</small>
       <div class="chips">${personality(n).map(([t, c]) => `<span class="chip ${c}">${t}</span>`).join('')}<span class="chip">${moodWord(n.mood)}</span></div>
@@ -419,13 +426,13 @@ export class UI {
   career() {
     const sim = this.sim, p = sim.player, j = p.job, why = canStartShift(sim), hh = x => `${Math.floor(x) % 24}:${String(Math.round((x % 1) * 60)).padStart(2, '0')}`;
     let h = '<div class="sec">Day job</div>';
-    if (j) h += `<div class="lead"><p>${esc(j.role)} at ${esc(bname(sim, j.bid))}</p><div class="meta"><span>$${j.wage}/h</span><span>${hh(j.shift[0])} to ${hh(j.shift[1])}</span><span>Shifts ${j.shifts}</span><span>Strikes ${j.strikes}/3</span></div>${this.meter('Performance', j.perf, '#3fa59a')}<div class="btns"><button class="btn" data-job="shift" ${why ? 'disabled' : ''}>Start shift</button><button class="btn dim" data-job="quit">Quit</button></div>${why ? `<p class="hint">${esc(why)}</p>` : ''}</div>`;
+    if (j) h += `<div class="lead"><p>${esc(roleLabel(sim, j.role))} at ${esc(bname(sim, j.bid))}</p><div class="meta"><span>$${j.wage}/h</span><span>${hh(j.shift[0])} to ${hh(j.shift[1])}</span><span>Shifts ${j.shifts}</span><span>Strikes ${j.strikes}/3</span></div>${this.meter('Performance', j.perf, '#3fa59a')}<div class="btns"><button class="btn" data-job="shift" ${why ? 'disabled' : ''}>Start shift</button><button class="btn dim" data-job="quit">Quit</button></div>${why ? `<p class="hint">${esc(why)}</p>` : ''}</div>`;
     else h += '<p class="hint">No day job: you freelance. Apply below. A promotion comes after five good shifts; three missed or abandoned shifts get you fired.</p>';
     if (p.apps.length) h += p.apps.map(a => `<div class="ev">Waiting to hear: ${esc(a.role)} at ${esc(bname(sim, a.bid))} (${Math.round(a.odds * 100)}% odds)</div>`).join('');
     h += '<div class="sec">Skills</div>' + SKILLS.map(([k, l]) => `<div class="meter"><span>${l}</span><div class="bar"><i style="width:${p.skills[k]}%;--c1:#8a7ad6"></i></div><b>${Math.round(p.skills[k])}</b></div>`).join('');
     h += `<div class="btns">${SKILLS.map(([k, l]) => `<button class="btn dim" data-job="study" data-a="${k}">Study ${l}</button>`).join('')}</div><p class="hint">Study at home for +2 (free) or at the school for +7 ($30). Each takes two hours.</p>`;
     const vs = vacancies(sim);
-    h += `<div class="sec">Vacancies (${vs.length})</div>` + (vs.length ? vs.map(s => { const o = odds(sim, s), [sk, min] = JOB_REQ[s.role] || ['service', 0], applied = p.apps.some(a => a.bid === s.bid && a.slot === s.slot); return `<div class="lead"><p>${esc(s.role)} at ${esc(bname(sim, s.bid))}</p><div class="meta"><span>$${s.wage}/h</span><span>${hh(s.shift[0])} to ${hh(s.shift[1])}</span><span>wants ${sk} ${min}+</span><span>${Math.round(o * 100)}% odds</span></div><div class="btns"><button class="btn" data-job="apply" data-a="${s.bid}" data-b="${s.slot}" ${j || applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button></div></div>`; }).join('') : '<p class="hint">Nothing open right now. People quit and get hired every few days.</p>');
+    h += `<div class="sec">Vacancies (${vs.length})</div>` + (vs.length ? vs.map(s => { const o = odds(sim, s), [sk, min] = JOB_REQ[s.role] || ['service', 0], applied = p.apps.some(a => a.bid === s.bid && a.slot === s.slot); return `<div class="lead"><p>${esc(roleLabel(sim, s.role))} at ${esc(bname(sim, s.bid))}</p><div class="meta"><span>$${s.wage}/h</span><span>${hh(s.shift[0])} to ${hh(s.shift[1])}</span><span>wants ${sk} ${min}+</span><span>${Math.round(o * 100)}% odds</span></div><div class="btns"><button class="btn" data-job="apply" data-a="${s.bid}" data-b="${s.slot}" ${j || applied ? 'disabled' : ''}>${applied ? 'Applied' : 'Apply'}</button></div></div>`; }).join('') : '<p class="hint">Nothing open right now. People quit and get hired every few days.</p>');
     return h + '<div class="sec">Freelance journalism</div>' + this.journalism();
   }
   journalism() {
@@ -463,7 +470,7 @@ export class UI {
     const nb = sim.npcs.filter(n => n.home === p.home && n !== p);
     return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
-      <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(n.role || '')}</small></span></button>`).join('')}
+      <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(roleLabel(sim, n.role) || '')}</small></span></button>`).join('')}
       ${this.familyPanel()}
       ${this.petsBlock()}
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
@@ -482,7 +489,7 @@ export class UI {
           <div class="kv"><span>Prices</span><span>${btn('dim', 'price:' + id + '" data-n="-1', '−')} <b>${Math.round((z.priceMul || 1) * 100)}%</b> ${btn('dim', 'price:' + id + '" data-n="1', '+')}</span></div>
           <div class="kv"><span>Hours ${fmt(hr[0])} to ${fmt(hr[1])}</span><span>${HOURS.map(([l], i) => `<button class="btn ${hi === i ? '' : 'dim'}" data-biz="hours:${id}" data-n="${i}">${l}</button>`).join(' ')}</span></div>
           <div class="kv"><span>Wages</span><span>${btn('dim', 'wage:' + id + '" data-n="-1', '−')} <b>${Math.round((z.wageMul || 1) * 100)}%</b> ${btn('dim', 'wage:' + id + '" data-n="1', '+')}</span></div>
-          ${staff.map(n => `<div class="kv"><span>${esc(n.name)} <small>${esc(n.job.role)} · $${n.job.wage}/h</small></span>${KEY.has(n.job.role) ? '<small>manager</small>' : btn('dim', 'fire:' + n.id, 'Let go')}</div>`).join('')}
+          ${staff.map(n => `<div class="kv"><span>${esc(n.name)} <small>${esc(roleLabel(sim, n.job.role))} · $${n.job.wage}/h</small></span>${KEY.has(n.job.role) ? '<small>manager</small>' : btn('dim', 'fire:' + n.id, 'Let go')}</div>`).join('')}
           <div class="btns">${vac ? btn('', 'hire:' + id, `Hire (${vac} open)`) : ''}${btn('', 'invest:' + id, `Improve $${ic}`, (z.level || 1) >= 3 || p.money < ic)}${btn('dim', 'sell:' + id, 'Sell')}</div></div>`;
       }
       h += '<p class="hint">Customers pick between shops by price, quality, staffing and distance, so a dear or understaffed shop loses trade to its rivals. You keep takings less 30% for stock, wages and $40 upkeep.</p>';
@@ -502,13 +509,27 @@ export class UI {
     if (vacant.length) h += vacant.map(f => `<div class="row" style="cursor:default"><span class="sw" style="background:${f.b.accent}"></span><span><b>${esc(f.b.name || f.b.title || 'House')}</b><small>Empty house</small></span><span class="r">${btn('dim', 'buyhouse:' + f.b.id, `Buy $${housePrice(f.b)}`, p.money < housePrice(f.b))}</span></div>`).join('');
     return h;
   }
+  // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
+  countyBlock() {
+    const g = this.g, R = g.realm; if (!R) return ''; const c = R.county, here = R.current, sel = this.cSel && this.cSel !== here ? c.town(this.cSel) : null, p = this.sim.player;
+    let h = `<div class="sec">${esc(R.town.name)} · ${esc(c.phrase)}</div><canvas id="cmap" width="420" height="420" style="width:100%;max-width:420px;image-rendering:pixelated;border:2px solid #2a1a21;border-radius:8px;display:block;margin:0 auto" aria-label="Map of ${esc(c.phrase)}"></canvas>`;
+    h += `<p class="hint">Terrain from SHADW: genome ${esc(c.genome.hash.slice(0, 12))}. Pale dots are towns you have reached. Roads are brown.</p>`;
+    h += c.towns.map(t => { const seen = R.visited.has(t.id), r = t.id === here ? null : c.route(here, t.id); return `<button class="row" data-cty="${t.id}"><span class="sw" style="background:${t.id === here ? '#f6c91c' : seen ? '#fcf3df' : '#e0e0e8'}"></span><span><b>${esc(t.name)}</b><small>${t.size === 'large' ? 'Large town' : t.size === 'small' ? 'Small town' : 'Hamlet'}${seen ? '' : ' · not visited'}${r ? ' · ' + r.km + ' km' : ' · you are here'}</small></span></button>`; }).join('');
+    if (sel) { const pl = m => R.plan(sel.id, m); h += `<div class="sec">To ${esc(sel.name)}</div><div class="btns">` + Object.entries(MODES).map(([m, lab]) => { const q = pl(m), tr = c.trip(here, sel.id, m); const when = tr ? (tr.minutes < 90 ? tr.minutes + ' min' : (tr.minutes / 60).toFixed(1) + ' h') : ''; return `<button class="btn ${q.ok ? '' : 'dim'}" data-trav="${sel.id}:${m}" ${q.ok ? '' : 'disabled'} title="${esc(q.ok ? '' : q.text)}">${lab} · ${when}${tr && tr.cost ? ' · $' + Math.round(tr.cost) : ''}</button>`; }).join('') + '</div><p class="hint">Your money, skills and car come with you. Your job, crew and stash stay where they are; the town carries on without you.</p>'; }
+    return h;
+  }
+  drawCountyMap() {
+    const cv = this.$('cmap'), R = this.g.realm; if (!cv || !R) return; const sel = this.cSel && this.cSel !== R.current ? R.county.route(R.current, this.cSel) : null;
+    this.cpts = drawCounty(cv.getContext('2d'), R.county, { w: cv.width, h: cv.height, here: R.current, visited: R.visited, route: sel });
+    cv.onclick = e => { const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) * cv.width / b.width, y = (e.clientY - b.top) * cv.height / b.height, hit = this.cpts.find(q => Math.hypot(q.x - x, q.y - y) <= q.r); if (hit) { this.cSel = hit.id; this.renderPanel(); } };
+  }
   city() {
     const sim = this.sim, emp = sim.npcs.filter(n => n.job).length, adults = sim.npcs.filter(n => n.age >= 18 && n.age < 66).length;
     const mood = sim.npcs.reduce((s, n) => s + n.mood, 0) / sim.npcs.length, open = sim.cases.filter(c => c.open).length;
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
-    h += this.courtBlock();
+    h = this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
@@ -599,6 +620,7 @@ export class UI {
   settings() {
     const g = this.g;
     return `<div class="btns"><button class="btn" data-set="save">Save</button><button class="btn dim" data-set="load">Load</button><button class="btn alt" data-set="new">New world</button></div>
+      <div class="sec">County (connected towns, sheriff version)</div><div class="btns">${COUNTY_KEYS.map(k => `<button class="btn ${g.realm && g.county === k ? '' : 'dim'}" data-set="county:${k}">${esc(COUNTY_DATA[k].phrase)}</button>`).join('')}</div><p class="hint">A county is a SHADW Terrain world: its towns are built when you first reach them and you can travel between. Your People and Career tabs read as the sheriff's county.</p>
       <div class="sec">Camera</div><div class="btns"><button class="btn dim" data-set="cam-city">City</button><button class="btn dim" data-set="cam-hood">Neighbourhood</button><button class="btn dim" data-set="cam-street">Street</button><button class="btn dim" data-set="follow">${g.renderer.follow ? 'Following you' : 'Follow you'}</button></div>
       <div class="sec">Share this world</div><textarea class="stbox" rows="3" readonly aria-label="Share code" onfocus="this.select()">${encodeShare(g.config())}</textarea>
       <div class="sec">Sound</div><div class="btns"><button class="btn dim" data-set="mute">${soundState().muted ? 'Unmute' : 'Mute'}</button><button class="btn dim" data-set="vol-">Quieter</button><button class="btn dim" data-set="vol+">Louder</button></div><p class="hint">Volume ${Math.round(soundState().vol * 100)}%. All sounds are made in your browser.</p>
