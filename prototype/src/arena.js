@@ -14,7 +14,7 @@ const hyp = Math.hypot;
 
 export function makeArena(seed, spec) {
   const rng = new RNG(seed), A = { w: AW, h: AH, t: 0, rng, walls: [], units: [], bullets: [], fx: [], msgs: [], ev: [], over: null, stats: { shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civHit: 0 }, nextId: 1, copTimer: spec.cops ? spec.cops.at : null, spec, limit: spec.limit || 100 };
-  const LY = spec.layout; if (LY) { A.w = LY.w; A.h = LY.h; A.walls = LY.walls.map(w => ({ ...w })); A.inWorld = true; }
+  const LY = spec.layout; if (LY) { A.w = LY.w; A.h = LY.h; A.walls = LY.walls.map(w => ({ ...w })); A.inWorld = true; A.exit = LY.exit || null; }
   // a crossroads: four blocks of buildings, a few cars and crates for cover
   const j = () => rng.int(-10, 10);
   if (!LY) {
@@ -32,7 +32,7 @@ export function makeArena(seed, spec) {
     for (const [side, list, y0, y1] of [['a', spec.sideA || [], AH - 140, AH - 30], ['e', spec.sideB || [], 26, 130]]) for (const e of list) { const [x, y] = place([40, AW - 40], [y0, y1]); add({ team: side, npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: side === 'a' ? -Math.PI / 2 : Math.PI / 2 }); }
   } else
   A.player = add({ team: 'p', x: px, y: py, hp: p.hp, maxhp: 100, gun: gunOf(p.gun, p.ammo), look: p.look, name: p.name, ang: -Math.PI / 2 });
-  for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
+  for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], LY && LY.enemyBottom ? [AH * 0.7, AH - 14] : [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
   for (const al of spec.allies || []) { const [x, y] = place([AW / 2 - 90, AW / 2 + 90], [AH - 60, AH - 30]); add({ team: 'p', npcId: al.npcId, x, y, hp: 70, maxhp: 70, gun: gunOf('pistol', 999), look: al.look, name: al.name, skill: 0.55, ang: -Math.PI / 2 }); }
   if (LY && LY.civs) for (const c of LY.civs) add({ team: 'civ', npcId: c.npcId, x: c.x, y: c.y, hp: 30, maxhp: 30, look: c.look, name: c.name || 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } });
   for (let i = 0; i < (LY ? 0 : (spec.civilians || 0)); i++) { const [x, y] = place([30, AW - 30], [140, 270]); add({ team: 'civ', x, y, hp: 30, maxhp: 30, look: { skin: pickc(rng, ['#f1c9a5', '#c68a62', '#8a5a3c', '#fde0c8']), hair: pickc(rng, ['#2a1a21', '#6b4226', '#a8a8b0']), jacket: pickc(rng, ['#3a78c8', '#e8788a', '#3fa59a', '#f6c91c', '#fb9045']) }, name: 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } }); }
@@ -73,7 +73,7 @@ export function stepArena(A, input, dt) {
     if (input.ax != null) P.ang = Math.atan2(input.ay - P.y, input.ax - P.x);
     if (input.reload || (P.gun && P.gun.clip <= 0)) { const was = P.gun && P.gun.rl; reload(P); if (P.gun && P.gun.rl > 0 && !(was > 0)) A.ev.push({ k: 'reload' }); }
     if (input.fire && P.gun) { if (!fireGun(A, P, P.x + Math.cos(P.ang) * 100, P.y + Math.sin(P.ang) * 100, 1)) { if (P.gun.clip <= 0) reload(P); } }
-    if (P.x <= P.r + 1 || P.x >= A.w - P.r - 1) { A.over = { outcome: 'fled' }; }
+    if (A.exit ? (P.y >= A.exit.y && P.x >= A.exit.x0 && P.x <= A.exit.x1) : (P.x <= P.r + 1 || P.x >= A.w - P.r - 1)) { A.over = { outcome: 'fled' }; }
   }
   // the others
   for (const u of A.units) {
@@ -125,10 +125,11 @@ function civAI(A, u, dt) {
   const ai = u.ai, danger = A.units.find(o => !o.dead && o.gun && o.team !== 'civ' && o.flash > 0 && hyp(o.x - u.x, o.y - u.y) < 220) || A.bullets.find(b => hyp(b.x - u.x, b.y - u.y) < 90);
   if (danger) { ai.panic = 3; ai.fy = danger.y; } if (ai.panic > 0) ai.panic -= dt;
   let mx = 0, my = 0;
-  if (ai.panic > 0) { const ex = u.x < A.w / 2 ? 0 : A.w, dx = ex - u.x; mx = Math.sign(dx); my = (ai.fy !== undefined ? Math.sign(u.y - ai.fy) * 0.4 : 0); u.run = true; }
+  if (ai.panic > 0 && A.exit) { const ex = (A.exit.x0 + A.exit.x1) / 2, dx = ex - u.x, dy = A.h - u.y; const d = Math.hypot(dx, dy) || 1; mx = dx / d; my = dy / d; u.run = true; }
+  else if (ai.panic > 0) { const ex = u.x < A.w / 2 ? 0 : A.w, dx = ex - u.x; mx = Math.sign(dx); my = (ai.fy !== undefined ? Math.sign(u.y - ai.fy) * 0.4 : 0); u.run = true; }
   else { if (ai.t <= 0) { ai.dir = A.rng.range(0, 6.28); ai.t = A.rng.range(1, 3); ai.idle = A.rng.chance(0.4); } if (!ai.idle) { mx = Math.cos(ai.dir) * 0.4; my = Math.sin(ai.dir) * 0.4; } }
   u.x += mx * (ai.panic > 0 ? 70 : 24) * dt; u.y += my * (ai.panic > 0 ? 70 : 24) * dt; pushOut(u, A.walls, A);
-  if (ai.panic > 0 && (u.x <= u.r + 1 || u.x >= A.w - u.r - 1)) { u.dead = true; u.left = true; }       // out of the picture, unhurt
+  if (ai.panic > 0 && (A.exit ? (u.y >= A.exit.y && u.x >= A.exit.x0 && u.x <= A.exit.x1) : (u.x <= u.r + 1 || u.x >= A.w - u.r - 1))) { u.dead = true; u.left = true; }       // out of the picture, unhurt
 }
 function resultOf(A) {
   const P = A.player, dead = [], hurt = [], civDead = A.units.filter(u => u.team === 'civ' && u.dead && !u.left).length, civHurt = A.units.filter(u => u.team === 'civ' && !u.dead && u.hp < u.maxhp).length;

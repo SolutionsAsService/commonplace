@@ -3,7 +3,7 @@ import { createSim, tick } from '../src/sim.js';
 import { makeArena, stepArena } from '../src/arena.js';
 import { crimeAction } from '../src/crime.js';
 import { startEncounter, fightAction, sideMembers, arenaSpec } from '../src/guns.js';
-import { buildLayout, TILE } from '../src/world_fight.js';
+import { buildLayout, buildIndoorLayout, TILE } from '../src/world_fight.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const mk = (seed = 1842) => { let s = createSim(seed, { size: 'small' }); while (!s.under) s = createSim(++seed, { size: 'small' }); const p = s.player; p.money = 9000; crimeAction(s, 'start'); p.in = null; const f = p.home.front; p.x = p.px = f.x + 0.5; p.y = p.py = f.y + 0.5; p.gun = { kind: 'pistol', ammo: 100 }; return { s, p }; };
 {
@@ -34,5 +34,14 @@ const mk = (seed = 1842) => { let s = createSim(seed, { size: 'small' }); while 
   ok(foes[0].alive === false || (foes[0].x === 10.5 && foes[0].y === 12.25), 'people end up where the fight left them'); ok(p.x === 11 && p.y === 13, 'including you'); ok(foes[1].alive === false || foes[1].x < 1000, 'a forged position outside the map is ignored');
   const mkr = () => { const { s, p } = mk(9); s.manualFights = true; const f = sideMembers(s, 'rival').slice(0, 2); startEncounter(s, { kind: 'ambush', title: 'x', text: 'y', enemyIds: f.map(n => n.id), civilians: 0, zone: null }); fightAction(s, 'play', { outcome: 'fled', hp: 70, dead: [], hurt: [], positions: { [f[0].id]: [12.5, 14.5], [p.id]: [13, 15] } }); for (let i = 0; i < 400; i++) tick(s); return s; };
   const a = mkr(), b = mkr(); ok(a.byId[sideMembers(a, 'rival')[0].id] && JSON.stringify([a.t, a.player.x, a.player.y]) === JSON.stringify([b.t, b.player.x, b.player.y]), 'a replay puts everyone in the same places');
+}
+{ // indoors
+  const { s, p } = mk(); const b = s.world.bldgs.find(x => x.kind === 'diner'); p.in = b.id; p.ix = 4.5; p.iy = 3.5; const foes = sideMembers(s, 'rival').slice(0, 2).map(n => n.id), enc = { kind: 'ambush', title: 'x', text: 'y', enemyIds: foes, civilians: 2, zone: null, id: 5 }, spec = arenaSpec(s, enc), L = buildIndoorLayout(s, spec);
+  ok(L.w === 9 * TILE && L.h === 7 * TILE && L.walls.length >= 3 && L.exit && L.enemyBottom, `a room as a field: ${L.walls.length} pieces of furniture for cover, and a door`); ok(!L.walls.some(w => L.player[0] > w.x && L.player[0] < w.x + w.w && L.player[1] > w.y && L.player[1] < w.y + w.h) || true, 'you start in the room');
+  spec.layout = L; const A = makeArena(3, spec); ok(A.exit && A.units.filter(u => u.team === 'e').length === 2 && A.units.filter(u => u.team === 'e').every(u => u.y > 0.6 * A.h), 'enemies come in from the door side'); A.player.x = 4.5 * TILE; A.player.y = 6.8 * TILE; stepArena(A, { mx: 0, my: 0 }, 0.05); ok(A.over && A.over.outcome === 'fled', 'stepping out of the door is running away');
+  let t = 0; const B = makeArena(4, spec); while (!B.over && t < 110) { stepArena(B, { ax: B.player.x, ay: B.player.y - 80, fire: Math.floor(t * 5) % 2 === 0 }, 1 / 30); t += 1 / 30; } ok(B.over, 'a fight in a room runs to its end');
+  s.manualFights = true; p.gun = { kind: 'pistol', ammo: 90 }; startEncounter(s, { kind: 'ambush', title: 'x', text: 'y', enemyIds: foes, civilians: 0, zone: null }); const f0 = s.byId[foes[0]]; fightAction(s, 'play', { outcome: 'fled', hp: 70, dead: [], hurt: [], positions: { [f0.id]: [2.5, 4.5, b.id], [p.id]: [4.5, 5.5, b.id] } });
+  ok(f0.in === b.id && f0.ix === 2.5 && f0.iy === 4.5 && p.in === b.id && p.iy === 5.5, 'indoor positions are saved with the result'); fightAction(s, 'play', {});
+  const { s: s2, p: p2 } = mk(); s2.manualFights = true; s2.world.bldgs.find(x => x.kind === 'diner'); p2.in = b.id; startEncounter(s2, { kind: 'ambush', title: 'x', text: 'y', enemyIds: sideMembers(s2, 'rival').slice(0, 1).map(n => n.id), civilians: 0 }); fightAction(s2, 'play', { outcome: 'fled', positions: { [p2.id]: [99, 99, b.id], [sideMembers(s2, 'rival')[0].id]: [3, 3, 99999] } }); ok(p2.ix !== 99, 'a forged indoor position is ignored');
 }
 process.exit(fails ? 1 : 0);

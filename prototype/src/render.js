@@ -140,9 +140,14 @@ export class Renderer {
   }
   interior(ctx, env, ui, now) {
     const v = this.iview, p = this.sim.player, b = this.sim.world.bldgs[p.in];
-    v.dpr = this.dpr; const fit = Math.min(this.cw / 600, this.ch / 470); v.zoom = fit * 1.0; v.cx = this.cw / 2 + 4 * fit; v.cy = this.ch / 2 + 6 * fit;
-    v.camX = 0; v.camY = (IW + IH) * 8 - 30;
+    v.dpr = this.dpr; const fit = Math.min(this.cw / 600, this.ch / 470), fw = this.fight && this.fight.active && this.fight.indoor ? this.fight : null; v.zoom = fit * (fw ? 1.55 : 1.0); v.cx = this.cw / 2 + 4 * fit; v.cy = this.ch / 2 + 6 * fit;
+    v.camX = 0; v.camY = (IW + IH) * 8 - 30; env.fight = fw;
+    if (fw) {
+      let tx = p.ix, ty = p.iy; if (fw.spectate) { const live = fw.A.units.filter(u => !u.dead && u.team !== 'obs'); if (live.length) { tx = live.reduce((a, u) => a + u.x, 0) / live.length / 32; ty = live.reduce((a, u) => a + u.y, 0) / live.length / 32; } }
+      const gx = (tx - ty) * 32, gy = (tx + ty) * 16 - 30; this.icam = this.icam || { x: gx, y: gy }; this.icam.x += (gx - this.icam.x) * 0.14; this.icam.y += (gy - this.icam.y) * 0.14; v.camX = this.icam.x; v.camY = this.icam.y;
+    }
     drawInterior(ctx, v, this.sim, env, b, ui);
+    if (fw) fw.banner(ctx, this.cw, this.ch, v, (x, y) => [x, y]);
     // the same warm lamp-and-window treatment
     const glow = env.glows, beacons = env.beacons;
     ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = mix('#ffffff', '#ffd8b0', 0.1 + 0.2 * env.dark); ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore();

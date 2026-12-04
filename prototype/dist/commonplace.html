@@ -2843,7 +2843,7 @@ const hyp = Math.hypot;
 
 function makeArena(seed, spec) {
   const rng = new RNG(seed), A = { w: AW, h: AH, t: 0, rng, walls: [], units: [], bullets: [], fx: [], msgs: [], ev: [], over: null, stats: { shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civHit: 0 }, nextId: 1, copTimer: spec.cops ? spec.cops.at : null, spec, limit: spec.limit || 100 };
-  const LY = spec.layout; if (LY) { A.w = LY.w; A.h = LY.h; A.walls = LY.walls.map(w => ({ ...w })); A.inWorld = true; }
+  const LY = spec.layout; if (LY) { A.w = LY.w; A.h = LY.h; A.walls = LY.walls.map(w => ({ ...w })); A.inWorld = true; A.exit = LY.exit || null; }
   // a crossroads: four blocks of buildings, a few cars and crates for cover
   const j = () => rng.int(-10, 10);
   if (!LY) {
@@ -2861,7 +2861,7 @@ function makeArena(seed, spec) {
     for (const [side, list, y0, y1] of [['a', spec.sideA || [], AH - 140, AH - 30], ['e', spec.sideB || [], 26, 130]]) for (const e of list) { const [x, y] = place([40, AW - 40], [y0, y1]); add({ team: side, npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: side === 'a' ? -Math.PI / 2 : Math.PI / 2 }); }
   } else
   A.player = add({ team: 'p', x: px, y: py, hp: p.hp, maxhp: 100, gun: gunOf(p.gun, p.ammo), look: p.look, name: p.name, ang: -Math.PI / 2 });
-  for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
+  for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], LY && LY.enemyBottom ? [AH * 0.7, AH - 14] : [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
   for (const al of spec.allies || []) { const [x, y] = place([AW / 2 - 90, AW / 2 + 90], [AH - 60, AH - 30]); add({ team: 'p', npcId: al.npcId, x, y, hp: 70, maxhp: 70, gun: gunOf('pistol', 999), look: al.look, name: al.name, skill: 0.55, ang: -Math.PI / 2 }); }
   if (LY && LY.civs) for (const c of LY.civs) add({ team: 'civ', npcId: c.npcId, x: c.x, y: c.y, hp: 30, maxhp: 30, look: c.look, name: c.name || 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } });
   for (let i = 0; i < (LY ? 0 : (spec.civilians || 0)); i++) { const [x, y] = place([30, AW - 30], [140, 270]); add({ team: 'civ', x, y, hp: 30, maxhp: 30, look: { skin: pickc(rng, ['#f1c9a5', '#c68a62', '#8a5a3c', '#fde0c8']), hair: pickc(rng, ['#2a1a21', '#6b4226', '#a8a8b0']), jacket: pickc(rng, ['#3a78c8', '#e8788a', '#3fa59a', '#f6c91c', '#fb9045']) }, name: 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } }); }
@@ -2902,7 +2902,7 @@ function stepArena(A, input, dt) {
     if (input.ax != null) P.ang = Math.atan2(input.ay - P.y, input.ax - P.x);
     if (input.reload || (P.gun && P.gun.clip <= 0)) { const was = P.gun && P.gun.rl; reload(P); if (P.gun && P.gun.rl > 0 && !(was > 0)) A.ev.push({ k: 'reload' }); }
     if (input.fire && P.gun) { if (!fireGun(A, P, P.x + Math.cos(P.ang) * 100, P.y + Math.sin(P.ang) * 100, 1)) { if (P.gun.clip <= 0) reload(P); } }
-    if (P.x <= P.r + 1 || P.x >= A.w - P.r - 1) { A.over = { outcome: 'fled' }; }
+    if (A.exit ? (P.y >= A.exit.y && P.x >= A.exit.x0 && P.x <= A.exit.x1) : (P.x <= P.r + 1 || P.x >= A.w - P.r - 1)) { A.over = { outcome: 'fled' }; }
   }
   // the others
   for (const u of A.units) {
@@ -2954,10 +2954,11 @@ function civAI(A, u, dt) {
   const ai = u.ai, danger = A.units.find(o => !o.dead && o.gun && o.team !== 'civ' && o.flash > 0 && hyp(o.x - u.x, o.y - u.y) < 220) || A.bullets.find(b => hyp(b.x - u.x, b.y - u.y) < 90);
   if (danger) { ai.panic = 3; ai.fy = danger.y; } if (ai.panic > 0) ai.panic -= dt;
   let mx = 0, my = 0;
-  if (ai.panic > 0) { const ex = u.x < A.w / 2 ? 0 : A.w, dx = ex - u.x; mx = Math.sign(dx); my = (ai.fy !== undefined ? Math.sign(u.y - ai.fy) * 0.4 : 0); u.run = true; }
+  if (ai.panic > 0 && A.exit) { const ex = (A.exit.x0 + A.exit.x1) / 2, dx = ex - u.x, dy = A.h - u.y; const d = Math.hypot(dx, dy) || 1; mx = dx / d; my = dy / d; u.run = true; }
+  else if (ai.panic > 0) { const ex = u.x < A.w / 2 ? 0 : A.w, dx = ex - u.x; mx = Math.sign(dx); my = (ai.fy !== undefined ? Math.sign(u.y - ai.fy) * 0.4 : 0); u.run = true; }
   else { if (ai.t <= 0) { ai.dir = A.rng.range(0, 6.28); ai.t = A.rng.range(1, 3); ai.idle = A.rng.chance(0.4); } if (!ai.idle) { mx = Math.cos(ai.dir) * 0.4; my = Math.sin(ai.dir) * 0.4; } }
   u.x += mx * (ai.panic > 0 ? 70 : 24) * dt; u.y += my * (ai.panic > 0 ? 70 : 24) * dt; pushOut(u, A.walls, A);
-  if (ai.panic > 0 && (u.x <= u.r + 1 || u.x >= A.w - u.r - 1)) { u.dead = true; u.left = true; }       // out of the picture, unhurt
+  if (ai.panic > 0 && (A.exit ? (u.y >= A.exit.y && u.x >= A.exit.x0 && u.x <= A.exit.x1) : (u.x <= u.r + 1 || u.x >= A.w - u.r - 1))) { u.dead = true; u.left = true; }       // out of the picture, unhurt
 }
 function resultOf(A) {
   const P = A.player, dead = [], hurt = [], civDead = A.units.filter(u => u.team === 'civ' && u.dead && !u.left).length, civHurt = A.units.filter(u => u.team === 'civ' && !u.dead && u.hp < u.maxhp).length;
@@ -3062,7 +3063,8 @@ function fightAction(sim, mode, res, pos) {
 }
 function placeThem(sim, pos) {
   if (!pos || typeof pos !== 'object') return; const w = sim.world;
-  for (const k of Object.keys(pos).slice(0, 24)) { const n = sim.byId[+k], v = pos[k]; if (!n || n.alive === false || !Array.isArray(v)) continue; const x = +v[0], y = +v[1]; if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > w.W || y > w.H) continue; n.x = n.px = x; n.y = n.py = y; n.in = null; n.path = []; n.plan = []; n.pi = 0; n.st = 'idle'; n.nextDecide = sim.t + 3; }
+  for (const k of Object.keys(pos).slice(0, 24)) { const n = sim.byId[+k], v = pos[k]; if (!n || n.alive === false || !Array.isArray(v)) continue; const x = +v[0], y = +v[1];
+    if (v.length === 3) { const b = sim.world.bldgs[+v[2]]; if (!b || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > 9 || y > 7) continue; n.in = b.id; n.ix = n.pix = x; n.iy = n.piy = y; n.x = n.px = b.front.x + 0.5; n.y = n.py = b.front.y + 0.5; n.path = []; n.plan = []; n.pi = 0; n.st = 'idle'; n.nextDecide = sim.t + 3; continue; } if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > w.W || y > w.H) continue; n.x = n.px = x; n.y = n.py = y; n.in = null; n.path = []; n.plan = []; n.pi = 0; n.st = 'idle'; n.nextDecide = sim.t + 3; }
 }
 function sanitize(r, watch) {
   const ids = a => (Array.isArray(a) ? a : []).map(Number).filter(Number.isFinite).slice(0, 12); const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), civDeadIds: ids(r.civDeadIds), civHurtIds: ids(r.civHurtIds), positions: r.positions && typeof r.positions === 'object' ? r.positions : null, dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
@@ -5779,7 +5781,7 @@ function drawInterior(ctx, view, sim, env, b, ui) {
   // items and people, sorted
   const draw = [];
   for (const it of L.items) draw.push({ k: it.x + it.w / 2 + it.y + it.h / 2 + (it.z === 0 ? -9 : 0), f: () => drawItem(ctx, view, it, env, wall) });
-  const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && roomOf(sim, n) === myRoom);
+  const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && (roomOf(sim, n) === myRoom || (env.fight && env.fight.has(n.id))));
   for (const n of occ) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
     draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: n.isPlayer && n.ipath && n.ipath.length }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
@@ -5790,6 +5792,7 @@ function drawInterior(ctx, view, sim, env, b, ui) {
     const ix = pet.pix + (pet.ix - pet.pix) * env.alpha, iy = pet.piy + (pet.iy - pet.piy) * env.alpha, mv = Math.hypot(pet.ix - pet.pix, pet.iy - pet.piy) > 0.01;
     draw.push({ k: ix + iy + 0.1, f: () => { const [sx, sy] = p(ix, iy, 0); const pp = { ...pet, fc: (pet.ix - pet.pix) >= 0 ? 1 : -1, back: false }; const head = drawPetCached(ctx, view, pp, sx, sy, { t: env.t, moving: mv, selected: ui.selPet === pet.id, hover: ui.hover === 100000 + pet.id }); env.people.push({ id: 100000 + pet.id, x: sx, y: sy - 8 * view.zoom, top: head, pet: true }); } });
   }
+  if (env.fight) env.fight.overlay(draw, view, (x, y) => [x, y], ctx, env.t);
   draw.sort((a, b2) => a.k - b2.k); for (const d of draw) d.f();
   // exit mat
   const ex = [p(3.2, IH - 0.9, 0), p(5.8, IH - 0.9, 0), p(5.8, IH - 0.1, 0), p(3.2, IH - 0.1, 0)];
@@ -6052,9 +6055,14 @@ class Renderer {
   }
   interior(ctx, env, ui, now) {
     const v = this.iview, p = this.sim.player, b = this.sim.world.bldgs[p.in];
-    v.dpr = this.dpr; const fit = Math.min(this.cw / 600, this.ch / 470); v.zoom = fit * 1.0; v.cx = this.cw / 2 + 4 * fit; v.cy = this.ch / 2 + 6 * fit;
-    v.camX = 0; v.camY = (IW + IH) * 8 - 30;
+    v.dpr = this.dpr; const fit = Math.min(this.cw / 600, this.ch / 470), fw = this.fight && this.fight.active && this.fight.indoor ? this.fight : null; v.zoom = fit * (fw ? 1.55 : 1.0); v.cx = this.cw / 2 + 4 * fit; v.cy = this.ch / 2 + 6 * fit;
+    v.camX = 0; v.camY = (IW + IH) * 8 - 30; env.fight = fw;
+    if (fw) {
+      let tx = p.ix, ty = p.iy; if (fw.spectate) { const live = fw.A.units.filter(u => !u.dead && u.team !== 'obs'); if (live.length) { tx = live.reduce((a, u) => a + u.x, 0) / live.length / 32; ty = live.reduce((a, u) => a + u.y, 0) / live.length / 32; } }
+      const gx = (tx - ty) * 32, gy = (tx + ty) * 16 - 30; this.icam = this.icam || { x: gx, y: gy }; this.icam.x += (gx - this.icam.x) * 0.14; this.icam.y += (gy - this.icam.y) * 0.14; v.camX = this.icam.x; v.camY = this.icam.y;
+    }
     drawInterior(ctx, v, this.sim, env, b, ui);
+    if (fw) fw.banner(ctx, this.cw, this.ch, v, (x, y) => [x, y]);
     // the same warm lamp-and-window treatment
     const glow = env.glows, beacons = env.beacons;
     ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = mix('#ffffff', '#ffd8b0', 0.1 + 0.2 * env.dark); ctx.fillRect(0, 0, this.cw, this.ch); ctx.restore();
@@ -6222,6 +6230,8 @@ class Studio {
 
 
 
+
+
 const TILE = 32, WIN_W = 20, WIN_H = 13;
 const WF_INK = '#2a1a21';
 
@@ -6244,6 +6254,16 @@ function buildLayout(sim, spec) {
   return { ox, oy, w: W * TILE, h: H * TILE, walls, spots, player: pp, civs };
 }
 
+// the room you are in, as a field: the furniture is the cover, the door is the way out
+function buildIndoorLayout(sim, spec) {
+  const p = sim.player, b = sim.world.bldgs[p.in], L0 = layout(b.kind), walls = [], spots = [];
+  for (const it of L0.items) if (it.z > 0.1) walls.push({ x: it.x * TILE, y: it.y * TILE, w: it.w * TILE, h: it.h * TILE, k: 'furniture' });
+  for (const f of L0.free) spots.push([f.x * TILE, f.y * TILE]);
+  const used = new Set([p.id, ...(spec.enemies || []).map(e => e.npcId), ...(spec.allies || []).map(e => e.npcId), ...(spec.sideA || []).map(e => e.npcId), ...(spec.sideB || []).map(e => e.npcId)]), room = roomOf(sim, p);
+  const civs = sim.npcs.filter(n => !used.has(n.id) && !n.isPlayer && n.in === b.id && roomOf(sim, n) === room && n.alive !== false && !n.arrested && !n.mob && !n.gang && !n.crew).slice(0, 5).map(n => ({ npcId: n.id, x: n.ix * TILE, y: n.iy * TILE, name: n.name, look: { skin: n.look.skin, hair: n.look.hairCol, jacket: n.look.jacket } }));
+  return { ox: 0, oy: 0, w: IW * TILE, h: IH * TILE, walls, spots, player: [p.ix * TILE, p.iy * TILE], civs, exit: { x0: 3 * TILE, x1: 6 * TILE, y: (IH - 0.9) * TILE }, enemyBottom: true, bid: b.id };
+}
+
 class WorldFight {
   constructor(game) {
     this.g = game; this.active = false; this.keys = new Set(); this.aim = null; this.firing = false; this.fast = false; this.over = false; this.shots = 0;
@@ -6262,22 +6282,23 @@ class WorldFight {
   }
   start(enc) {
     const g = this.g, sim = g.sim, r = g.renderer; this.enc = enc; this.spectate = enc.kind === 'watch';
-    { const p = sim.player; if (p.in != null) { const b = sim.world.bldgs[p.in]; p.in = null; p.x = p.px = b.front.x + 0.5; p.y = p.py = b.front.y + 0.5; p.path = []; } }
-    const spec = arenaSpec(sim, enc), L = buildLayout(sim, spec); spec.layout = L; this.spec = spec; this.L = L;
+    this.indoor = sim.player.in != null;
+    const spec = arenaSpec(sim, enc), L = this.indoor ? buildIndoorLayout(sim, spec) : buildLayout(sim, spec); spec.layout = L; this.spec = spec; this.L = L;
     this.A = makeArena(spec.seed, spec); this.active = true; this.over = false; this.keys.clear(); this.firing = false; this.aim = null; this.fast = false; this.prev = new Map();
-    this.saved = { tz: r.cam.tz, follow: r.follow }; r.cam.tz = this.spectate ? 1.1 : 1.3; r.follow = !this.spectate; r.fight = this;
-    for (const u of this.A.units) { const n = u.team === 'obs' ? null : sim.byId[u.npcId]; if (n && !n.isPlayer) { n.in = null; n.path = []; n.plan = []; n.pi = 0; n.bubble = null; } }
+    this.saved = { tz: r.cam.tz, follow: r.follow }; if (!this.indoor) { r.cam.tz = this.spectate ? 1.1 : 1.3; r.follow = !this.spectate; } r.fight = this; r.icam = null;
+    for (const u of this.A.units) { const n = u.team === 'obs' ? null : sim.byId[u.npcId]; if (n && !n.isPlayer) { if (!this.indoor) n.in = null; else { n.in = L.bid; n.unit = n.unit; } n.path = []; n.plan = []; n.pi = 0; n.bubble = null; } }
     const p = sim.player, pu = this.A.player; if (!this.spectate) { p.path = []; p.plan = []; p.pending = null; p.driving = false; }
     this.sync(true);
-    const bar = this.bar; bar.classList.remove('hidden'); bar.querySelector('#wf-title').textContent = enc.title; bar.querySelector('#wf-help').textContent = this.spectate ? 'You are watching from the corner. Skip ahead if you would rather not.' : 'Move: W A S D. Aim with the mouse, click or Space to fire, R to reload. Q and E turn the camera. Reach the edge of the block to run.';
+    const bar = this.bar; bar.classList.remove('hidden'); bar.querySelector('#wf-title').textContent = enc.title; bar.querySelector('#wf-help').textContent = this.spectate ? 'You are watching from the corner. Skip ahead if you would rather not.' : 'Move: W A S D. Aim with the mouse, click or Space to fire, R to reload.' + (this.indoor ? ' Reach the door to run.' : ' Q and E turn the camera. Reach the edge of the block to run.');
     bar.querySelector('#wf-fast').style.display = this.spectate ? '' : 'none'; bar.querySelector('#wf-flee').style.display = this.spectate ? 'none' : ''; bar.querySelector('#wf-auto').textContent = this.spectate ? 'Skip ahead' : 'Leave it to chance';
     g.setSpeed && g.setSpeed(0);
   }
-  toWorld(ax, ay) { const r = this.g.renderer, [rx, ry] = r.view.inv(ax, ay), [x, y] = rotPt((4 - r.rot) % 4, rx, ry, r.rw.W, r.rw.H); return [(x - this.L.ox) * TILE, (y - this.L.oy) * TILE]; }
+  has(id) { return !!this.A && this.A.units.some(u => u.npcId === id); }
+  toWorld(ax, ay) { if (this.indoor) { const [x, y] = this.g.renderer.iview.inv(ax, ay); return [x * TILE, y * TILE]; } const r = this.g.renderer, [rx, ry] = r.view.inv(ax, ay), [x, y] = rotPt((4 - r.rot) % 4, rx, ry, r.rw.W, r.rw.H); return [(x - this.L.ox) * TILE, (y - this.L.oy) * TILE]; }
   input() {
     const K = this.keys, sx = (K.has('d') || K.has('right') ? 1 : 0) - (K.has('a') || K.has('left') ? 1 : 0), sy = (K.has('s') || K.has('down') ? 1 : 0) - (K.has('w') || K.has('up') ? 1 : 0);
     let mx = (sx / 32 + sy / 16) / 2, my = (sy / 16 - sx / 32) / 2; const m = Math.hypot(mx, my) || 1; mx /= m; my /= m; if (!sx && !sy) { mx = 0; my = 0; }
-    for (let i = 0; i < (4 - this.g.renderer.rot) % 4; i++) { const t = mx; mx = -my; my = t; }          // the camera may be turned: screen directions map back to the world
+    if (!this.indoor) for (let i = 0; i < (4 - this.g.renderer.rot) % 4; i++) { const t = mx; mx = -my; my = t; }          // the camera may be turned: screen directions map back to the world
     const inp = { mx, my, fire: this.firing || K.has('fire'), reload: K.has('r') };
     if (this.aim) { const [ax, ay] = this.toWorld(this.aim[0], this.aim[1]); inp.ax = ax; inp.ay = ay; }
     if (!this.spec.player.gun) inp.fire = false; return inp;
@@ -6293,6 +6314,14 @@ class WorldFight {
   // the real people take the arena's positions
   sync(first) {
     const sim = this.g.sim, A = this.A, L = this.L;
+    if (this.indoor) {
+      for (const u of A.units) {
+        if (u.team === 'obs') continue; const n = u.npcId != null ? sim.byId[u.npcId] : (u === A.player ? sim.player : null); if (!n) continue;
+        const ix = u.x / TILE, iy = u.y / TILE; n.pix = first ? ix : n.ix; n.piy = first ? iy : n.iy; n.face = ix - n.pix >= 0 ? 1 : -1; n.ix = ix; n.iy = iy; n.in = L.bid; n.st = Math.hypot(n.ix - n.pix, n.iy - n.piy) > 0.004 ? 'moving' : 'idle';
+        if (n.isPlayer) n.ipath = n.st === 'moving' ? [1] : [];
+      }
+      return;
+    }
     for (const u of A.units) {
       if (u.team === 'obs') continue; const n = u.npcId != null ? sim.byId[u.npcId] : (u === A.player ? sim.player : null); if (!n) continue;
       const wx = L.ox + u.x / TILE, wy = L.oy + u.y / TILE; n.px = first ? wx : n.x; n.py = first ? wy : n.y; n.x = wx; n.y = wy; n.in = null;
@@ -6307,10 +6336,10 @@ class WorldFight {
   }
   finish(mode) {
     if (!this.active) return; const A = this.A, res = A.over ? A.over.result : null, sim = this.g.sim, r = this.g.renderer;
-    this.active = false; r.fight = null; r.cam.tz = this.saved.tz; r.follow = this.saved.follow || true; this.bar.classList.add('hidden');
+    this.active = false; r.fight = null; if (!this.indoor) { r.cam.tz = this.saved.tz; r.follow = this.saved.follow || true; } r.icam = null; this.bar.classList.add('hidden');
     for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) { n.st = 'idle'; n.path = []; n.plan = []; n.pi = 0; n.px = n.x; n.py = n.y; n.nextDecide = sim.t + 3; } }
     const p = sim.player; p.st = 'idle'; p.px = p.x; p.py = p.y;
-    const pos = {}; for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) pos[n.id] = [Math.round(n.x * 100) / 100, Math.round(n.y * 100) / 100]; } pos[p.id] = [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100];
+    const pos = {}, rr = v => Math.round(v * 100) / 100; if (this.indoor) { const bid = this.L.bid; for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) pos[n.id] = [rr(n.ix), rr(n.iy), bid]; } pos[p.id] = [rr(p.ix), rr(p.iy), bid]; } else { for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) pos[n.id] = [rr(n.x), rr(n.y)]; } pos[p.id] = [rr(p.x), rr(p.y)]; }
     const out = this.g.exec({ k: 'fight', mode: mode === 'play' ? 'play' : mode, result: mode === 'play' ? { ...res, positions: pos } : undefined, pos: mode === 'play' ? undefined : pos });
     if (out && out.text) this.g.ui.toast(out.text, 7000); this.g.ui.renderNeeds && this.g.ui.renderNeeds(true); this.g.ui.update(true);
   }

@@ -72,7 +72,7 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
   // items and people, sorted
   const draw = [];
   for (const it of L.items) draw.push({ k: it.x + it.w / 2 + it.y + it.h / 2 + (it.z === 0 ? -9 : 0), f: () => drawItem(ctx, view, it, env, wall) });
-  const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && roomOf(sim, n) === myRoom);
+  const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && (roomOf(sim, n) === myRoom || (env.fight && env.fight.has(n.id))));
   for (const n of occ) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
     draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: n.isPlayer && n.ipath && n.ipath.length }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
@@ -83,6 +83,7 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
     const ix = pet.pix + (pet.ix - pet.pix) * env.alpha, iy = pet.piy + (pet.iy - pet.piy) * env.alpha, mv = Math.hypot(pet.ix - pet.pix, pet.iy - pet.piy) > 0.01;
     draw.push({ k: ix + iy + 0.1, f: () => { const [sx, sy] = p(ix, iy, 0); const pp = { ...pet, fc: (pet.ix - pet.pix) >= 0 ? 1 : -1, back: false }; const head = drawPetCached(ctx, view, pp, sx, sy, { t: env.t, moving: mv, selected: ui.selPet === pet.id, hover: ui.hover === 100000 + pet.id }); env.people.push({ id: 100000 + pet.id, x: sx, y: sy - 8 * view.zoom, top: head, pet: true }); } });
   }
+  if (env.fight) env.fight.overlay(draw, view, (x, y) => [x, y], ctx, env.t);
   draw.sort((a, b2) => a.k - b2.k); for (const d of draw) d.f();
   // exit mat
   const ex = [p(3.2, IH - 0.9, 0), p(5.8, IH - 0.9, 0), p(5.8, IH - 0.1, 0), p(3.2, IH - 0.1, 0)];

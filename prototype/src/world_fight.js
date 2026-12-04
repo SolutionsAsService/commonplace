@@ -7,6 +7,8 @@ import { arenaSpec } from './guns.js';
 import { walkable, rotPt } from './world.js';
 import { sfx } from './sound.js';
 import { defaultLook } from './looks.js';
+import { layout, IW, IH } from './interiors.js';
+import { roomOf } from './state.js';
 
 export const TILE = 32, WIN_W = 20, WIN_H = 13;
 const WF_INK = '#2a1a21';
@@ -30,6 +32,16 @@ export function buildLayout(sim, spec) {
   return { ox, oy, w: W * TILE, h: H * TILE, walls, spots, player: pp, civs };
 }
 
+// the room you are in, as a field: the furniture is the cover, the door is the way out
+export function buildIndoorLayout(sim, spec) {
+  const p = sim.player, b = sim.world.bldgs[p.in], L0 = layout(b.kind), walls = [], spots = [];
+  for (const it of L0.items) if (it.z > 0.1) walls.push({ x: it.x * TILE, y: it.y * TILE, w: it.w * TILE, h: it.h * TILE, k: 'furniture' });
+  for (const f of L0.free) spots.push([f.x * TILE, f.y * TILE]);
+  const used = new Set([p.id, ...(spec.enemies || []).map(e => e.npcId), ...(spec.allies || []).map(e => e.npcId), ...(spec.sideA || []).map(e => e.npcId), ...(spec.sideB || []).map(e => e.npcId)]), room = roomOf(sim, p);
+  const civs = sim.npcs.filter(n => !used.has(n.id) && !n.isPlayer && n.in === b.id && roomOf(sim, n) === room && n.alive !== false && !n.arrested && !n.mob && !n.gang && !n.crew).slice(0, 5).map(n => ({ npcId: n.id, x: n.ix * TILE, y: n.iy * TILE, name: n.name, look: { skin: n.look.skin, hair: n.look.hairCol, jacket: n.look.jacket } }));
+  return { ox: 0, oy: 0, w: IW * TILE, h: IH * TILE, walls, spots, player: [p.ix * TILE, p.iy * TILE], civs, exit: { x0: 3 * TILE, x1: 6 * TILE, y: (IH - 0.9) * TILE }, enemyBottom: true, bid: b.id };
+}
+
 export class WorldFight {
   constructor(game) {
     this.g = game; this.active = false; this.keys = new Set(); this.aim = null; this.firing = false; this.fast = false; this.over = false; this.shots = 0;
@@ -48,22 +60,23 @@ export class WorldFight {
   }
   start(enc) {
     const g = this.g, sim = g.sim, r = g.renderer; this.enc = enc; this.spectate = enc.kind === 'watch';
-    { const p = sim.player; if (p.in != null) { const b = sim.world.bldgs[p.in]; p.in = null; p.x = p.px = b.front.x + 0.5; p.y = p.py = b.front.y + 0.5; p.path = []; } }
-    const spec = arenaSpec(sim, enc), L = buildLayout(sim, spec); spec.layout = L; this.spec = spec; this.L = L;
+    this.indoor = sim.player.in != null;
+    const spec = arenaSpec(sim, enc), L = this.indoor ? buildIndoorLayout(sim, spec) : buildLayout(sim, spec); spec.layout = L; this.spec = spec; this.L = L;
     this.A = makeArena(spec.seed, spec); this.active = true; this.over = false; this.keys.clear(); this.firing = false; this.aim = null; this.fast = false; this.prev = new Map();
-    this.saved = { tz: r.cam.tz, follow: r.follow }; r.cam.tz = this.spectate ? 1.1 : 1.3; r.follow = !this.spectate; r.fight = this;
-    for (const u of this.A.units) { const n = u.team === 'obs' ? null : sim.byId[u.npcId]; if (n && !n.isPlayer) { n.in = null; n.path = []; n.plan = []; n.pi = 0; n.bubble = null; } }
+    this.saved = { tz: r.cam.tz, follow: r.follow }; if (!this.indoor) { r.cam.tz = this.spectate ? 1.1 : 1.3; r.follow = !this.spectate; } r.fight = this; r.icam = null;
+    for (const u of this.A.units) { const n = u.team === 'obs' ? null : sim.byId[u.npcId]; if (n && !n.isPlayer) { if (!this.indoor) n.in = null; else { n.in = L.bid; n.unit = n.unit; } n.path = []; n.plan = []; n.pi = 0; n.bubble = null; } }
     const p = sim.player, pu = this.A.player; if (!this.spectate) { p.path = []; p.plan = []; p.pending = null; p.driving = false; }
     this.sync(true);
-    const bar = this.bar; bar.classList.remove('hidden'); bar.querySelector('#wf-title').textContent = enc.title; bar.querySelector('#wf-help').textContent = this.spectate ? 'You are watching from the corner. Skip ahead if you would rather not.' : 'Move: W A S D. Aim with the mouse, click or Space to fire, R to reload. Q and E turn the camera. Reach the edge of the block to run.';
+    const bar = this.bar; bar.classList.remove('hidden'); bar.querySelector('#wf-title').textContent = enc.title; bar.querySelector('#wf-help').textContent = this.spectate ? 'You are watching from the corner. Skip ahead if you would rather not.' : 'Move: W A S D. Aim with the mouse, click or Space to fire, R to reload.' + (this.indoor ? ' Reach the door to run.' : ' Q and E turn the camera. Reach the edge of the block to run.');
     bar.querySelector('#wf-fast').style.display = this.spectate ? '' : 'none'; bar.querySelector('#wf-flee').style.display = this.spectate ? 'none' : ''; bar.querySelector('#wf-auto').textContent = this.spectate ? 'Skip ahead' : 'Leave it to chance';
     g.setSpeed && g.setSpeed(0);
   }
-  toWorld(ax, ay) { const r = this.g.renderer, [rx, ry] = r.view.inv(ax, ay), [x, y] = rotPt((4 - r.rot) % 4, rx, ry, r.rw.W, r.rw.H); return [(x - this.L.ox) * TILE, (y - this.L.oy) * TILE]; }
+  has(id) { return !!this.A && this.A.units.some(u => u.npcId === id); }
+  toWorld(ax, ay) { if (this.indoor) { const [x, y] = this.g.renderer.iview.inv(ax, ay); return [x * TILE, y * TILE]; } const r = this.g.renderer, [rx, ry] = r.view.inv(ax, ay), [x, y] = rotPt((4 - r.rot) % 4, rx, ry, r.rw.W, r.rw.H); return [(x - this.L.ox) * TILE, (y - this.L.oy) * TILE]; }
   input() {
     const K = this.keys, sx = (K.has('d') || K.has('right') ? 1 : 0) - (K.has('a') || K.has('left') ? 1 : 0), sy = (K.has('s') || K.has('down') ? 1 : 0) - (K.has('w') || K.has('up') ? 1 : 0);
     let mx = (sx / 32 + sy / 16) / 2, my = (sy / 16 - sx / 32) / 2; const m = Math.hypot(mx, my) || 1; mx /= m; my /= m; if (!sx && !sy) { mx = 0; my = 0; }
-    for (let i = 0; i < (4 - this.g.renderer.rot) % 4; i++) { const t = mx; mx = -my; my = t; }          // the camera may be turned: screen directions map back to the world
+    if (!this.indoor) for (let i = 0; i < (4 - this.g.renderer.rot) % 4; i++) { const t = mx; mx = -my; my = t; }          // the camera may be turned: screen directions map back to the world
     const inp = { mx, my, fire: this.firing || K.has('fire'), reload: K.has('r') };
     if (this.aim) { const [ax, ay] = this.toWorld(this.aim[0], this.aim[1]); inp.ax = ax; inp.ay = ay; }
     if (!this.spec.player.gun) inp.fire = false; return inp;
@@ -79,6 +92,14 @@ export class WorldFight {
   // the real people take the arena's positions
   sync(first) {
     const sim = this.g.sim, A = this.A, L = this.L;
+    if (this.indoor) {
+      for (const u of A.units) {
+        if (u.team === 'obs') continue; const n = u.npcId != null ? sim.byId[u.npcId] : (u === A.player ? sim.player : null); if (!n) continue;
+        const ix = u.x / TILE, iy = u.y / TILE; n.pix = first ? ix : n.ix; n.piy = first ? iy : n.iy; n.face = ix - n.pix >= 0 ? 1 : -1; n.ix = ix; n.iy = iy; n.in = L.bid; n.st = Math.hypot(n.ix - n.pix, n.iy - n.piy) > 0.004 ? 'moving' : 'idle';
+        if (n.isPlayer) n.ipath = n.st === 'moving' ? [1] : [];
+      }
+      return;
+    }
     for (const u of A.units) {
       if (u.team === 'obs') continue; const n = u.npcId != null ? sim.byId[u.npcId] : (u === A.player ? sim.player : null); if (!n) continue;
       const wx = L.ox + u.x / TILE, wy = L.oy + u.y / TILE; n.px = first ? wx : n.x; n.py = first ? wy : n.y; n.x = wx; n.y = wy; n.in = null;
@@ -93,10 +114,10 @@ export class WorldFight {
   }
   finish(mode) {
     if (!this.active) return; const A = this.A, res = A.over ? A.over.result : null, sim = this.g.sim, r = this.g.renderer;
-    this.active = false; r.fight = null; r.cam.tz = this.saved.tz; r.follow = this.saved.follow || true; this.bar.classList.add('hidden');
+    this.active = false; r.fight = null; if (!this.indoor) { r.cam.tz = this.saved.tz; r.follow = this.saved.follow || true; } r.icam = null; this.bar.classList.add('hidden');
     for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) { n.st = 'idle'; n.path = []; n.plan = []; n.pi = 0; n.px = n.x; n.py = n.y; n.nextDecide = sim.t + 3; } }
     const p = sim.player; p.st = 'idle'; p.px = p.x; p.py = p.y;
-    const pos = {}; for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) pos[n.id] = [Math.round(n.x * 100) / 100, Math.round(n.y * 100) / 100]; } pos[p.id] = [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100];
+    const pos = {}, rr = v => Math.round(v * 100) / 100; if (this.indoor) { const bid = this.L.bid; for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) pos[n.id] = [rr(n.ix), rr(n.iy), bid]; } pos[p.id] = [rr(p.ix), rr(p.iy), bid]; } else { for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) pos[n.id] = [rr(n.x), rr(n.y)]; } pos[p.id] = [rr(p.x), rr(p.y)]; }
     const out = this.g.exec({ k: 'fight', mode: mode === 'play' ? 'play' : mode, result: mode === 'play' ? { ...res, positions: pos } : undefined, pos: mode === 'play' ? undefined : pos });
     if (out && out.text) this.g.ui.toast(out.text, 7000); this.g.ui.renderNeeds && this.g.ui.renderNeeds(true); this.g.ui.update(true);
   }
