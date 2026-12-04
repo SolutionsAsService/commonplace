@@ -117,3 +117,7 @@ Five world themes as data (`src/themes.js`), a `SAND` tile, themed trees and bac
 ## Slice 11: Dynasty (built)
 
 Generations: the player ages and dies, play passes to a chosen heir; time skip by week, month, year or five years while the town lives on; households form and split. See D32. Next candidates: playing as a child, business ownership, wills and disputes, bus riders and tiered simulation for City, an independent critic round, building placement.
+
+## Slice 12: Business ownership (built)
+
+Buy, improve, sell and inherit shops; see D33. Next candidates: playing as a child, wills and disputes, shop prices and staff, bus riders and tiered simulation for City, an independent critic round, building placement.

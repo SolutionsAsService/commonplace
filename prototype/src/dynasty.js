@@ -3,6 +3,7 @@ import { dailyJobs } from './career.js';
 import { dailyRomance } from './romance.js';
 import { familyDaily, childrenOf, siblingsOf, grandchildrenOf, die } from './family.js';
 import { runMods } from './mods.js';
+import { bizRoll, handOnBusinesses } from './business.js';
 
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
 // (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
@@ -84,6 +85,7 @@ export function succeed(sim, id, retire = false) {
   const gift = Math.round(old.money * share); heir.money += gift; old.money -= gift; heir.inherited = (old.inherited || []).slice(); if (!retire) old.inherited = [];
   for (const pet of sim.pets || []) if (pet.owner === old.id) pet.owner = heir.id;
   if (!retire && !(old.hh || []).includes(heir)) { moveTo(sim, heir, old.home, old.unit); heir.hh = old.hh || [heir]; if (!heir.hh.includes(heir)) heir.hh.push(heir); }
+  handOnBusinesses(sim, old, heir);
   old.isPlayer = false; heir.isPlayer = true; sim.player = heir; old.dead = false;
   sim.line = sim.line || []; sim.line.push({ name: old.name, age: old.age, until: sim.t, how: retire ? 'handed over' : 'died' });
   sim.generation = (sim.generation || 1) + 1; sim.succession = null;
@@ -103,7 +105,7 @@ export function skipTime(sim, days) {
   let day = dayOf(sim.t), done = 0;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
-    for (const id in sim.biz) sim.biz[id].today = 0;
+    bizRoll(sim, true);
     if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t))) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;

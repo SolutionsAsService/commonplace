@@ -9,6 +9,7 @@ import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
 import { treeOf } from './family.js';
+import { OWNABLE, ownedBy, bizPrice, investCost, dailyProfit } from './business.js';
 import { heirCandidates, SKIP_CHOICES } from './dynasty.js';
 import { encodeShare } from './worldedit.js';
 import { WTHEMES, THEME_KEYS } from './themes.js';
@@ -52,8 +53,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz]'); if (!t) return;
       const d = t.dataset;
+      if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
         const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
         if (what === 'succeed' || what === 'retire') { if (r && r.ok) { this.state.selected = null; this.state.selPet = null; this.person = null; this.$('modal').classList.add('hidden'); this.succKey = null; this.g.renderer.follow = true; this.g.setSpeed(1); this.sig = null; } }
@@ -406,8 +408,10 @@ export class UI {
   business() {
     const sim = this.sim, p = sim.player;
     let h = `<div class="sec">The Maple Dispatch</div>` + (p.dispatch ? `<div class="kv"><span>Subscribers</span><b>${p.subs}</b></div><div class="kv"><span>Income</span><b>$${Math.round(p.subs * 0.4)} / day</b></div><p class="hint">Stories you publish here grow it if they are true and shrink it if they are wrong.</p>` : `<p class="hint">A newsletter of your own: no editor, lower pay, all the risk.</p><div class="btns"><button class="btn" data-act="launch" ${p.money < 150 ? 'disabled' : ''}>Launch for $150</button></div>`);
+    const mine = ownedBy(sim, p);
+    if (mine.length) { h += '<div class="sec">Your businesses</div>'; for (const id of mine) { const b = sim.world.bldgs[id], z = sim.biz[id], ic = investCost(sim, b); h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>Level ${z.level || 1} · about $${Math.round(dailyProfit(sim, id, z.avg || 0))} / day · $${Math.round(z.profit || 0)} so far</small></span><span class="r"><button class="btn" data-biz="invest:${id}" ${(z.level || 1) >= 3 || p.money < ic ? 'disabled' : ''}>Improve $${ic}</button> <button class="btn dim" data-biz="sell:${id}">Sell</button></span></div>`; } h += '<p class="hint">You take 40% of the takings after $55 a day upkeep; the staff keep their jobs. A better shop earns a quarter more per level.</p>'; }
     h += '<div class="sec">Town businesses</div>';
-    for (const b of sim.world.bldgs) { const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>${open ? 'Open' : 'Closed'} · ${staff} staff · ${inside} inside</small></span><span class="r">$${Math.round(bz.today)} today<br>${bz.visits} visits</span></div>`; }
+    for (const b of sim.world.bldgs) { const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], buy = b.kind in OWNABLE && bz.owner == null ? `<button class="btn dim" data-biz="buy:${b.id}" ${p.money < bizPrice(sim, b) ? 'disabled' : ''}>Buy $${bizPrice(sim, b)}</button>` : bz.owner === p.id ? '<small>yours</small>' : '', open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>${open ? 'Open' : 'Closed'} · ${staff} staff · ${inside} inside</small></span><span class="r">$${Math.round(bz.today)} today<br>${bz.visits} visits<br>${buy}</span></div>`; }
     return h;
   }
   city() {

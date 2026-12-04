@@ -76,6 +76,7 @@ const path = require('path');
     });
     ok(r.panel && r.skip, `dynasty: the line panel and skip buttons work (${JSON.stringify([r.panel, r.skip])})`);
     ok(r.modal && r.heir && r.runs, `dynasty: a death opens the heir choice, choosing passes play on (${JSON.stringify([r.modal, r.heir, r.runs, r.dbg])})`);
+    ok(await p.evaluate(async () => { const g = window.game, sh = g.sim.world.bldgs.find(b => b.kind === 'cafe' || b.kind === 'diner'); g.sim.player.money = 9000; g.ui.openTab('business'); const btn = document.querySelector(`[data-biz="buy:${sh.id}"]`); if (!btn) return false; btn.click(); return g.sim.biz[sh.id].owner === g.sim.player.id && /your businesses/i.test(document.getElementById('panel').innerText); }), 'business: a shop is bought from the Business tab');
     await p.close();
   }
   ok(errs.length === 0, errs.length ? 'page errors: ' + errs.slice(0, 4).join(' | ') : 'no page errors in the bundle');
