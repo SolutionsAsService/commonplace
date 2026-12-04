@@ -81,6 +81,39 @@ export function heirCandidates(sim, p = sim.player) {
   return out.slice(0, 8);
 }
 
+// ---- wills and disputes ----
+// A will names shares of the money (percent; the rest goes to whoever you play next). Without one, the law gives
+// a quarter of the estate to the other children and spouse; anyone left out or short-changed may contest.
+export function writeWill(sim, id, pct) {
+  const p = sim.player, n = sim.byId[id]; if (p.dead) return { ok: false, text: 'Too late for a will.' };
+  if (!n || n.alive === false || !heirCandidates(sim, p).some(c => c.n === n)) return { ok: false, text: 'Choose someone from your family list.' };
+  pct = Math.max(0, Math.min(100, Math.round(+pct || 0))); const w = p.will = p.will || { shares: {} };
+  const others = Object.entries(w.shares).filter(([k]) => +k !== id).reduce((a, [, v]) => a + v, 0);
+  if (others + pct > 100) return { ok: false, text: `A will cannot give away more than 100% (${others}% already).` };
+  if (pct) w.shares[id] = pct; else delete w.shares[id];
+  return { ok: true, text: pct ? `${n.name} will receive ${pct}% of your money.` : `${n.name} is left out of the will.` };
+}
+function estate(sim, old, heir) {
+  const kin = heirCandidates(sim, old).filter(c => c.n !== heir && ['Son', 'Daughter', 'Spouse'].includes(c.label)).map(c => c.n), money = Math.max(0, Math.round(old.money)), paid = {}, notes = [];
+  const w = old.will, listed = w ? Object.entries(w.shares).filter(([k, v]) => v > 0 && sim.byId[k] && sim.byId[k].alive !== false) : [];
+  if (w && listed.length) { for (const [k, v] of listed) if (sim.byId[k] !== heir) paid[k] = Math.round(money * v / 100); }
+  else if (kin.length) for (const n of kin) paid[n.id] = Math.round(money * 0.25 / kin.length);
+  let gift = money - Object.values(paid).reduce((a, b) => a + b, 0);
+  const fair = money * (w && listed.length ? 1 : 0.25) / Math.max(1, kin.length + 1);
+  for (const n of kin) {
+    const got = paid[n.id] || 0, aff = (rel(n, old, false) || { aff: 0 }).aff;
+    if (got >= fair * 0.5 || money < 400) continue;
+    const odds = clamp(0.35 + (got === 0 ? 0.3 : 0) - aff / 400, 0.1, 0.85);
+    if (sim.rng.next() < odds) {
+      const fee = Math.round(Math.min(gift, money * 0.08)), settle = Math.round(Math.min(gift - fee, money * 0.15)); gift -= fee + settle; paid[n.id] = got + settle;
+      const r = rel(n, heir), q = rel(heir, n); r.aff = Math.max(-100, r.aff - 30); q.aff = Math.max(-100, q.aff - 30); r.trust = Math.max(0, r.trust - 25);
+      notes.push(`${n.name} contests the will; fees $${fee}, settles for $${settle}.`); chron(sim, `${n.name} contests ${old.name}'s will and wins $${settle} after $${fee} in fees.`);
+    } else { const r = rel(n, heir); r.aff = Math.max(-100, r.aff - 8); notes.push(`${n.name} is bitter but lets it lie.`); }
+  }
+  for (const [k, v] of Object.entries(paid)) { const n = sim.byId[k]; if (n) n.money = (n.money || 0) + v; }
+  return { gift: Math.max(0, gift), paid, notes, money };
+}
+
 // What an heir carries over: money, houses, the paper, a share of skill and standing. Everything else is theirs already.
 export function succeed(sim, id, retire = false) {
   const old = sim.player, heir = sim.byId[id];
@@ -93,7 +126,8 @@ export function succeed(sim, id, retire = false) {
   heir.role = heir.job ? heir.role : 'Freelance Journalist';
   if (heir.job) heir.job = { ...heir.job, perf: 55, shifts: 0, strikes: 0, doneDay: -1, since: sim.t };
   if (!retire) settleDebt(old);
-  const gift = Math.round(old.money * share); heir.money += gift; old.money -= gift; heir.inherited = (old.inherited || []).slice(); if (!retire) old.inherited = [];
+  let gift, notes = []; if (retire) gift = Math.round(old.money * share); else { const e = estate(sim, old, heir); gift = e.gift; notes = e.notes; }
+  heir.money += gift; old.money = retire ? old.money - gift : 0; heir.inherited = (old.inherited || []).slice(); if (!retire) old.inherited = [];
   for (const pet of sim.pets || []) if (pet.owner === old.id) pet.owner = heir.id;
   if (!retire && !(old.hh || []).includes(heir)) { moveTo(sim, heir, old.home, old.unit); heir.hh = old.hh || [heir]; if (!heir.hh.includes(heir)) heir.hh.push(heir); }
   handOnBusinesses(sim, old, heir);
@@ -103,7 +137,7 @@ export function succeed(sim, id, retire = false) {
   old.job = null; old.pending = null; old.path = []; old.plan = []; old.pi = 0;
   if (retire) { old.role = 'Retired'; old.st = 'idle'; } else die(sim, old);
   chron(sim, `${heir.name} takes over${retire ? ' from ' + old.name : ''}, aged ${heir.age}.`);
-  sim.alerts.push({ kind: 'heir', title: 'A new chapter', text: `You are ${heir.name} now, aged ${heir.age}.${gift ? ` You carry $${gift}.` : ''}` });
+  sim.alerts.push({ kind: 'heir', title: 'A new chapter', text: `You are ${heir.name} now, aged ${heir.age}.${gift ? ` You carry $${gift}.` : ''}${notes.length ? ' ' + notes.join(' ') : ''}` });
   let grown = '';
   if (heir.age < 18) { const yrs = 18 - heir.age; skipTime(sim, yrs * 365 + 2); grown = ` ${first(heir.name)} grew up first (${yrs} year${yrs > 1 ? 's' : ''}).`; }
   return { ok: true, text: `You are ${heir.name}.${grown}` };
@@ -141,6 +175,7 @@ export function skipTime(sim, days) {
 export function lifeAction(sim, what, id, n) {
   if (what === 'skip') { if (sim.player.dead) return { ok: false, text: 'Choose an heir first.' }; return skipTime(sim, +n || +id || 7); }
   if (what === 'succeed') return succeed(sim, +id, false);
+  if (what === 'will') return writeWill(sim, +id, +n);
   if (what === 'retire') return succeed(sim, +id, true);
   return { ok: false, text: 'Unknown action.' };
 }

@@ -126,6 +126,10 @@ Buy, improve, sell and inherit shops; see D33. Next candidates: playing as a chi
 
 Prices, hours, staff, competition, closures, loans and rentals; see D34. Next candidates: playing as a child, wills and disputes, a balance pass by playing, bus riders and tiered simulation for City, an independent critic round, building placement.
 
+## Slice 14: Wills and disputes (built)
+
+Write a will in shares; the law's quarter without one; contests with fees, settlements and grudges; see D36. Next candidates: playing as a child, house and shop bequests, bus riders and tiered simulation for City, an independent critic round, building placement.
+
 ## ML: agent and world model (built)
 
 `ml/`, see D35. Business play now exists as a behaviour-cloned policy (133 large, 143 city, no overrides). Next candidates: PPO fine-tune from the clone, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.
