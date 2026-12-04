@@ -67,3 +67,25 @@ def evaluate(policy, seeds, days=30, size="small", rng=None, money=None):
             if d: break
         out.append((R, info["worth"], o[8]))
     env.close(); return np.array(out)
+
+
+def business_policy(A):
+    """Scripted businessperson: look after yourself like `scripted_policy`, but spend spare cash on the most profitable shop, then keep it
+    staffed and improved, and borrow only to afford a profitable purchase."""
+    ix = {n: i for i, n in enumerate(A)}
+    def pol(obs, mask, rng):
+        def ok(n): return mask[ix[n]] > 0
+        energy, hunger, hygiene, social, fun = obs[3] * 100, obs[4] * 100, obs[5] * 100, obs[6] * 100, obs[7] * 100
+        if energy < 30 and ok("sleep"): return ix["sleep"]
+        if hunger < 35 and ok("eat"): return ix["eat"]
+        if hygiene < 30 and ok("shower"): return ix["shower"]
+        if ok("buy_shop"): return ix["buy_shop"]
+        if ok("hire") and obs[24] > 0: return ix["hire"]
+        if ok("improve"): return ix["improve"]
+        if social < 35 and ok("socialise"): return ix["socialise"]
+        if fun < 35 and ok("relax"): return ix["relax"]
+        if ok("gig") and energy > 45 and hunger > 25: return ix["gig"]
+        if ok("sleep") and energy < 60: return ix["sleep"]
+        if ok("eat") and hunger < 60: return ix["eat"]
+        return ix["wait"]
+    return pol
