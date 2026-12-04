@@ -10,7 +10,7 @@ import { dailyJobs, resolveHire, finishShift, SKILLS } from './career.js';
 import { dailyRomance, discover, initCouples } from './romance.js';
 import { genPets, petTick } from './pets.js';
 import { genHistory } from './history.js';
-import { bizRoll } from './business.js';
+import { bizRoll, landlordDaily, pickShop, priceOf } from './business.js';
 import { initFamily, familyDaily } from './family.js';
 import { dynastyDaily, householdsDaily } from './dynasty.js';
 import { loadMods, runMods } from './mods.js';
@@ -67,7 +67,7 @@ export function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { bizRoll(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -154,9 +154,10 @@ function jitterInside(sim, n) {
 }
 export function isOpen(sim, b, t) {
   const k = sim.kinds[b.kind]; if (!k.hours) return true;
-  const h = hourOf(t), dow = dowOf(t);
-  if (k.hours[1] > 24) return (dow !== undefined) && (h >= k.hours[0] || h < k.hours[1] - 24);
-  return k.days.includes(dow) && h >= k.hours[0] && h < k.hours[1];
+  const z = sim.biz[b.id]; if (z && z.closed) return false;
+  const hr = z && z.hshift ? [k.hours[0] + z.hshift[0], k.hours[1] + z.hshift[1]] : k.hours, h = hourOf(t), dow = dowOf(t);
+  if (hr[1] > 24) return (dow !== undefined) && (h >= hr[0] || h < hr[1] - 24);
+  return k.days.includes(dow) && h >= hr[0] && h < hr[1];
 }
 
 // ---------------- plan execution ----------------
@@ -183,10 +184,10 @@ function startDo(sim, n, d) {
   const mins = d.until ? Math.max(5, d.until - sim.t) : (d.mins || 20);
   n.until = sim.t + mins; n.actStart = sim.t;
   const b = n.in != null ? sim.world.bldgs[n.in] : null;
-  if (n.act === 'eat' && b && b.kind === 'diner') { pay(sim, n, b, sim.kinds.diner.price); }
-  if (n.act === 'eat' && b && b.kind === 'market') { pay(sim, n, b, sim.kinds.market.price); }
-  if (n.act === 'drink' && b) { pay(sim, n, b, sim.kinds.bar.price); }
-  if (n.act === 'browse' && b && n.tr.consc > 0.4 && sim.rng.chance(0.4)) pay(sim, n, b, sim.kinds.books.price);
+  if (n.act === 'eat' && b && (b.kind === 'diner' || b.kind === 'market' || b.kind === 'cafe' || b.kind === 'bakery')) { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'shop' && b && b.kind === 'hardware') { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'drink' && b) { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'browse' && b && n.tr.consc > 0.3 && sim.rng.chance(0.9)) pay(sim, n, b, priceOf(sim, b));
   if (n.act === 'eat' && b && b === n.home) n.money = Math.max(0, n.money - 4);
   if (n.act === 'eat') sim.stats.meals++;
   if (d.interview) { n.until = sim.t + 8; }
@@ -239,6 +240,11 @@ function decide(sim, n) {
   cands.push({ u: (100 - N.fun) / 100 * 0.8, plan: homeAct(sim, n, 'relax', 50, 'Relaxing at home') });
   if (n.age >= 16) cands.push({ u: 0.3 + (meal ? 0 : 0.1), plan: venuePlan(sim, n, 'market', 'Running errands') });
   cands.push({ u: 0.12, plan: venuePlan(sim, n, 'park', 'Taking a walk') });
+  if (n.age >= 14 && n.money > 12) {
+    cands.push({ u: ((h >= 7 && h < 11) ? 1.8 : 0.6) * (0.5 + (100 - N.hunger) / 100 + (100 - N.social) / 200), plan: venuePlan(sim, n, 'cafe', 'Coffee') });
+    cands.push({ u: ((h >= 6.5 && h < 12) ? 1.3 : 0.15) * (0.4 + (100 - N.hunger) / 100), plan: venuePlan(sim, n, 'bakery', 'Fresh bread') });
+    if (n.age >= 20 && dow !== 0) cands.push({ u: 0.36, plan: venuePlan(sim, n, 'hardware', 'Picking things up') });
+  }
   let best = null, bu = -1;
   for (const c of cands) { if (!c.plan) continue; const u = c.u * (0.85 + 0.3 * rng.next()); if (u > bu) { bu = u; best = c; } }
   if (!best) { n.nextDecide = sim.t + 10; return; }
@@ -246,10 +252,9 @@ function decide(sim, n) {
 }
 function homeAct(sim, n, act, mins, label) { return [{ k: 'goto', bid: n.home.id, act, mins: Math.round(mins), label }]; }
 function eatPlan(sim, n) {
-  const diner = sim.world.bldgs.find(b => b.kind === 'diner'), market = sim.world.bldgs.find(b => b.kind === 'market');
-  const h = hourOf(sim.t);
-  if (n.favs.eat === 'diner' && isOpen(sim, diner, sim.t + 20) && n.money > 14) return [{ k: 'goto', bid: diner.id, act: 'eat', mins: 22, label: 'Eating at the diner' }];
-  if (n.money > 12 && isOpen(sim, market, sim.t + 20) && sim.rng.chance(0.2)) return [{ k: 'goto', bid: market.id, act: 'eat', mins: 12, label: 'Grabbing food' }];
+  const h = hourOf(sim.t), diner = n.favs.eat === 'diner' ? pickShop(sim, n, 'diner') : null, market = sim.rng.chance(0.2) ? pickShop(sim, n, 'market') : null;
+  if (diner && n.money > 14) return [{ k: 'goto', bid: diner.id, act: 'eat', mins: 22, label: 'Eating at the diner' }];
+  if (market && n.money > 12) return [{ k: 'goto', bid: market.id, act: 'eat', mins: 12, label: 'Grabbing food' }];
   return [{ k: 'goto', bid: n.home.id, act: 'eat', mins: 25, label: 'Cooking at home' }];
 }
 function venuePlan(sim, n, where, label) {
@@ -259,10 +264,10 @@ function venuePlan(sim, n, where, label) {
     const s = sim.rng.pick(world.spots);
     return [{ k: 'spot', x: s.x, y: s.y, act: 'relax', mins: sim.rng.int(25, 60), label }];
   }
-  const b = world.bldgs.find(x => x.kind === where);
-  if (!b) return null;
-  if (!isOpen(sim, b, sim.t + 20)) return venuePlan(sim, n, 'park', label);
-  const act = where === 'books' ? 'browse' : where === 'bar' ? 'drink' : where === 'diner' ? 'eat' : where === 'market' ? 'shop' : 'relax';
+  if (!(world.bldgs.some(x => x.kind === where))) return null;
+  const b = pickShop(sim, n, where);
+  if (!b) return venuePlan(sim, n, 'park', label);
+  const act = where === 'books' ? 'browse' : where === 'bar' ? 'drink' : (where === 'diner' || where === 'cafe' || where === 'bakery') ? 'eat' : (where === 'market' || where === 'hardware') ? 'shop' : 'relax';
   if ((where === 'bar' || where === 'diner') && n.money < 8) return venuePlan(sim, n, 'park', label);
   if (where === 'diner' && n.needs.hunger > 70) { return [{ k: 'goto', bid: b.id, act: 'chat', mins: 35, label }]; }
   return [{ k: 'goto', bid: b.id, act, mins: act === 'shop' ? sim.rng.int(10, 25) : sim.rng.int(30, 75), label }];

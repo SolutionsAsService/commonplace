@@ -35,7 +35,7 @@ export const KINDS = {
   mill:    { title: 'Mill Works', hours: [6, 18], days: [1,2,3,4,5,6], sign: 'MILL WORKS' },
   cafe:    { title: 'Corner Cafe', hours: [7, 17], days: [0,1,2,3,4,5,6], sign: 'CAFE', price: 6 },
   bakery:  { title: 'Rise Bakery', hours: [6, 15], days: [1,2,3,4,5,6], sign: 'BAKERY', price: 5 },
-  hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE' },
+  hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE', price: 18 },
   tower:   { title: 'Office Tower', hours: [8, 19], days: [1,2,3,4,5], sign: null },
   hotel:   { title: 'Grand Hotel', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: null, price: 60 },
   bank:    { title: 'First Bank', hours: [9, 17], days: [1,2,3,4,5], sign: null },

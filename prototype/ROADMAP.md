@@ -121,3 +121,7 @@ Generations: the player ages and dies, play passes to a chosen heir; time skip b
 ## Slice 12: Business ownership (built)
 
 Buy, improve, sell and inherit shops; see D33. Next candidates: playing as a child, wills and disputes, shop prices and staff, bus riders and tiered simulation for City, an independent critic round, building placement.
+
+## Slice 13: Commerce (built)
+
+Prices, hours, staff, competition, closures, loans and rentals; see D34. Next candidates: playing as a child, wills and disputes, a balance pass by playing, bus riders and tiered simulation for City, an independent critic round, building placement.

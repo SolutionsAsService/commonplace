@@ -12,7 +12,7 @@ export const skillFor = role => JOB_REQ[role.replace(/^(Senior|Head) /, '')] || 
 export function slotsOf(sim) {
   const out = [];
   for (const b of sim.world.bldgs) {
-    const list = JOBS[b.kind]; if (!list) continue;
+    const list = JOBS[b.kind]; if (!list || (sim.biz[b.id] && sim.biz[b.id].closed)) continue;
     list.forEach(([role, wage], slot) => {
       const holder = sim.npcs.find(n => n.job && n.job.bid === b.id && n.job.slot === slot);
       out.push({ bid: b.id, slot, role, wage, holder: holder ? holder.id : null, shift: shiftFor(b.kind, role, slot) });
@@ -106,12 +106,12 @@ export function study(sim, skill) {
 // The job market moves without the player: people quit, the unemployed get hired.
 export function dailyJobs(sim) {
   const rng = sim.rng, p = sim.player;
-  for (const n of sim.npcs) if (!n.isPlayer && !n.cast && n.job && !KEY.has(n.job.role) && rng.chance(0.012)) { n.job = null; n.role = 'Between jobs'; sim.stats.quits = (sim.stats.quits || 0) + 1; }
+  for (const n of sim.npcs) if (!n.isPlayer && !n.cast && n.job && !KEY.has(n.job.role) && rng.chance(0.012 / Math.pow((sim.biz[n.job.bid] || {}).wageMul || 1, 3))) { n.job = null; n.role = 'Between jobs'; sim.stats.quits = (sim.stats.quits || 0) + 1; }
   for (const s of vacancies(sim)) {
     if (!rng.chance(0.3)) continue;
     if (p.apps.some(a => a.bid === s.bid && a.slot === s.slot)) continue;       // the player's application is pending: leave it
     const pool = sim.npcs.filter(n => !n.isPlayer && !n.job && n.age >= 19 && n.age < 66 && n.role === 'Between jobs'); if (!pool.length) continue;
-    const n = rng.pick(pool); n.job = { bid: s.bid, slot: s.slot, role: s.role, wage: s.wage, shift: s.shift }; n.role = s.role; sim.stats.hires = (sim.stats.hires || 0) + 1;
+    const n = rng.pick(pool); n.job = { bid: s.bid, slot: s.slot, role: s.role, wage: Math.round(s.wage * ((sim.biz[s.bid] || {}).wageMul || 1) * 10) / 10, shift: s.shift }; n.role = s.role; sim.stats.hires = (sim.stats.hires || 0) + 1;
   }
   // missed shifts
   const j = p.job;

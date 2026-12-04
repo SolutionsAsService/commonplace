@@ -9,7 +9,9 @@ import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
 import { treeOf } from './family.js';
-import { OWNABLE, ownedBy, bizPrice, investCost, dailyProfit } from './business.js';
+import { OWNABLE, HOURS, RENTS, ownedBy, housesOf, bizPrice, investCost, dailyProfit, staffOf, hoursOf, creditLimit, housePrice } from './business.js';
+import { freeHomes } from './dynasty.js';
+import { KEY, slotsOf } from './career.js';
 import { heirCandidates, SKIP_CHOICES } from './dynasty.js';
 import { encodeShare } from './worldedit.js';
 import { WTHEMES, THEME_KEYS } from './themes.js';
@@ -55,7 +57,7 @@ export class UI {
     document.addEventListener('click', e => {
       const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz]'); if (!t) return;
       const d = t.dataset;
-      if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
         const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
         if (what === 'succeed' || what === 'retire') { if (r && r.ok) { this.state.selected = null; this.state.selPet = null; this.person = null; this.$('modal').classList.add('hidden'); this.succKey = null; this.g.renderer.follow = true; this.g.setSpeed(1); this.sig = null; } }
@@ -406,12 +408,35 @@ export class UI {
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
   }
   business() {
-    const sim = this.sim, p = sim.player;
+    const sim = this.sim, p = sim.player, cl = creditLimit(sim, p), btn = (cls, data, label, dis, title) => `<button class="btn ${cls}" data-biz="${data}" ${dis ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''}>${label}</button>`;
     let h = `<div class="sec">The Maple Dispatch</div>` + (p.dispatch ? `<div class="kv"><span>Subscribers</span><b>${p.subs}</b></div><div class="kv"><span>Income</span><b>$${Math.round(p.subs * 0.4)} / day</b></div><p class="hint">Stories you publish here grow it if they are true and shrink it if they are wrong.</p>` : `<p class="hint">A newsletter of your own: no editor, lower pay, all the risk.</p><div class="btns"><button class="btn" data-act="launch" ${p.money < 150 ? 'disabled' : ''}>Launch for $150</button></div>`);
+    h += '<div class="sec">Money and loans</div>' + `<div class="kv"><span>Cash</span><b>$${Math.round(p.money)}</b></div><div class="kv"><span>Owed to the bank</span><b>$${Math.round(p.debt || 0)} of $${cl}</b></div><div class="btns">${[500, 2000].map(v => `<button class="btn dim" data-biz="borrow:0" data-n="${v}" ${(p.debt || 0) + v > cl ? 'disabled' : ''}>Borrow $${v}</button>`).join('')}${[500, 2000].map(v => `<button class="btn dim" data-biz="repay:0" data-n="${v}" ${!(p.debt > 0) ? 'disabled' : ''}>Repay $${v}</button>`).join('')}</div><p class="hint">About 18% a year. Stay below zero for two weeks with a debt and the bank sells your businesses and rentals.</p>`;
     const mine = ownedBy(sim, p);
-    if (mine.length) { h += '<div class="sec">Your businesses</div>'; for (const id of mine) { const b = sim.world.bldgs[id], z = sim.biz[id], ic = investCost(sim, b); h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>Level ${z.level || 1} · about $${Math.round(dailyProfit(sim, id, z.avg || 0))} / day · $${Math.round(z.profit || 0)} so far</small></span><span class="r"><button class="btn" data-biz="invest:${id}" ${(z.level || 1) >= 3 || p.money < ic ? 'disabled' : ''}>Improve $${ic}</button> <button class="btn dim" data-biz="sell:${id}">Sell</button></span></div>`; } h += '<p class="hint">You take 40% of the takings after $55 a day upkeep; the staff keep their jobs. A better shop earns a quarter more per level.</p>'; }
+    if (mine.length) {
+      h += '<div class="sec">Your businesses</div>';
+      for (const id of mine) {
+        const b = sim.world.bldgs[id], z = sim.biz[id], k = sim.kinds[b.kind], ic = investCost(sim, b), hr = hoursOf(sim, b), staff = staffOf(sim, id), vac = slotsOf(sim).filter(s => s.bid === id && s.holder == null && !KEY.has(s.role)).length;
+        const hi = z.hshift ? (z.hshift[0] > 0 ? 0 : 2) : 1, fmt = x => (x % 24) + ':00';
+        h += `<div class="lead"><p><b>${esc(b.name || b.title)}</b> <small>level ${z.level || 1} · $${Math.round(z.today)} today · about $${Math.round(dailyProfit(sim, id, z.avg == null ? 300 : z.avg))} a day · $${Math.round(z.profit || 0)} so far</small></p>
+          <div class="kv"><span>Prices</span><span>${btn('dim', 'price:' + id + '" data-n="-1', '−')} <b>${Math.round((z.priceMul || 1) * 100)}%</b> ${btn('dim', 'price:' + id + '" data-n="1', '+')}</span></div>
+          <div class="kv"><span>Hours ${fmt(hr[0])} to ${fmt(hr[1])}</span><span>${HOURS.map(([l], i) => `<button class="btn ${hi === i ? '' : 'dim'}" data-biz="hours:${id}" data-n="${i}">${l}</button>`).join(' ')}</span></div>
+          <div class="kv"><span>Wages</span><span>${btn('dim', 'wage:' + id + '" data-n="-1', '−')} <b>${Math.round((z.wageMul || 1) * 100)}%</b> ${btn('dim', 'wage:' + id + '" data-n="1', '+')}</span></div>
+          ${staff.map(n => `<div class="kv"><span>${esc(n.name)} <small>${esc(n.job.role)} · $${n.job.wage}/h</small></span>${KEY.has(n.job.role) ? '<small>manager</small>' : btn('dim', 'fire:' + n.id, 'Let go')}</div>`).join('')}
+          <div class="btns">${vac ? btn('', 'hire:' + id, `Hire (${vac} open)`) : ''}${btn('', 'invest:' + id, `Improve $${ic}`, (z.level || 1) >= 3 || p.money < ic)}${btn('dim', 'sell:' + id, 'Sell')}</div></div>`;
+      }
+      h += '<p class="hint">Customers pick between shops by price, quality, staffing and distance, so a dear or understaffed shop loses trade to its rivals. You keep takings less 30% for stock, wages and $40 upkeep.</p>';
+    }
     h += '<div class="sec">Town businesses</div>';
-    for (const b of sim.world.bldgs) { const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], buy = b.kind in OWNABLE && bz.owner == null ? `<button class="btn dim" data-biz="buy:${b.id}" ${p.money < bizPrice(sim, b) ? 'disabled' : ''}>Buy $${bizPrice(sim, b)}</button>` : bz.owner === p.id ? '<small>yours</small>' : '', open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>${open ? 'Open' : 'Closed'} · ${staff} staff · ${inside} inside</small></span><span class="r">$${Math.round(bz.today)} today<br>${bz.visits} visits<br>${buy}</span></div>`; }
+    for (const b of sim.world.bldgs) {
+      const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length;
+      const est = b.kind in OWNABLE && bz.owner == null && !bz.closed ? Math.round(dailyProfit(sim, b.id, bz.avg == null ? 300 : bz.avg)) : null;
+      const buy = est != null ? btn('dim', 'buy:' + b.id, `Buy $${bizPrice(sim, b)}`, p.money < bizPrice(sim, b), `Expected ${est >= 0 ? 'profit' : 'loss'}: $${Math.abs(est)} a day`) + `<br><small>${est >= 0 ? '+' : '−'}$${Math.abs(est)}/day</small>` : bz.owner === p.id ? '<small>yours</small>' : '';
+      h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>${bz.closed ? 'Closed down' : (open ? 'Open' : 'Closed') + ` · ${staff} staff · ${inside} inside`}${bz.priceMul && bz.priceMul !== 1 ? ` · prices ${Math.round(bz.priceMul * 100)}%` : ''}</small></span><span class="r">$${Math.round(bz.today)} today<br>${bz.visits} visits<br>${buy}</span></div>`;
+    }
+    const mineH = housesOf(sim, p), vacant = freeHomes(sim).filter(f => f.b.kind === 'house' && f.b.landlord == null && !f.unit).slice(0, 6);
+    h += '<div class="sec">Your properties</div>';
+    h += mineH.length ? mineH.map(b => { const res = sim.npcs.filter(n => n.home === b && !n.isPlayer), live = p.home === b; return `<div class="lead"><p><b>${esc(b.name || b.title || 'House')}</b> <small>${live ? 'you live here' : res.length ? 'let to ' + esc(res[0].name.split(' ').slice(1).join(' ') || res[0].name) + ' (' + res.length + ')' : b.rent ? 'listed, empty' : 'empty'}${b.income ? ' · $' + b.income + ' collected' : ''}</small></p><div class="kv"><span>Rent a month</span><span>${RENTS.map(r => `<button class="btn ${b.rent === r ? '' : 'dim'}" data-biz="rent:${b.id}" data-n="${r}">${r}</button>`).join(' ')}${b.rent ? `<button class="btn dim" data-biz="rent:${b.id}" data-n="0">Unlist</button>` : ''}</span></div><div class="btns">${live || res.length ? '' : btn('dim', 'sellhouse:' + b.id, 'Sell')}</div></div>`; }).join('') : '<p class="hint">No houses of your own yet. Buy an empty one below, then set a rent: a household that can afford it moves in and pays on the 1st. Two months behind and they are evicted.</p>';
+    if (vacant.length) h += vacant.map(f => `<div class="row" style="cursor:default"><span class="sw" style="background:${f.b.accent}"></span><span><b>${esc(f.b.name || f.b.title || 'House')}</b><small>Empty house</small></span><span class="r">${btn('dim', 'buyhouse:' + f.b.id, `Buy $${housePrice(f.b)}`, p.money < housePrice(f.b))}</span></div>`).join('');
     return h;
   }
   city() {

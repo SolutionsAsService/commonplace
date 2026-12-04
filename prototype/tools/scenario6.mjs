@@ -36,7 +36,7 @@ ok(/one form/.test(throws('(news "hi")')), 'a script that is not a mod is refuse
 }
 {
   const a = createSim(7, { mods: [MOD_EXAMPLES[1]] }), b = createSim(7, { mods: [MOD_EXAMPLES[1]] }), c = createSim(7);
-  a.player.money = b.player.money = c.player.money = 5; for (let d = 0; d < 6; d++) { for (const s of [a, b, c]) { s.t += DAY; runMods(s, 'daily'); } }
+  a.player.money = b.player.money = c.player.money = 5; for (let d = 0; d < 30; d++) { for (const s of [a, b, c]) { s.t += DAY; runMods(s, 'daily'); } }
   ok(snapshotHash(a) === snapshotHash(b), 'the same mod on the same seed replays the same'); ok(a.player.money !== c.player.money || a.events.length !== c.events.length, 'and a mod changes the outcome');
 }
 

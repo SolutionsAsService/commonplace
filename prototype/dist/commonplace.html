@@ -319,7 +319,7 @@ const KINDS = {
   mill:    { title: 'Mill Works', hours: [6, 18], days: [1,2,3,4,5,6], sign: 'MILL WORKS' },
   cafe:    { title: 'Corner Cafe', hours: [7, 17], days: [0,1,2,3,4,5,6], sign: 'CAFE', price: 6 },
   bakery:  { title: 'Rise Bakery', hours: [6, 15], days: [1,2,3,4,5,6], sign: 'BAKERY', price: 5 },
-  hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE' },
+  hardware:{ title: 'Hardware', hours: [8, 18], days: [1,2,3,4,5,6], sign: 'HARDWARE', price: 18 },
   tower:   { title: 'Office Tower', hours: [8, 19], days: [1,2,3,4,5], sign: null },
   hotel:   { title: 'Grand Hotel', hours: [0, 24], days: [0,1,2,3,4,5,6], sign: null, price: 60 },
   bank:    { title: 'First Bank', hours: [9, 17], days: [1,2,3,4,5], sign: null },
@@ -1575,7 +1575,7 @@ const skillFor = role => JOB_REQ[role.replace(/^(Senior|Head) /, '')] || ['servi
 function slotsOf(sim) {
   const out = [];
   for (const b of sim.world.bldgs) {
-    const list = JOBS[b.kind]; if (!list) continue;
+    const list = JOBS[b.kind]; if (!list || (sim.biz[b.id] && sim.biz[b.id].closed)) continue;
     list.forEach(([role, wage], slot) => {
       const holder = sim.npcs.find(n => n.job && n.job.bid === b.id && n.job.slot === slot);
       out.push({ bid: b.id, slot, role, wage, holder: holder ? holder.id : null, shift: shiftFor(b.kind, role, slot) });
@@ -1669,12 +1669,12 @@ function study(sim, skill) {
 // The job market moves without the player: people quit, the unemployed get hired.
 function dailyJobs(sim) {
   const rng = sim.rng, p = sim.player;
-  for (const n of sim.npcs) if (!n.isPlayer && !n.cast && n.job && !KEY.has(n.job.role) && rng.chance(0.012)) { n.job = null; n.role = 'Between jobs'; sim.stats.quits = (sim.stats.quits || 0) + 1; }
+  for (const n of sim.npcs) if (!n.isPlayer && !n.cast && n.job && !KEY.has(n.job.role) && rng.chance(0.012 / Math.pow((sim.biz[n.job.bid] || {}).wageMul || 1, 3))) { n.job = null; n.role = 'Between jobs'; sim.stats.quits = (sim.stats.quits || 0) + 1; }
   for (const s of vacancies(sim)) {
     if (!rng.chance(0.3)) continue;
     if (p.apps.some(a => a.bid === s.bid && a.slot === s.slot)) continue;       // the player's application is pending: leave it
     const pool = sim.npcs.filter(n => !n.isPlayer && !n.job && n.age >= 19 && n.age < 66 && n.role === 'Between jobs'); if (!pool.length) continue;
-    const n = rng.pick(pool); n.job = { bid: s.bid, slot: s.slot, role: s.role, wage: s.wage, shift: s.shift }; n.role = s.role; sim.stats.hires = (sim.stats.hires || 0) + 1;
+    const n = rng.pick(pool); n.job = { bid: s.bid, slot: s.slot, role: s.role, wage: Math.round(s.wage * ((sim.biz[s.bid] || {}).wageMul || 1) * 10) / 10, shift: s.shift }; n.role = s.role; sim.stats.hires = (sim.stats.hires || 0) + 1;
   }
   // missed shifts
   const j = p.job;
@@ -1983,7 +1983,7 @@ function die(sim, n) {
   const heirs = spouse ? [spouse] : kids.length ? kids : sibs, rec = { who: n.id, t: sim.t, money: Math.round(n.money), to: [], house: null };
   if (heirs.length && n.money > 0) { const share = Math.round(n.money / heirs.length); for (const h of heirs) { h.money += share; rec.to.push({ id: h.id, amt: share }); if (h.isPlayer) log(sim, 'family', `You inherit $${share} from ${n.name}.`, [n.id], true); } }
   const stay = (n.hh || []).filter(m => m.alive !== false);
-  if (n.home.kind === 'house' && !stay.length) {
+  if (n.home.kind === 'house' && !stay.length && n.home.landlord == null) {
     const heir = kids.filter(c => c.age >= 18).sort((a, b) => b.age - a.age)[0] || sibs.filter(c => c.age >= 18)[0];
     if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
   }
@@ -2024,57 +2024,184 @@ function treeOf(sim, n) {
 
 // ---- business.js ----
 
-// Owning a shop: buy one, take a share of its takings, invest to improve it, hand it on. The town's own staff keep working it.
+
+
+
+
+// Commerce: shops with prices, hours and staff that compete for customers, can fail, can be owned, borrowed against and inherited;
+// and houses that can be let. Everything is plain numbers on sim.biz[buildingId] and on the houses, so it saves and replays.
 const OWNABLE = { cafe: 2600, bakery: 2200, hardware: 3600, books: 2100, diner: 3100, bar: 3300 };
-const MAX_OWNED = 3, UPKEEP = 55, SHARE = 0.4;
-const ownerOf = (sim, id) => (sim.biz[id] || {}).owner;
+const MAX_OWNED = 3, UPKEEP = 40, COGS = 0.3, DEFAULT_AVG = 300;
+const PRICE_STEPS = [0.6, 0.8, 1, 1.2, 1.4, 1.6, 2];
+const HOURS = [['Short', [2, -2]], ['Standard', [0, 0]], ['Long', [-1, 2]]];
+const RENTS = [300, 400, 500, 600, 800, 1000];
 const ownedBy = (sim, p) => (p.owned || []).filter(id => sim.biz[id] && sim.biz[id].owner === p.id);
-
-function bizPrice(sim, b) { const z = sim.biz[b.id] || {}; return Math.round((OWNABLE[b.kind] || 0) * (1 + Math.min(1.5, (z.avg || 0) / 250)) / 50) * 50; }
+const housesOf = (sim, p) => (p.inherited || []).map(id => sim.world.bldgs[id]).filter(b => b && b.kind === 'house');
+const housePrice = b => 1800 + 400 * (b.floors || 1);
+const priceOf = (sim, b) => Math.round(sim.kinds[b.kind].price * (sim.biz[b.id].priceMul || 1) * 10) / 10;
+const bizPrice = (sim, b) => Math.round((OWNABLE[b.kind] || 0) * (1 + Math.min(1.5, (sim.biz[b.id].avg || 0) / 250)) / 50) * 50;
 const investCost = (sim, b) => 600 * (sim.biz[b.id].level || 1);
-const dailyProfit = (sim, id, y) => Math.round((y * SHARE * (1 + 0.25 * ((sim.biz[id].level || 1) - 1)) - UPKEEP) * 10) / 10;
+const staffOf = (sim, id) => sim.npcs.filter(n => n.job && n.job.bid === id);
+const hoursOf = (sim, b) => { const k = sim.kinds[b.kind], z = sim.biz[b.id]; return z && z.hshift ? [k.hours[0] + z.hshift[0], k.hours[1] + z.hshift[1]] : k.hours; };
+function wageBill(sim, id) {
+  const b = sim.world.bldgs[id], k = sim.kinds[b.kind]; let w = 0;
+  for (const n of staffOf(sim, id)) w += n.job.wage * Math.max(1, n.job.shift[1] - n.job.shift[0]) * (k.days.length / 7);
+  const std = k.hours[1] - k.hours[0], now = hoursOf(sim, b); return Math.round(w * clamp((now[1] - now[0]) / std, 0.5, 1.5));
+}
+const dailyProfit = (sim, id, y) => Math.round((y * (1 - COGS) - wageBill(sim, id) - UPKEEP) * 10) / 10;
+const staffRatio = (sim, b) => { const slots = (JOBS[b.kind] || []).filter(([r]) => !KEY.has(r)).length; if (!slots) return 1; const have = staffOf(sim, b.id).filter(n => !KEY.has(n.job.role)).length; return Math.min(1, have / slots); };
 
-// Called at each day boundary in place of the plain reset: yesterday's takings feed an average, the owner is paid, the counter resets.
+// ---- customers choose between shops of a kind ----
+const byKind = sim => sim._byKind || (sim._byKind = sim.world.bldgs.reduce((m, b) => ((m[b.kind] = m[b.kind] || []).push(b), m), {}));
+function appeal(sim, b, n) {
+  const z = sim.biz[b.id]; let a = (1 + 0.25 * ((z.level || 1) - 1)) * Math.pow(z.priceMul || 1, -1.6) * (0.6 + 0.4 * (z.staffR == null ? 1 : z.staffR));
+  if (n && n.home) a /= 1 + Math.hypot(n.home.front.x - b.front.x, n.home.front.y - b.front.y) / 40;
+  return a;
+}
+function pickShop(sim, n, kind) {
+  const open = (byKind(sim)[kind] || []).filter(b => isOpen(sim, b, sim.t + 20)); if (!open.length) return null;
+  const w = open.map(b => appeal(sim, b, n)), tot = w.reduce((s, x) => s + x, 0); let r = sim.rng.next() * tot, b = open[open.length - 1];
+  for (let i = 0; i < open.length; i++) { r -= w[i]; if (r <= 0) { b = open[i]; break; } }
+  const mul = sim.biz[b.id].priceMul || 1; if (mul > 1 && !sim.rng.chance(clamp(1.45 - 0.45 * mul, 0.2, 1))) return null;       // too dear: some stay away
+  return b;
+}
+
+// ---- once a day (skipping = the takings are the shop's average, since nobody walks) ----
 function bizRoll(sim, skipping = false) {
   const p = sim.player;
   for (const id in sim.biz) {
-    const z = sim.biz[id], y = skipping ? (z.avg == null ? 300 : z.avg) : z.today;
-    z.avg = z.avg == null ? y : z.avg * 0.8 + y * 0.2; z.today = 0;
+    const z = sim.biz[id], b = sim.world.bldgs[id];
+    if (z.closed) { if (sim.t - z.closed > 90 * DAY && sim.rng.chance(0.04)) reopen(sim, b, z); continue; }
+    const sells = b.kind in OWNABLE || b.kind === 'diner' || b.kind === 'market';
+    const y = skipping ? (z.avg == null ? DEFAULT_AVG : z.avg) : z.today;
+    z.avg = z.avg == null ? y : z.avg * 0.8 + y * 0.2; z.today = 0; z.staffR = staffRatio(sim, b);
     if (z.owner != null && z.owner === p.id) { const pr = dailyProfit(sim, id, y); p.money += pr; z.profit = (z.profit || 0) + pr; z.lastProfit = pr; }
+    else if (z.owner == null && sells && b.kind !== 'market') {
+      const need = (wageBill(sim, id) + UPKEEP) / (1 - COGS); z.low = z.avg < 0.45 * need ? (z.low || 0) + 1 : Math.max(0, (z.low || 0) - 1);
+      if (z.low >= 30) closeShop(sim, b, z);
+    }
+  }
+  if (p.debt > 0) {
+    p.debt = Math.round(p.debt * 1.0005 * 100) / 100; p.debtDays = p.money < -300 ? (p.debtDays || 0) + 1 : Math.max(0, (p.debtDays || 0) - 2);
+    if (p.debtDays >= 15) seize(sim, p);
+  }
+}
+function closeShop(sim, b, z) {
+  z.closed = sim.t; z.low = 0; const name = b.name || b.title;
+  for (const n of staffOf(sim, b.id)) { n.job = null; n.role = 'Between jobs'; }
+  chron(sim, `${name} closes down.`); log(sim, 'closed', `${name} has closed for good, for now. Its staff are out of work.`, [], true);
+}
+function reopen(sim, b, z) {
+  const keys = (JOBS[b.kind] || []).map(([role, wage], slot) => ({ role, wage, slot })).filter(s => KEY.has(s.role));
+  z.closed = null; z.low = 0; z.avg = null; z.level = 1; z.priceMul = 1;
+  for (const s of keys) { const c = sim.npcs.filter(n => !n.isPlayer && !n.job && n.age >= 25 && n.age < 62); if (!c.length) break; const n = c[sim.rng.int(0, c.length - 1)]; n.job = { bid: b.id, slot: s.slot, role: s.role, wage: s.wage, shift: slotsOf(sim).find(x => x.bid === b.id && x.slot === s.slot).shift }; n.role = s.role; }
+  chron(sim, `${b.name || b.title} reopens under new management.`);
+}
+function seize(sim, p) {
+  let got = 0;
+  for (const id of ownedBy(sim, p)) { const b = sim.world.bldgs[id], v = Math.round(bizPrice(sim, b) * 0.5); got += v; sim.biz[id].owner = null; sim.biz[id].level = 1; }
+  for (const b of housesOf(sim, p)) if (b.landlord === p.id && p.home !== b) { got += Math.round(housePrice(b) * 0.5); b.landlord = null; b.rent = null; p.inherited = p.inherited.filter(x => x !== b.id); }
+  p.owned = []; p.money += got; const paid = Math.min(p.debt, Math.max(0, p.money)); p.money -= paid; p.debt = Math.max(0, p.debt - paid); if (p.debt < 1) p.debt = 0; p.debtDays = 0; p.cred = Math.round((p.cred || 40) * 0.7);
+  chron(sim, `${p.name} defaults on a loan and loses ${got ? 'their businesses and rentals' : 'standing'}.`);
+  sim.alerts.push({ kind: 'bank', title: 'The bank calls it in', text: `You were too long below water. Your businesses and rentals were sold for $${got}, and your standing took a hit.${p.debt ? ` $${Math.round(p.debt)} is still owed.` : ''}` });
+}
+const creditLimit = (sim, p) => Math.round((1500 + 0.6 * (ownedBy(sim, p).reduce((s, id) => s + bizPrice(sim, sim.world.bldgs[id]), 0) + housesOf(sim, p).reduce((s, b) => s + housePrice(b), 0))) / 100) * 100;
+
+// ---- landlords: rent is collected on the 1st ----
+function landlordDaily(sim, day) {
+  const d = new Date(Date.UTC(2026, 9, 13 + day)); if (d.getUTCDate() !== 1) return;
+  const p = sim.player;
+  for (const b of housesOf(sim, p)) {
+    if (b.landlord !== p.id || !b.rent || p.home === b) continue;
+    const res = sim.npcs.filter(n => n.home === b && !n.isPlayer); if (!res.length) { b.arrears = 0; continue; }
+    const payer = res.filter(n => n.age >= 18).sort((a, c) => c.money - a.money)[0] || res[0];
+    if (payer.money >= b.rent) { payer.money -= b.rent; p.money += b.rent; b.arrears = 0; b.income = (b.income || 0) + b.rent; }
+    else {
+      b.arrears = (b.arrears || 0) + 1;
+      if (b.arrears >= 2) { const spot = freeHomes(sim).find(h => h.b.landlord == null && !h.b.rent); if (spot) { moveHousehold(sim, res, spot.b, spot.unit); chron(sim, `${payer.name}'s family is evicted from ${b.name || 'a house'}.`); b.arrears = 0; } }
+    }
   }
 }
 
-function bizAction(sim, what, id) {
-  const p = sim.player, b = sim.world.bldgs[id], z = b && sim.biz[b.id];
+function bizAction(sim, what, id, n) {
+  const p = sim.player;
+  if (what === 'borrow' || what === 'repay') {
+    const amt = Math.round(+n || 0); if (!(amt > 0)) return { ok: false, text: 'Choose an amount.' };
+    if (what === 'borrow') { const room = creditLimit(sim, p) - (p.debt || 0); if (amt > room) return { ok: false, text: room > 0 ? `The bank will lend you $${room} more.` : 'The bank will lend you nothing more.' }; p.money += amt; p.debt = (p.debt || 0) + amt; return { ok: true, text: `You borrow $${amt} at about 18% a year.` }; }
+    const pay = Math.min(amt, p.debt || 0, Math.max(0, Math.floor(p.money))); if (pay <= 0) return { ok: false, text: 'Nothing to repay, or no money to do it with.' }; p.money -= pay; p.debt = Math.max(0, Math.round(((p.debt || 0) - pay) * 100) / 100); return { ok: true, text: `You repay $${pay}.` };
+  }
+  const b = sim.world.bldgs[what === 'fire' ? (sim.byId[id] && sim.byId[id].job ? sim.byId[id].job.bid : -1) : id], z = b && sim.biz[b.id];
   if (!b || !z) return { ok: false, text: 'No such place.' };
+  const name = b.name || b.title;
+  // houses
+  if (what === 'buyhouse') {
+    if (b.kind !== 'house') return { ok: false, text: 'Only houses are for sale.' };
+    if (!freeHomes(sim).some(h => h.b === b && !h.unit)) return { ok: false, text: 'Someone lives there.' };
+    if (b.landlord != null) return { ok: false, text: 'Already owned.' };
+    const cost = housePrice(b); if (p.money < cost) return { ok: false, text: `It costs $${cost}.` };
+    p.money -= cost; b.landlord = p.id; b.rent = null; b.owner = p.id; (p.inherited = p.inherited || []).includes(b.id) || p.inherited.push(b.id);
+    chron(sim, `${p.name} buys a house on ${b.street || 'the street'}.`); return { ok: true, text: `You bought the house for $${cost}. Set a rent to let it, or move in.` };
+  }
+  if (what === 'rent' || what === 'sellhouse') {
+    if (b.kind !== 'house' || !(p.inherited || []).includes(b.id) || !(b.landlord === p.id || b.owner === p.id)) return { ok: false, text: 'That house is not yours.' };
+    if (what === 'rent') { const r = Math.round(+n || 0); if (r && !RENTS.includes(r)) return { ok: false, text: 'Pick one of the listed rents.' }; b.landlord = p.id; b.rent = r || null; return { ok: true, text: r ? `Listed at $${r} a month.` : 'Taken off the market.' }; }
+    if (p.home === b || sim.npcs.some(x => x.home === b)) return { ok: false, text: 'Someone lives there.' };
+    const v = Math.round(housePrice(b) * 0.65); p.money += v; b.landlord = null; b.rent = null; b.owner = null; p.inherited = p.inherited.filter(x => x !== b.id); return { ok: true, text: `Sold for $${v}.` };
+  }
+  // shops
   if (what === 'buy') {
     if (!(b.kind in OWNABLE)) return { ok: false, text: 'That cannot be bought.' };
+    if (z.closed) return { ok: false, text: 'It is closed down.' };
     if (z.owner != null) return { ok: false, text: 'Someone already owns it.' };
     if (ownedBy(sim, p).length >= MAX_OWNED) return { ok: false, text: `You can run ${MAX_OWNED} businesses at most.` };
     const cost = bizPrice(sim, b); if (p.money < cost) return { ok: false, text: `It costs $${cost}.` };
     p.money -= cost; z.owner = p.id; z.level = z.level || 1; z.paid = cost; z.profit = 0; (p.owned = p.owned || []).push(b.id);
-    chron(sim, `${p.name} buys ${b.name || b.title}.`); log(sim, 'biz', `You now own ${b.name || b.title}.`, [], true);
-    return { ok: true, text: `You bought ${b.name || b.title} for $${cost}. Its staff stay on.` };
+    chron(sim, `${p.name} buys ${name}.`); log(sim, 'biz', `You now own ${name}.`, [], true);
+    return { ok: true, text: `You bought ${name} for $${cost}. Its staff stay on.` };
   }
   if (z.owner !== p.id) return { ok: false, text: 'You do not own that.' };
   if (what === 'invest') {
     if ((z.level || 1) >= 3) return { ok: false, text: 'Already as good as it gets.' };
     const c = investCost(sim, b); if (p.money < c) return { ok: false, text: `It costs $${c}.` };
-    p.money -= c; z.level = (z.level || 1) + 1; return { ok: true, text: `${b.name || b.title} is improved (level ${z.level}).` };
+    p.money -= c; z.level = (z.level || 1) + 1; return { ok: true, text: `${name} is improved (level ${z.level}).` };
   }
   if (what === 'sell') {
-    const v = Math.round(bizPrice(sim, b) * 0.7); p.money += v; z.owner = null; z.level = 1; p.owned = (p.owned || []).filter(x => x !== b.id);
-    chron(sim, `${p.name} sells ${b.name || b.title}.`); return { ok: true, text: `Sold for $${v}.` };
+    const v = Math.round(bizPrice(sim, b) * 0.7); p.money += v; z.owner = null; z.level = 1; z.priceMul = 1; z.hshift = null; p.owned = (p.owned || []).filter(x => x !== b.id);
+    chron(sim, `${p.name} sells ${name}.`); return { ok: true, text: `Sold for $${v}.` };
+  }
+  if (what === 'price') {
+    const i = PRICE_STEPS.findIndex(x => Math.abs(x - (z.priceMul || 1)) < 0.01), j = clamp(i + (+n > 0 ? 1 : -1), 0, PRICE_STEPS.length - 1); if (i === j) return { ok: false, text: 'That is as far as prices go.' };
+    z.priceMul = PRICE_STEPS[j]; return { ok: true, text: `Prices at ${name} are ${Math.round(z.priceMul * 100)}% of normal.` };
+  }
+  if (what === 'hours') { const h = HOURS[+n]; if (!h) return { ok: false, text: 'Unknown hours.' }; z.hshift = +n === 1 ? null : h[1].slice(); return { ok: true, text: `${name} keeps ${h[0].toLowerCase()} hours.` }; }
+  if (what === 'wage') {
+    const m = clamp(Math.round((z.wageMul || 1) * (+n > 0 ? 1.1 : 1 / 1.1) * 100) / 100, 0.8, 1.6); if (m === (z.wageMul || 1)) return { ok: false, text: 'Wages cannot go further.' };
+    const k = m / (z.wageMul || 1); z.wageMul = m; for (const s of staffOf(sim, b.id)) if (!KEY.has(s.job.role)) s.job.wage = Math.round(s.job.wage * k * 10) / 10;
+    return { ok: true, text: `Wages at ${name} are ${Math.round(m * 100)}% of the going rate.` };
+  }
+  if (what === 'hire') {
+    const slot = slotsOf(sim).find(s => s.bid === b.id && s.holder == null && !KEY.has(s.role)); if (!slot) return { ok: false, text: 'No vacancy.' };
+    const pool = sim.npcs.filter(x => !x.isPlayer && !x.job && x.age >= 19 && x.age < 66 && x.role === 'Between jobs'); if (!pool.length) return { ok: false, text: 'Nobody is looking for work.' };
+    const x = pool.sort((a, c) => (c.tr.consc - a.tr.consc) || (a.id - c.id))[0];
+    x.job = { bid: b.id, slot: slot.slot, role: slot.role, wage: Math.round(slot.wage * (z.wageMul || 1) * 10) / 10, shift: slot.shift }; x.role = slot.role; z.staffR = staffRatio(sim, b);
+    return { ok: true, text: `${x.name} is hired as ${slot.role}.` };
+  }
+  if (what === 'fire') {
+    const x = sim.byId[id]; if (!x || !x.job || x.job.bid !== b.id || KEY.has(x.job.role)) return { ok: false, text: 'You cannot let them go.' };
+    x.job = null; x.role = 'Between jobs'; x.mood = Math.max(0, (x.mood || 50) - 12); const r = rel(x, p, true); if (r) { r.aff -= 20; r.trust -= 10; } z.staffR = staffRatio(sim, b);
+    return { ok: true, text: `${first(x.name)} is let go. They will not forget it.` };
   }
   return { ok: false, text: 'Unknown action.' };
 }
 
-// A business belongs to a person: when play passes on, owned shops go with it (or to the heir's estate if they are not the player).
+// Owned shops, houses and debt go with the line.
 function handOnBusinesses(sim, from, to) {
-  to.owned = to.owned || [];
+  to.owned = to.owned || []; to.inherited = to.inherited || [];
   for (const id of ownedBy(sim, from)) { sim.biz[id].owner = to.id; if (!to.owned.includes(id)) to.owned.push(id); }
-  from.owned = [];
+  for (const b of sim.world.bldgs) if (b.landlord === from.id) { b.landlord = to.id; if (!to.inherited.includes(b.id)) to.inherited.push(b.id); }
+  to.debt = (to.debt || 0) + (from.debt || 0); to.debtDays = 0; from.owned = []; from.debt = 0;
 }
+function settleDebt(old) { const pay = Math.min(old.money, old.debt || 0); if (pay > 0) { old.money -= pay; old.debt -= pay; } }
 
 // ---- dynasty.js ----
 
@@ -2101,6 +2228,10 @@ const moveTo = (sim, n, home, unit) => {
   if (n.hh) { const k = n.hh.indexOf(n); if (k >= 0) n.hh.splice(k, 1); }
   n.home = home; n.unit = unit; n.hh = [n]; if (home.vacant) home.vacant = false;
 };
+function moveHousehold(sim, members, home, unit) {
+  const [head, ...rest] = members; moveTo(sim, head, home, unit);
+  for (const m of rest) { if (m.hh) { const k = m.hh.indexOf(m); if (k >= 0) m.hh.splice(k, 1); } m.home = home; m.unit = unit; m.hh = head.hh; head.hh.push(m); }
+}
 // Households form and split: grown children leave crowded homes, married couples end up under one roof.
 function householdsDaily(sim) {
   const rng = sim.rng, free = freeHomes(sim);
@@ -2117,10 +2248,16 @@ function householdsDaily(sim) {
     const parent = sim.byId[n.parents[0]]; if (!parent || !n.hh || !n.hh.includes(parent)) continue;     // still in the family home
     const crowded = n.hh.length >= 5 || (n.age >= 22 && n.hh.length >= 3) || n.age >= 27;
     if (!crowded || !rng.chance(0.012)) continue;
-    const h = free.splice(rng.int(0, free.length - 1), 1)[0];
+    const pick = rng.int(0, free.length - 1), cand = free[pick]; if (cand.b.rent && n.money < cand.b.rent * 1.5) continue;
+    const h = free.splice(pick, 1)[0];
     const spouse = n.spouse != null ? sim.byId[n.spouse] : null; moveTo(sim, n, h.b, h.unit);
     if (spouse && spouse.alive !== false && !spouse.isPlayer) { const i = spouse.hh ? spouse.hh.indexOf(spouse) : -1; if (i >= 0) spouse.hh.splice(i, 1); spouse.home = n.home; spouse.unit = n.unit; spouse.hh = n.hh; n.hh.push(spouse); }
     chron(sim, `${first(n.name)} ${lastName(n)} leaves the family home for ${h.b.name || h.b.title}.`);
+  }
+  for (const h of free.slice()) {                                                   // a listed home draws a tenant
+    if (!h.b.rent || h.b.landlord == null || !rng.chance(0.06)) continue;
+    const t = sim.npcs.find(n => !n.isPlayer && n.age >= 20 && n.age < 60 && n.hh && n.hh.length >= 2 && n.money >= h.b.rent * 1.5 && (n.hh.length >= 4 || (n.parents && n.parents.length && n.hh.some(x => x.id === n.parents[0]))));
+    if (t) { const kin = t.spouse != null ? [t, sim.byId[t.spouse]].filter(x => x && !x.isPlayer && x.alive !== false) : [t]; moveHousehold(sim, kin, h.b, h.unit); free.splice(free.indexOf(h), 1); chron(sim, `${first(t.name)} ${lastName(t)} rents ${h.b.name || 'a house'}.`); }
   }
   sim.housingFree = free.length;
 }
@@ -2160,6 +2297,7 @@ function succeed(sim, id, retire = false) {
   heir.subs = Math.round((old.subs || 0) * 0.8); heir.dispatch = !!old.dispatch; heir.arrested = 0;
   heir.role = heir.job ? heir.role : 'Freelance Journalist';
   if (heir.job) heir.job = { ...heir.job, perf: 55, shifts: 0, strikes: 0, doneDay: -1, since: sim.t };
+  if (!retire) settleDebt(old);
   const gift = Math.round(old.money * share); heir.money += gift; old.money -= gift; heir.inherited = (old.inherited || []).slice(); if (!retire) old.inherited = [];
   for (const pet of sim.pets || []) if (pet.owner === old.id) pet.owner = heir.id;
   if (!retire && !(old.hh || []).includes(heir)) { moveTo(sim, heir, old.home, old.unit); heir.hh = old.hh || [heir]; if (!heir.hh.includes(heir)) heir.hh.push(heir); }
@@ -2188,7 +2326,7 @@ function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;
@@ -2463,7 +2601,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { bizRoll(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -2550,9 +2688,10 @@ function jitterInside(sim, n) {
 }
 function isOpen(sim, b, t) {
   const k = sim.kinds[b.kind]; if (!k.hours) return true;
-  const h = hourOf(t), dow = dowOf(t);
-  if (k.hours[1] > 24) return (dow !== undefined) && (h >= k.hours[0] || h < k.hours[1] - 24);
-  return k.days.includes(dow) && h >= k.hours[0] && h < k.hours[1];
+  const z = sim.biz[b.id]; if (z && z.closed) return false;
+  const hr = z && z.hshift ? [k.hours[0] + z.hshift[0], k.hours[1] + z.hshift[1]] : k.hours, h = hourOf(t), dow = dowOf(t);
+  if (hr[1] > 24) return (dow !== undefined) && (h >= hr[0] || h < hr[1] - 24);
+  return k.days.includes(dow) && h >= hr[0] && h < hr[1];
 }
 
 // ---------------- plan execution ----------------
@@ -2579,10 +2718,10 @@ function startDo(sim, n, d) {
   const mins = d.until ? Math.max(5, d.until - sim.t) : (d.mins || 20);
   n.until = sim.t + mins; n.actStart = sim.t;
   const b = n.in != null ? sim.world.bldgs[n.in] : null;
-  if (n.act === 'eat' && b && b.kind === 'diner') { pay(sim, n, b, sim.kinds.diner.price); }
-  if (n.act === 'eat' && b && b.kind === 'market') { pay(sim, n, b, sim.kinds.market.price); }
-  if (n.act === 'drink' && b) { pay(sim, n, b, sim.kinds.bar.price); }
-  if (n.act === 'browse' && b && n.tr.consc > 0.4 && sim.rng.chance(0.4)) pay(sim, n, b, sim.kinds.books.price);
+  if (n.act === 'eat' && b && (b.kind === 'diner' || b.kind === 'market' || b.kind === 'cafe' || b.kind === 'bakery')) { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'shop' && b && b.kind === 'hardware') { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'drink' && b) { pay(sim, n, b, priceOf(sim, b)); }
+  if (n.act === 'browse' && b && n.tr.consc > 0.3 && sim.rng.chance(0.9)) pay(sim, n, b, priceOf(sim, b));
   if (n.act === 'eat' && b && b === n.home) n.money = Math.max(0, n.money - 4);
   if (n.act === 'eat') sim.stats.meals++;
   if (d.interview) { n.until = sim.t + 8; }
@@ -2635,6 +2774,11 @@ function decide(sim, n) {
   cands.push({ u: (100 - N.fun) / 100 * 0.8, plan: homeAct(sim, n, 'relax', 50, 'Relaxing at home') });
   if (n.age >= 16) cands.push({ u: 0.3 + (meal ? 0 : 0.1), plan: venuePlan(sim, n, 'market', 'Running errands') });
   cands.push({ u: 0.12, plan: venuePlan(sim, n, 'park', 'Taking a walk') });
+  if (n.age >= 14 && n.money > 12) {
+    cands.push({ u: ((h >= 7 && h < 11) ? 1.8 : 0.6) * (0.5 + (100 - N.hunger) / 100 + (100 - N.social) / 200), plan: venuePlan(sim, n, 'cafe', 'Coffee') });
+    cands.push({ u: ((h >= 6.5 && h < 12) ? 1.3 : 0.15) * (0.4 + (100 - N.hunger) / 100), plan: venuePlan(sim, n, 'bakery', 'Fresh bread') });
+    if (n.age >= 20 && dow !== 0) cands.push({ u: 0.36, plan: venuePlan(sim, n, 'hardware', 'Picking things up') });
+  }
   let best = null, bu = -1;
   for (const c of cands) { if (!c.plan) continue; const u = c.u * (0.85 + 0.3 * rng.next()); if (u > bu) { bu = u; best = c; } }
   if (!best) { n.nextDecide = sim.t + 10; return; }
@@ -2642,10 +2786,9 @@ function decide(sim, n) {
 }
 function homeAct(sim, n, act, mins, label) { return [{ k: 'goto', bid: n.home.id, act, mins: Math.round(mins), label }]; }
 function eatPlan(sim, n) {
-  const diner = sim.world.bldgs.find(b => b.kind === 'diner'), market = sim.world.bldgs.find(b => b.kind === 'market');
-  const h = hourOf(sim.t);
-  if (n.favs.eat === 'diner' && isOpen(sim, diner, sim.t + 20) && n.money > 14) return [{ k: 'goto', bid: diner.id, act: 'eat', mins: 22, label: 'Eating at the diner' }];
-  if (n.money > 12 && isOpen(sim, market, sim.t + 20) && sim.rng.chance(0.2)) return [{ k: 'goto', bid: market.id, act: 'eat', mins: 12, label: 'Grabbing food' }];
+  const h = hourOf(sim.t), diner = n.favs.eat === 'diner' ? pickShop(sim, n, 'diner') : null, market = sim.rng.chance(0.2) ? pickShop(sim, n, 'market') : null;
+  if (diner && n.money > 14) return [{ k: 'goto', bid: diner.id, act: 'eat', mins: 22, label: 'Eating at the diner' }];
+  if (market && n.money > 12) return [{ k: 'goto', bid: market.id, act: 'eat', mins: 12, label: 'Grabbing food' }];
   return [{ k: 'goto', bid: n.home.id, act: 'eat', mins: 25, label: 'Cooking at home' }];
 }
 function venuePlan(sim, n, where, label) {
@@ -2655,10 +2798,10 @@ function venuePlan(sim, n, where, label) {
     const s = sim.rng.pick(world.spots);
     return [{ k: 'spot', x: s.x, y: s.y, act: 'relax', mins: sim.rng.int(25, 60), label }];
   }
-  const b = world.bldgs.find(x => x.kind === where);
-  if (!b) return null;
-  if (!isOpen(sim, b, sim.t + 20)) return venuePlan(sim, n, 'park', label);
-  const act = where === 'books' ? 'browse' : where === 'bar' ? 'drink' : where === 'diner' ? 'eat' : where === 'market' ? 'shop' : 'relax';
+  if (!(world.bldgs.some(x => x.kind === where))) return null;
+  const b = pickShop(sim, n, where);
+  if (!b) return venuePlan(sim, n, 'park', label);
+  const act = where === 'books' ? 'browse' : where === 'bar' ? 'drink' : (where === 'diner' || where === 'cafe' || where === 'bakery') ? 'eat' : (where === 'market' || where === 'hardware') ? 'shop' : 'relax';
   if ((where === 'bar' || where === 'diner') && n.money < 8) return venuePlan(sim, n, 'park', label);
   if (where === 'diner' && n.needs.hunger > 70) { return [{ k: 'goto', bid: b.id, act: 'chat', mins: 35, label }]; }
   return [{ k: 'goto', bid: b.id, act, mins: act === 'shop' ? sim.rng.int(10, 25) : sim.rng.int(30, 75), label }];
@@ -4383,6 +4526,8 @@ class Studio {
 
 
 
+
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -4423,7 +4568,7 @@ class UI {
     document.addEventListener('click', e => {
       const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz]'); if (!t) return;
       const d = t.dataset;
-      if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
         const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
         if (what === 'succeed' || what === 'retire') { if (r && r.ok) { this.state.selected = null; this.state.selPet = null; this.person = null; this.$('modal').classList.add('hidden'); this.succKey = null; this.g.renderer.follow = true; this.g.setSpeed(1); this.sig = null; } }
@@ -4774,12 +4919,35 @@ class UI {
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
   }
   business() {
-    const sim = this.sim, p = sim.player;
+    const sim = this.sim, p = sim.player, cl = creditLimit(sim, p), btn = (cls, data, label, dis, title) => `<button class="btn ${cls}" data-biz="${data}" ${dis ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''}>${label}</button>`;
     let h = `<div class="sec">The Maple Dispatch</div>` + (p.dispatch ? `<div class="kv"><span>Subscribers</span><b>${p.subs}</b></div><div class="kv"><span>Income</span><b>$${Math.round(p.subs * 0.4)} / day</b></div><p class="hint">Stories you publish here grow it if they are true and shrink it if they are wrong.</p>` : `<p class="hint">A newsletter of your own: no editor, lower pay, all the risk.</p><div class="btns"><button class="btn" data-act="launch" ${p.money < 150 ? 'disabled' : ''}>Launch for $150</button></div>`);
+    h += '<div class="sec">Money and loans</div>' + `<div class="kv"><span>Cash</span><b>$${Math.round(p.money)}</b></div><div class="kv"><span>Owed to the bank</span><b>$${Math.round(p.debt || 0)} of $${cl}</b></div><div class="btns">${[500, 2000].map(v => `<button class="btn dim" data-biz="borrow:0" data-n="${v}" ${(p.debt || 0) + v > cl ? 'disabled' : ''}>Borrow $${v}</button>`).join('')}${[500, 2000].map(v => `<button class="btn dim" data-biz="repay:0" data-n="${v}" ${!(p.debt > 0) ? 'disabled' : ''}>Repay $${v}</button>`).join('')}</div><p class="hint">About 18% a year. Stay below zero for two weeks with a debt and the bank sells your businesses and rentals.</p>`;
     const mine = ownedBy(sim, p);
-    if (mine.length) { h += '<div class="sec">Your businesses</div>'; for (const id of mine) { const b = sim.world.bldgs[id], z = sim.biz[id], ic = investCost(sim, b); h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>Level ${z.level || 1} · about $${Math.round(dailyProfit(sim, id, z.avg || 0))} / day · $${Math.round(z.profit || 0)} so far</small></span><span class="r"><button class="btn" data-biz="invest:${id}" ${(z.level || 1) >= 3 || p.money < ic ? 'disabled' : ''}>Improve $${ic}</button> <button class="btn dim" data-biz="sell:${id}">Sell</button></span></div>`; } h += '<p class="hint">You take 40% of the takings after $55 a day upkeep; the staff keep their jobs. A better shop earns a quarter more per level.</p>'; }
+    if (mine.length) {
+      h += '<div class="sec">Your businesses</div>';
+      for (const id of mine) {
+        const b = sim.world.bldgs[id], z = sim.biz[id], k = sim.kinds[b.kind], ic = investCost(sim, b), hr = hoursOf(sim, b), staff = staffOf(sim, id), vac = slotsOf(sim).filter(s => s.bid === id && s.holder == null && !KEY.has(s.role)).length;
+        const hi = z.hshift ? (z.hshift[0] > 0 ? 0 : 2) : 1, fmt = x => (x % 24) + ':00';
+        h += `<div class="lead"><p><b>${esc(b.name || b.title)}</b> <small>level ${z.level || 1} · $${Math.round(z.today)} today · about $${Math.round(dailyProfit(sim, id, z.avg == null ? 300 : z.avg))} a day · $${Math.round(z.profit || 0)} so far</small></p>
+          <div class="kv"><span>Prices</span><span>${btn('dim', 'price:' + id + '" data-n="-1', '−')} <b>${Math.round((z.priceMul || 1) * 100)}%</b> ${btn('dim', 'price:' + id + '" data-n="1', '+')}</span></div>
+          <div class="kv"><span>Hours ${fmt(hr[0])} to ${fmt(hr[1])}</span><span>${HOURS.map(([l], i) => `<button class="btn ${hi === i ? '' : 'dim'}" data-biz="hours:${id}" data-n="${i}">${l}</button>`).join(' ')}</span></div>
+          <div class="kv"><span>Wages</span><span>${btn('dim', 'wage:' + id + '" data-n="-1', '−')} <b>${Math.round((z.wageMul || 1) * 100)}%</b> ${btn('dim', 'wage:' + id + '" data-n="1', '+')}</span></div>
+          ${staff.map(n => `<div class="kv"><span>${esc(n.name)} <small>${esc(n.job.role)} · $${n.job.wage}/h</small></span>${KEY.has(n.job.role) ? '<small>manager</small>' : btn('dim', 'fire:' + n.id, 'Let go')}</div>`).join('')}
+          <div class="btns">${vac ? btn('', 'hire:' + id, `Hire (${vac} open)`) : ''}${btn('', 'invest:' + id, `Improve $${ic}`, (z.level || 1) >= 3 || p.money < ic)}${btn('dim', 'sell:' + id, 'Sell')}</div></div>`;
+      }
+      h += '<p class="hint">Customers pick between shops by price, quality, staffing and distance, so a dear or understaffed shop loses trade to its rivals. You keep takings less 30% for stock, wages and $40 upkeep.</p>';
+    }
     h += '<div class="sec">Town businesses</div>';
-    for (const b of sim.world.bldgs) { const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], buy = b.kind in OWNABLE && bz.owner == null ? `<button class="btn dim" data-biz="buy:${b.id}" ${p.money < bizPrice(sim, b) ? 'disabled' : ''}>Buy $${bizPrice(sim, b)}</button>` : bz.owner === p.id ? '<small>yours</small>' : '', open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>${open ? 'Open' : 'Closed'} · ${staff} staff · ${inside} inside</small></span><span class="r">$${Math.round(bz.today)} today<br>${bz.visits} visits<br>${buy}</span></div>`; }
+    for (const b of sim.world.bldgs) {
+      const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length;
+      const est = b.kind in OWNABLE && bz.owner == null && !bz.closed ? Math.round(dailyProfit(sim, b.id, bz.avg == null ? 300 : bz.avg)) : null;
+      const buy = est != null ? btn('dim', 'buy:' + b.id, `Buy $${bizPrice(sim, b)}`, p.money < bizPrice(sim, b), `Expected ${est >= 0 ? 'profit' : 'loss'}: $${Math.abs(est)} a day`) + `<br><small>${est >= 0 ? '+' : '−'}$${Math.abs(est)}/day</small>` : bz.owner === p.id ? '<small>yours</small>' : '';
+      h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>${bz.closed ? 'Closed down' : (open ? 'Open' : 'Closed') + ` · ${staff} staff · ${inside} inside`}${bz.priceMul && bz.priceMul !== 1 ? ` · prices ${Math.round(bz.priceMul * 100)}%` : ''}</small></span><span class="r">$${Math.round(bz.today)} today<br>${bz.visits} visits<br>${buy}</span></div>`;
+    }
+    const mineH = housesOf(sim, p), vacant = freeHomes(sim).filter(f => f.b.kind === 'house' && f.b.landlord == null && !f.unit).slice(0, 6);
+    h += '<div class="sec">Your properties</div>';
+    h += mineH.length ? mineH.map(b => { const res = sim.npcs.filter(n => n.home === b && !n.isPlayer), live = p.home === b; return `<div class="lead"><p><b>${esc(b.name || b.title || 'House')}</b> <small>${live ? 'you live here' : res.length ? 'let to ' + esc(res[0].name.split(' ').slice(1).join(' ') || res[0].name) + ' (' + res.length + ')' : b.rent ? 'listed, empty' : 'empty'}${b.income ? ' · $' + b.income + ' collected' : ''}</small></p><div class="kv"><span>Rent a month</span><span>${RENTS.map(r => `<button class="btn ${b.rent === r ? '' : 'dim'}" data-biz="rent:${b.id}" data-n="${r}">${r}</button>`).join(' ')}${b.rent ? `<button class="btn dim" data-biz="rent:${b.id}" data-n="0">Unlist</button>` : ''}</span></div><div class="btns">${live || res.length ? '' : btn('dim', 'sellhouse:' + b.id, 'Sell')}</div></div>`; }).join('') : '<p class="hint">No houses of your own yet. Buy an empty one below, then set a rent: a household that can afford it moves in and pays on the 1st. Two months behind and they are evicted.</p>';
+    if (vacant.length) h += vacant.map(f => `<div class="row" style="cursor:default"><span class="sw" style="background:${f.b.accent}"></span><span><b>${esc(f.b.name || f.b.title || 'House')}</b><small>Empty house</small></span><span class="r">${btn('dim', 'buyhouse:' + f.b.id, `Buy $${housePrice(f.b)}`, p.money < housePrice(f.b))}</span></div>`).join('');
     return h;
   }
   city() {
@@ -4893,7 +5061,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
-      case 'biz': return bizAction(sim, cmd.what, cmd.id);
+      case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
       case 'life': return lifeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);

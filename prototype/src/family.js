@@ -137,7 +137,7 @@ export function die(sim, n) {
   const heirs = spouse ? [spouse] : kids.length ? kids : sibs, rec = { who: n.id, t: sim.t, money: Math.round(n.money), to: [], house: null };
   if (heirs.length && n.money > 0) { const share = Math.round(n.money / heirs.length); for (const h of heirs) { h.money += share; rec.to.push({ id: h.id, amt: share }); if (h.isPlayer) log(sim, 'family', `You inherit $${share} from ${n.name}.`, [n.id], true); } }
   const stay = (n.hh || []).filter(m => m.alive !== false);
-  if (n.home.kind === 'house' && !stay.length) {
+  if (n.home.kind === 'house' && !stay.length && n.home.landlord == null) {
     const heir = kids.filter(c => c.age >= 18).sort((a, b) => b.age - a.age)[0] || sibs.filter(c => c.age >= 18)[0];
     if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
   }

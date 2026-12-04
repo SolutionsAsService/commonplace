@@ -74,7 +74,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
-      case 'biz': return bizAction(sim, cmd.what, cmd.id);
+      case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
       case 'life': return lifeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);

@@ -3,7 +3,7 @@ import { dailyJobs } from './career.js';
 import { dailyRomance } from './romance.js';
 import { familyDaily, childrenOf, siblingsOf, grandchildrenOf, die } from './family.js';
 import { runMods } from './mods.js';
-import { bizRoll, handOnBusinesses } from './business.js';
+import { bizRoll, handOnBusinesses, settleDebt, landlordDaily } from './business.js';
 
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
 // (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
@@ -19,10 +19,14 @@ export function freeHomes(sim) {
   }
   return out;
 }
-const moveTo = (sim, n, home, unit) => {
+export const moveTo = (sim, n, home, unit) => {
   if (n.hh) { const k = n.hh.indexOf(n); if (k >= 0) n.hh.splice(k, 1); }
   n.home = home; n.unit = unit; n.hh = [n]; if (home.vacant) home.vacant = false;
 };
+export function moveHousehold(sim, members, home, unit) {
+  const [head, ...rest] = members; moveTo(sim, head, home, unit);
+  for (const m of rest) { if (m.hh) { const k = m.hh.indexOf(m); if (k >= 0) m.hh.splice(k, 1); } m.home = home; m.unit = unit; m.hh = head.hh; head.hh.push(m); }
+}
 // Households form and split: grown children leave crowded homes, married couples end up under one roof.
 export function householdsDaily(sim) {
   const rng = sim.rng, free = freeHomes(sim);
@@ -39,10 +43,16 @@ export function householdsDaily(sim) {
     const parent = sim.byId[n.parents[0]]; if (!parent || !n.hh || !n.hh.includes(parent)) continue;     // still in the family home
     const crowded = n.hh.length >= 5 || (n.age >= 22 && n.hh.length >= 3) || n.age >= 27;
     if (!crowded || !rng.chance(0.012)) continue;
-    const h = free.splice(rng.int(0, free.length - 1), 1)[0];
+    const pick = rng.int(0, free.length - 1), cand = free[pick]; if (cand.b.rent && n.money < cand.b.rent * 1.5) continue;
+    const h = free.splice(pick, 1)[0];
     const spouse = n.spouse != null ? sim.byId[n.spouse] : null; moveTo(sim, n, h.b, h.unit);
     if (spouse && spouse.alive !== false && !spouse.isPlayer) { const i = spouse.hh ? spouse.hh.indexOf(spouse) : -1; if (i >= 0) spouse.hh.splice(i, 1); spouse.home = n.home; spouse.unit = n.unit; spouse.hh = n.hh; n.hh.push(spouse); }
     chron(sim, `${first(n.name)} ${lastName(n)} leaves the family home for ${h.b.name || h.b.title}.`);
+  }
+  for (const h of free.slice()) {                                                   // a listed home draws a tenant
+    if (!h.b.rent || h.b.landlord == null || !rng.chance(0.06)) continue;
+    const t = sim.npcs.find(n => !n.isPlayer && n.age >= 20 && n.age < 60 && n.hh && n.hh.length >= 2 && n.money >= h.b.rent * 1.5 && (n.hh.length >= 4 || (n.parents && n.parents.length && n.hh.some(x => x.id === n.parents[0]))));
+    if (t) { const kin = t.spouse != null ? [t, sim.byId[t.spouse]].filter(x => x && !x.isPlayer && x.alive !== false) : [t]; moveHousehold(sim, kin, h.b, h.unit); free.splice(free.indexOf(h), 1); chron(sim, `${first(t.name)} ${lastName(t)} rents ${h.b.name || 'a house'}.`); }
   }
   sim.housingFree = free.length;
 }
@@ -82,6 +92,7 @@ export function succeed(sim, id, retire = false) {
   heir.subs = Math.round((old.subs || 0) * 0.8); heir.dispatch = !!old.dispatch; heir.arrested = 0;
   heir.role = heir.job ? heir.role : 'Freelance Journalist';
   if (heir.job) heir.job = { ...heir.job, perf: 55, shifts: 0, strikes: 0, doneDay: -1, since: sim.t };
+  if (!retire) settleDebt(old);
   const gift = Math.round(old.money * share); heir.money += gift; old.money -= gift; heir.inherited = (old.inherited || []).slice(); if (!retire) old.inherited = [];
   for (const pet of sim.pets || []) if (pet.owner === old.id) pet.owner = heir.id;
   if (!retire && !(old.hh || []).includes(heir)) { moveTo(sim, heir, old.home, old.unit); heir.hh = old.hh || [heir]; if (!heir.hh.includes(heir)) heir.hh.push(heir); }
@@ -110,7 +121,7 @@ export function skipTime(sim, days) {
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
-    dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+    landlordDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;
