@@ -12,6 +12,8 @@ import { treeOf } from './family.js';
 import { healthOf, GYM_FEE, DOCTOR_FEE } from './body.js';
 import { switchables } from './dynasty.js';
 import { RANKS, RANK_AT, DRUG_COST, LAB_COST, SMUGGLE_COST, HIRE_COST, LAUNDER_COST, streetPrice, shareOf } from './crime.js';
+import { BRIBE_COP, BRIBE_JUDGE, MEET_FEE, PUSH_COST, DEN_COST, SCAM_COST } from './crimes.js';
+import { egoGraph, TIE_COLOR } from './network.js';
 import { trappedIn } from './emergency.js';
 import { courtBuilding, judgeOf, myHearing, whenText, CLAIMS, FILING_FEE, LAWYER_FEE } from './court.js';
 import { OWNABLE, HOURS, RENTS, ownedBy, housesOf, bizPrice, investCost, dailyProfit, staffOf, hoursOf, creditLimit, housePrice } from './business.js';
@@ -60,9 +62,10 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net]'); if (!t) return;
       const d = t.dataset;
-      if (d.crime) { const [what] = d.crime.split(':'), r = this.g.exec({ k: 'crime', what, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.net) { this.netMode = d.net === 'graph'; this.person = null; this.renderPanel(); return; }
+      if (d.crime) { const [what, id, cid] = d.crime.split(':'), r = this.g.exec({ k: 'crime', what, id: what === 'bribe' && id === 'judge' ? 'judge' : id, n: what === 'bribe' && id === 'judge' ? +cid : d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.rescue !== undefined) { const r = this.g.exec({ k: 'rescue', id: +d.rescue }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.mob) { const r = this.g.exec({ k: 'mob', what: d.mob }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.court) { const [what, id] = d.court.split(':'), r = this.g.exec({ k: 'court', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
@@ -259,7 +262,7 @@ export class UI {
         btn('pet', '', '🤚', 'Pet them', `data-pet="pet:${pe.id}"`) + btn('pet', '', '🎾', 'Play', `data-pet="play:${pe.id}"`) + (mine ? btn('pet', '', '🍖', 'Feed', `data-pet="feed:${pe.id}"`, false, '$3') + (at && at.kind === 'clinic' ? btn('pet', '', '💉', 'Vet check-up', `data-pet="vet:${pe.id}"`, false, '$40') : '') : '') + `<button class="act" data-cmd="select">✕ Deselect</button>`;
       return;
     }
-    if (p.arrested) { el.innerHTML = '<h3>In custody</h3><p class="hint">You are being held at Maplewood PD. Time passes until release.</p>'; return; }
+    if (p.arrested) { const left = Math.max(0, Math.ceil((p.arrested - sim.t) / 1440)); el.innerHTML = `<h3>In custody</h3><p class="hint">Held at Maplewood PD${left > 1 ? ', about ' + left + ' days to go' : ''}. Time passes until release. You can switch to someone else from the Property tab.</p>` + btn('crime', '', '\u{1F4AA}', 'Work out in the yard', 'data-crime="train"') + btn('crime', '', '\u{1F91D}', 'Make contacts', 'data-crime="contacts"') + btn('crime', '', '\u{1F6AA}', 'Try to escape', 'data-crime="escape"'); return; }
     if (sel && sel !== p) {
       const r = rel(p, sel, false);
       h += `<h3>Actions · ${esc(first(sel.name))}</h3><p class="hint">${esc(sel.role || '')} · ${esc(relLabel(r, sel))}</p>`;
@@ -272,6 +275,7 @@ export class UI {
         const asks = Object.keys(p.know).map(Number).map(i => sim.facts[i]).filter(f => f && !f.public).slice(-4);
         h += asks.map(f => btn('verb', '', '🔍', 'Ask: ' + short(factText(sim, f)), `data-verb="ask" data-tid="${sel.id}" data-arg="${f.id}"`)).join('');
         if (sel.age >= 18 && sel !== p) h += CLAIMS.map(v => btn('verb', '', '⚖', `Take to court for $${v}`, `data-court="sue:${sel.id}" data-n="${v}"`, false, '$' + FILING_FEE)).join('');
+        if (p.crime && sel.age >= 18 && sel !== p) h += `<button class="act" data-crime="sample:${sel.id}"><span aria-hidden="true">\u{1F48A}</span>Offer a sample</button><button class="act" data-crime="loan:${sel.id}" data-n="200"><span aria-hidden="true">\u{1F4B5}</span>Lend $200 (owed $250)</button>`;
         if (sel.age >= 6 && sel !== p) h += `<button class="act" data-life="switch:${sel.id}"><span aria-hidden="true">\u{1F3AD}</span>Play as ${esc(first(sel.name))}</button>`;
         if (sel.name === 'Walt Brennan') h += `<button class="act" data-tab="career">📰 Pitch a story</button>`;
       }
@@ -334,7 +338,8 @@ export class UI {
   meter(label, v, c = '#e09e4d', lo = 0, hi = 100) { const pct = Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); return `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${pct}%;--c1:${c}"></i></div><b>${Math.round(v)}</b></div>`; }
   peopleList() {
     const sim = this.sim, p = sim.player, rows = Object.keys(p.rel).map(Number).map(id => sim.byId[id]).filter(Boolean).sort((a, b) => (rel(p, b).fam + rel(p, b).aff) - (rel(p, a).fam + rel(p, a).aff));
-    return `<p class="hint">${rows.length} people you know. Click one to see how it stands.</p>` + rows.map(n => { const r = rel(p, n); return `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.role || '')} · ${esc(relLabel(r, n))}</small></span><span class="r">${this.whereIs(n)}</span></button>`; }).join('');
+    if (this.netMode) return this.networkView();
+    return `<div class="btns"><button class="btn" data-net="list">List</button><button class="btn dim" data-net="graph">Network</button></div><p class="hint">${rows.length} people you know. Click one to see how it stands.</p>` + rows.map(n => { const r = rel(p, n); return `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.role || '')} · ${esc(relLabel(r, n))}</small></span><span class="r">${this.whereIs(n)}</span></button>`; }).join('');
   }
   whereIs(n) { const sim = this.sim; if (n.arrested) return 'in custody'; if (n.in != null) return esc(bname(sim, n.in)); return 'outside'; }
   personSheet(id) {
@@ -477,14 +482,42 @@ export class UI {
     const sim = this.sim, p = sim.player, U = sim.under, C = p.crime; if (!U) return '';
     if (p.age < 16) return '';
     if (!C) return `<div class="sec">Easy money</div><p class="hint">There is a trade in this town nobody talks about. Carrying for it pays well, until it does not. High risk of early death.</p><div class="btns"><button class="btn dim" data-crime="start">Ask around</button></div>`;
-    const ch = sim.chase, b = (w, l, extra = '', dis = false) => `<button class="btn dim" data-crime="${w}" ${extra} ${dis ? 'disabled' : ''}>${l}</button>`, next = RANK_AT[Math.min(5, C.rank + 1)];
+    const ch = sim.chase, bt = (w, l, extra = '', dis = false, id = '') => `<button class="btn dim" data-crime="${w}${id !== '' ? ':' + id : ''}" ${extra} ${dis ? 'disabled' : ''}>${l}</button>`, next = RANK_AT[Math.min(5, C.rank + 1)];
+    const nm2 = id => { const n = sim.byId[id]; return n ? esc(n.name) : 'someone'; }, zn = z => esc((ZONES[z] || { name: z }).name), FAC = { fam: 'the Family', rival: 'the rival mob', player: 'you' };
     let h = `<div class="sec">The trade: ${RANKS[C.rank]}</div>`;
     if (ch) h += `<div class="lead"><p><b>The police are on you</b> <small>choose now</small></p><div class="btns"><button class="btn" data-crime="run">Run</button><button class="btn dim" data-crime="surrender">Surrender</button></div></div>`;
-    h += `<div class="kv"><span>Stock</span><b>${C.stock} units</b></div><div class="kv"><span>Street price</span><b>$${streetPrice(sim, C)}</b></div><div class="kv"><span>Share of the market</span><b>${Math.round(shareOf(C) * 100)}%</b></div><div class="kv"><span>Heat</span><b>${Math.round(C.heat)}${C.heat > 45 ? ' (raids likely)' : ''}</b></div><div class="kv"><span>Earned</span><b>$${Math.round(C.rev)}${C.rank < 5 ? ' of $' + next : ''}</b></div>`;
-    h += '<div class="btns">' + b('buy', `Buy 10 ($${DRUG_COST * 10})`, 'data-n="10"') + b('sell', 'Sell on the street') + b('cook', 'Cook at home', '', !C.lab) + '</div>';
-    h += '<div class="btns">' + b('lab', C.lab >= 3 ? 'Lab: best' : C.lab ? `Upgrade lab ($${LAB_COST[C.lab + 1]})` : `Build a lab ($${LAB_COST[1]})`, '', C.rank < 2 || C.lab >= 3) + b('smuggle', `Smuggle run ($${SMUGGLE_COST})`, '', C.rank < 2 || !!C.job) + b('hire', `Hire a runner ($${HIRE_COST})`, '', C.rank < 2) + b('launder', `Launder ($${LAUNDER_COST})`) + b('quit', 'Walk away', '', C.rank >= 4) + '</div>';
-    h += `<p class="hint">${C.crew.length} runner${C.crew.length === 1 ? '' : 's'}${C.job ? ', a run is out' : ''}${C.lab ? ', lab quality ' + C.q : ''}. Runners keep 30%, the Family takes 15% until you are a boss, and the death risk climbs with every rank (a kingpin is shot at about 2% a day). Printing about it does not help.</p>`;
+    if (C.sting && sim.t >= C.sting.t && sim.t <= C.sting.until) h += `<div class="lead"><p><b>A new buyer</b> <small>30 units, cash, at the gym</small></p><div class="btns"><button class="btn" data-crime="meetbuyer">Meet him</button><button class="btn dim" data-crime="declinebuyer">Walk away</button></div><p class="hint">He could be a trap.</p></div>`;
+    if (U.contract) { const t = sim.byId[U.contract.target]; h += `<div class="lead"><p><b>A job from the Family</b> <small>${t ? esc(t.name) : 'someone'}, $${U.contract.pay}</small></p><div class="btns"><button class="btn" data-crime="hit">Do it</button><button class="btn dim" data-crime="declinehit">Say no</button></div><p class="hint">It is a killing. Odds depend on your fitness and heat.</p></div>`; }
+    h += `<div class="kv"><span>Stock</span><b>${C.stock} units</b></div><div class="kv"><span>Street price (quality ${C.q || 1})</span><b>$${streetPrice(sim, C)}</b></div><div class="kv"><span>Share of the market</span><b>${Math.round(shareOf(sim, C) * 100)}%</b></div><div class="kv"><span>Heat</span><b>${Math.round(C.heat)}${C.heat > 45 ? ' (raids likely)' : ''}${C.bribe > sim.t ? ' · cop paid' : ''}</b></div><div class="kv"><span>Earned</span><b>$${Math.round(C.rev)}${C.rank < 5 ? ' of $' + next : ''}</b></div>`;
+    h += this.meter('The Family', C.stand.fam, '#7a4ad0', -100, 100) + this.meter('Police (bought)', C.stand.police, '#3a78c8', -100, 100) + this.meter('The town', C.stand.town, '#3fa59a', -100, 100);
+    h += '<div class="btns">' + bt('buy', `Buy 10 ($${Math.round(DRUG_COST * (1 - C.sup.fixer / 250) * 10)})`, 'data-n="10"') + bt('sell', 'Sell on the street') + bt('cook', 'Cook at home', '', !C.lab) + '</div>';
+    h += '<div class="btns">' + bt('lab', C.lab >= 3 ? 'Lab: best' : C.lab ? `Upgrade lab ($${LAB_COST[C.lab + 1]})` : `Build a lab ($${LAB_COST[1]})`, '', C.rank < 2 || C.lab >= 3) + bt('smuggle', `Smuggle run ($${SMUGGLE_COST})`, '', C.rank < 2 || !!C.job) + bt('hire', `Hire a runner ($${HIRE_COST})`, '', C.rank < 2) + bt('launder', `Launder ($${LAUNDER_COST})`) + bt('quit', 'Walk away', '', C.rank >= 4) + '</div>';
+    h += '<div class="sec">Your contacts</div>' + [['fixer', 'The fixer', 'cheaper stock, bigger loads'], ['smuggler', 'The smuggler', 'safer runs'], ['chemist', 'The chemist', 'better product from a full lab']].map(([k, l, d]) => `<div class="row" style="cursor:default"><span><b>${l}</b><small>${d} · ${Math.round(C.sup[k])}/100</small></span><span class="r">${bt('meet', 'Meet $' + MEET_FEE, '', false, k)}</span></div>`).join('');
+    const dl = C.crew.map(id => sim.byId[id]).filter(Boolean);
+    if (dl.length) h += '<div class="sec">Your people</div>' + dl.map(n => { const d = C.dealers[n.id] || { zone: '', loyalty: 50, cut: 0.3 }; return `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${zn(d.zone)} · loyalty ${Math.round(d.loyalty)} · keeps ${Math.round(d.cut * 100)}%</small></span><span class="r">${bt('assign', 'Move', '', false, n.id)}${bt('pay', 'Raise', '', false, n.id)}</span></div>`; }).join('');
+    h += '<div class="sec">Districts</div>' + Object.entries(U.turf).map(([z, T]) => `<div class="row" style="cursor:default"><span><b>${zn(z)}</b><small>${T.owner ? 'held by ' + FAC[T.owner] : 'contested'} · you ${Math.round(T.inf.player)} · Family ${Math.round(T.inf.fam)} · rival ${Math.round(T.inf.rival)}</small></span><span class="r">${bt('push', 'Push $' + PUSH_COST, '', C.rank < 2, z)}</span></div>`).join('');
+    const mine = Object.values(U.cust || {}).filter(c => c.sup === 'player').sort((a, b) => b.loyalty - a.loyalty);
+    h += `<div class="sec">Your customers (${mine.length} of ${Object.keys(U.cust || {}).length})</div>` + (mine.length ? mine.slice(0, 8).map(c => `<button class="row" data-person="${c.id}"><span><b>${nm2(c.id)}</b><small>needs ${Math.round(c.addict)} · loyalty ${Math.round(c.loyalty)} · wants quality ${c.taste}</small></span></button>`).join('') : '<p class="hint">None yet. Open a person card, More, Offer a sample. Happy customers tell their friends.</p>');
+    h += '<div class="sec">Other work</div><div class="btns">' + bt('pickpocket', 'Pick a pocket') + bt('burgle', 'Burgle a house') + bt('scam', `Run a scam ($${SCAM_COST})`) + bt('heist', 'Plan a heist', '', C.rank < 3 || C.crew.length < 2) + bt('collect', 'Collect from shops') + bt('den', C.den ? 'Den: running' : `Open a den ($${DEN_COST})`, '', C.rank < 3 || C.den) + bt('bribe', `Pay off a cop ($${BRIBE_COP})`, '', false, 'cop') + '</div>';
+    const pend = (sim.docket || []).filter(c => c.status === 'pending' && c.def === p.id);
+    if (pend.length) h += '<div class="btns">' + pend.map(c => bt('bribe', `Fix hearing: ${esc(c.title)} ($${BRIBE_JUDGE})`, '', !!c.bribe, 'judge:' + c.id)).join('') + '</div>';
+    if (C.loans.length) h += '<div class="sec">Out on loan</div>' + C.loans.map(l => `<div class="ev">${nm2(l.id)} owes $${l.owed}, due in ${Math.max(0, Math.ceil((l.due - sim.t) / 1440))} days</div>`).join('');
+    h += `<p class="hint">${C.crew.length} runner${C.crew.length === 1 ? '' : 's'}${C.job ? ', a run is out' : ''}${C.lab ? ', lab level ' + C.lab : ''}. Runners keep their cut, the Family takes 15% until you are a boss, and the death risk climbs with every rank (a kingpin is shot at about 2% a day). Shots are fired where two sides both hold ground.</p>`;
     return h;
+  }
+  networkView() {
+    const sim = this.sim, p = sim.player, g = egoGraph(sim, p, 22), W = 340, H = 340, cx = W / 2, cy = H / 2, order = ['family', 'romance', 'work', 'friend', 'crew', 'customer', 'crew2', 'enemy', 'known'];
+    const nodes = g.nodes.slice().sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t) || b.s - a.s), mx = Math.max(1, ...nodes.map(n => n.s)), pos = new Map();
+    nodes.forEach((n, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / Math.max(1, nodes.length), r = 150 - 70 * Math.min(1, n.s / mx); pos.set(n.id, [cx + r * Math.cos(a), cy + r * Math.sin(a)]); });
+    const col = t => TIE_COLOR[t] || '#8a8a8a', LAB = { family: 'Family', romance: 'Partner', work: 'Work', friend: 'Friend', crew: 'Your crew', customer: 'Customer', crew2: 'Linked (secret)', enemy: 'Enemy', known: 'Know' };
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Your network of people" style="max-width:420px;display:block;margin:0 auto"><circle cx="${cx}" cy="${cy}" r="150" fill="none" stroke="#00000014"/><circle cx="${cx}" cy="${cy}" r="80" fill="none" stroke="#00000014"/>`;
+    for (const e of g.edges) { const a = pos.get(e.a), b = pos.get(e.b); if (a && b) svg += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col(e.t)}" stroke-width="1" opacity=".55" ${e.t === 'crew2' ? 'stroke-dasharray="4 3"' : ''}/>`; }
+    for (const n of nodes) { const q = pos.get(n.id); svg += `<line x1="${cx}" y1="${cy}" x2="${q[0]}" y2="${q[1]}" stroke="${col(n.t)}" stroke-width="${n.t === 'known' ? 0.6 : 1.8}" opacity=".7"/>`; }
+    for (const n of nodes) { const q = pos.get(n.id), ini = n.name.split(' ').map(w => w[0]).join('').slice(0, 2); svg += `<g data-person="${n.id}" style="cursor:pointer" tabindex="0" role="button" aria-label="${esc(n.name)}, ${LAB[n.t]}"><circle cx="${q[0]}" cy="${q[1]}" r="13" fill="${col(n.t)}" stroke="#2a1a21" stroke-width="2"/><text x="${q[0]}" y="${q[1] + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" style="pointer-events:none">${esc(ini)}</text><title>${esc(n.name)} (${LAB[n.t]})</title></g>`; }
+    svg += `<circle cx="${cx}" cy="${cy}" r="17" fill="#f6c91c" stroke="#2a1a21" stroke-width="2.5"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#2a1a21">YOU</text></svg>`;
+    const counts = {}; for (const n of nodes) counts[n.t] = (counts[n.t] || 0) + 1;
+    const legend = order.filter(t => counts[t]).map(t => `<span class="chip" style="border-left:6px solid ${col(t)}">${LAB[t]} ${counts[t]}</span>`).join('');
+    return `<div class="btns"><button class="btn dim" data-net="list">List</button><button class="btn" data-net="graph">Network</button></div>${svg}<div class="chips" style="margin-top:6px">${legend}</div><p class="hint">Lines between people are ties you can see: family, work, friendship, and anything you have learned about who answers to whom. Click a circle for their page.</p>` + nodes.slice(0, 8).map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${col(n.t)}"></span><span><b>${esc(n.name)}</b><small>${LAB[n.t]}${n.role ? ' · ' + esc(n.role) : ''}</small></span></button>`).join('');
   }
   courtBlock() {
     const sim = this.sim, p = sim.player, ct = courtBuilding(sim), dk = sim.docket || []; if (!ct) return '';

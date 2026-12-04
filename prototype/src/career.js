@@ -1,4 +1,4 @@
-import { DAY, hourOf, dowOf, dayOf, clamp, rel, bld, log, first, bname } from './state.js';
+import { DAY, hourOf, dowOf, dayOf, clamp, rel, bld, log, first, bname, chron } from './state.js';
 import { JOBS } from './data.js';
 import { shiftFor } from './people.js';
 
@@ -112,6 +112,13 @@ export function dailyJobs(sim) {
     if (p.apps.some(a => a.bid === s.bid && a.slot === s.slot)) continue;       // the player's application is pending: leave it
     const pool = sim.npcs.filter(n => !n.isPlayer && !n.job && n.age >= 19 && n.age < 66 && n.role === 'Between jobs'); if (!pool.length) continue;
     const n = rng.pick(pool); n.job = { bid: s.bid, slot: s.slot, role: s.role, wage: Math.round(s.wage * ((sim.biz[s.bid] || {}).wageMul || 1) * 10) / 10, shift: s.shift }; n.role = s.role; sim.stats.hires = (sim.stats.hires || 0) + 1;
+  }
+  // key posts left empty (nobody was free when the holder died or retired) are filled as soon as someone is
+  for (const s of slotsOf(sim).filter(x => x.holder == null && KEY.has(x.role))) {
+    if (!rng.chance(0.2)) continue;
+    const pool = sim.npcs.filter(n => !n.isPlayer && !n.job && n.age >= 25 && n.age < 62 && n.alive !== false), dep = sim.npcs.find(n => !n.isPlayer && n.job && n.job.bid === s.bid && !KEY.has(n.job.role));
+    const c = pool.length ? rng.pick(pool) : dep; if (!c) continue;
+    c.job = { bid: s.bid, slot: s.slot, role: s.role, wage: s.wage, shift: s.shift }; c.role = s.role; chron(sim, `${c.name} becomes ${s.role} at ${sim.world.bldgs[s.bid].name || sim.world.bldgs[s.bid].title}.`);
   }
   // missed shifts
   const j = p.job;

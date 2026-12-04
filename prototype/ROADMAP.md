@@ -142,6 +142,10 @@ Fire station and fires, five police, gym and fitness, muscular builds, switching
 
 Play anyone (children included), rival mob and two secret front gangs, a drug market and the kingpin ladder, chases, injuries, arson cases, fire rescues; see D39. Next candidates: gang and mob membership for the player, territory on the map, informants and sting operations, rehab, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 18: Networks and a bigger underworld (built)
+
+The social graph as a picture, customers and dealers as people, turf, suppliers, standing, a wide criminal toolkit, bribes, stings, cells; see D40. Next candidates: a map overlay for turf, prison as a place, joining a gang or the Family, rehab and policing of the trade, bus riders and tiered simulation for City, an independent critic round.
+
 ## ML: agent and world model (built)
 
 `ml/`, see D35. Business play now exists as a behaviour-cloned policy (133 large, 143 city, no overrides). Next candidates: PPO fine-tune from the clone, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.

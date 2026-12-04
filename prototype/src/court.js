@@ -86,12 +86,12 @@ function hearCase(sim, c, ct) {
   let text = '', convicted = false;
   if (c.kind === 'criminal') {
     const ev = Math.min(1, c.ev); let p = c.truth ? 0.62 + 0.18 * ev : 0.12 + 0.35 * ev; p += seated * 0.05;
-    p -= c.lawyer ? 0.18 : 0.06; const dd = sim.byId[c.def]; if (dd && dd.mob) p -= 0.3; if (c.plea === 'guilty') p = 1; if (absent) p = 0.95;
+    p -= c.lawyer ? 0.18 : 0.06; const dd = sim.byId[c.def]; if (dd && dd.mob) p -= 0.3; if (c.bribe) p -= 0.5; if (sim.under && sim.under.police.corrupt > 20 && dd && (dd.mob || dd.gang)) p -= sim.under.police.corrupt / 300; if (c.plea === 'guilty') p = 1; if (absent) p = 0.95;
     convicted = rng.chance(clamp(p, 0.03, 0.99));
     if (convicted && def) {
       const rec = def.record || 0; def.record = rec + 1;
-      const murder = c.charge === 'murder', drugs = c.charge === 'drugs', jail = murder || drugs || c.charge === 'arson' || c.charge === 'assault' && rng.chance(0.5) || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
-      if (jail) { const days = murder ? rng.int(20, 40) : c.charge === 'arson' ? rng.int(10, 20) : drugs ? rng.int(3, 8) + 3 * (c.rank || 1) : c.charge === 'assault' ? rng.int(3, 7) : rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
+      const murder = c.charge === 'murder', drugs = c.charge === 'drugs', jail = murder || drugs || ['arson', 'robbery', 'burglary', 'fraud', 'bribery', 'extortion'].includes(c.charge) || c.charge === 'assault' && rng.chance(0.5) || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
+      if (jail) { const days = murder ? rng.int(20, 40) : c.charge === 'arson' ? rng.int(10, 20) : c.charge === 'robbery' ? rng.int(8, 15) : c.charge === 'burglary' ? rng.int(4, 9) : c.charge === 'fraud' || c.charge === 'bribery' ? rng.int(3, 7) : c.charge === 'extortion' ? rng.int(5, 10) : drugs ? rng.int(3, 8) + 3 * (c.rank || 1) : c.charge === 'assault' ? rng.int(3, 7) : rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
       else { const pay = Math.min(fine, Math.max(0, Math.round(def.money))); def.money -= pay; c.sentence = `a fine of $${pay}`; }
       if (def.job) def.job.perf = Math.max(0, def.job.perf - 25);
       remember(sim, def, { kind: 'convicted', with: c.judge, place: ct.id, val: -0.9, sig: 1, text: c.truth ? 'Convicted at trial' : 'Convicted of something I did not do' });

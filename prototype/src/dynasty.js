@@ -1,4 +1,6 @@
 import { policeTick } from './social.js';
+import { makeNpc } from './people.js';
+import { FIRST_F, FIRST_M, LAST } from './data.js';
 import { DAY, dayOf, dowOf, clamp, log, rel, first, chron } from './state.js';
 import { dailyJobs } from './career.js';
 import { dailyRomance } from './romance.js';
@@ -34,7 +36,18 @@ export function moveHousehold(sim, members, home, unit) {
   for (const m of rest) { if (m.hh) { const k = m.hh.indexOf(m); if (k >= 0) m.hh.splice(k, 1); } m.home = home; m.unit = unit; m.hh = head.hh; head.hh.push(m); }
 }
 // Households form and split: grown children leave crowded homes, married couples end up under one roof.
+// Newcomers: a town that has been thinned (by age, crime or bad luck) attracts people looking for a home.
+function newcomers(sim) {
+  const rng = sim.rng; if (sim.npcs.length >= sim.world.pop * 0.9 || !rng.chance(0.025)) return;
+  const free = freeHomes(sim); if (!free.length) return; const h = rng.pick(free), sur = rng.pick(LAST), hh = [];
+  const mk = (sex, age) => { const n = makeNpc(sim, { name: `${rng.pick(sex === 'f' ? FIRST_F : FIRST_M)} ${sur}`, sex, age }); n.parents = []; n.children = []; n.alive = true; n.bday = dayOf(sim.t) % 365; n.born = sim.t - age * 365 * DAY; n.stage = age < 13 ? 'child' : age < 30 ? 'young adult' : age < 50 ? 'adult' : 'middle-aged'; n.home = h.b; n.unit = h.unit; n.hh = hh; hh.push(n); n.role = age < 6 ? 'Toddler' : age < 18 ? 'Student' : 'Between jobs'; n.look.outfit = age < 13 ? 'kid' : age < 18 ? 'student' : 'casual'; n.favs = { eat: 'home', drink: 'bar', fun: 'park', social: 'park' }; n.x = n.px = h.b.front.x; n.y = n.py = h.b.front.y; n.in = h.b.id; n.st = 'idle'; n.nextDecide = sim.t; n.pix = n.ix; n.piy = n.iy; n.fit = 45; n.money = rng.int(300, 900); sim.npcs.push(n); sim.byId[n.id] = n; return n; };
+  const a = mk(rng.pick(['f', 'm']), rng.int(24, 44)); if (rng.chance(0.4)) mk(rng.pick(['f', 'm']), rng.int(3, 12));
+  for (const x of hh) for (const y of hh) if (x !== y) { const r = rel(x, y); r.fam = 90; r.aff = 70; r.trust = 80; r.state = 'family'; }
+  if (hh.length > 1) for (const k of hh.slice(1)) { k.parents = [a.id]; a.children = (a.children || []).concat(k.id); }
+  chron(sim, `${a.name} moves to town${hh.length > 1 ? ' with a child' : ''}.`);
+}
 export function householdsDaily(sim) {
+  newcomers(sim);
   const rng = sim.rng, free = freeHomes(sim);
   for (const k in sim.couples) {
     const c = sim.couples[k]; if (c.stage !== 'married') continue;

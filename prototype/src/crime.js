@@ -8,6 +8,8 @@ import { SAFE, mobsters, killOne } from './mafia.js';
 import { fileCase } from './court.js';
 import { setFit, hurt } from './body.js';
 import { startFire } from './emergency.js';
+import { initNetwork, marketDaily, zonesOf } from './network.js';
+import { crimeJob, JOB_KINDS, crimesDaily, qualityOf } from './crimes.js';
 
 export const RANKS = ['', 'Runner', 'Dealer', 'Supplier', 'Boss', 'Kingpin'];
 export const RANK_AT = [0, 0, 600, 3000, 10000, 30000];
@@ -17,7 +19,7 @@ const RIVAL = ['The Brannigan Outfit', 'The Harbour Syndicate', 'The Night Ledge
 const npcAlive = (sim, i) => { const n = sim.byId[i]; return n && n.alive !== false ? n : null; };
 export const liveOf = (sim, ids) => ids.map(i => npcAlive(sim, i)).filter(Boolean);
 export const streetPrice = (sim, C) => Math.round(sim.under.price * (0.8 + 0.25 * (C ? C.q || 1 : 1)));
-export const shareOf = C => (C ? clamp(0.05 * C.rank + 0.04 * C.crew.length, 0, 0.6) : 0);
+export const shareOf = (sim, C) => { if (!C || !sim.under.turf) return 0; const zs = Object.values(sim.under.turf); return zs.reduce((a, T) => a + (T.inf.player + 1 + C.rank * 1.5) / (T.inf.fam + T.inf.rival + T.inf.player + 1 + C.rank * 1.5 + 5), 0) / Math.max(1, zs.length); };
 
 export function initUnder(sim) {
   const M = sim.mafia; if (!M) { sim.under = null; return; }
@@ -27,7 +29,7 @@ export function initUnder(sim) {
   const rboss = take(pool.filter(n => n.age >= 34 && !taken.has(n.id)).sort((a, b) => a.tr.agree - b.tr.agree || a.id - b.id)[0] || pool[0]);
   const rcrew = pool.filter(n => !taken.has(n.id) && n.home !== rboss.home).sort((a, b) => a.tr.consc - b.tr.consc || a.id - b.id).slice(0, 2).map(take);
   rboss.crew = 'rival'; for (const n of rcrew) n.crew = 'rival';
-  const U = sim.under = { rival: { name: rng.pick(RIVAL), boss: rboss.id, ids: [rboss.id, ...rcrew.map(n => n.id)] }, gangs: [], price: BASE_PRICE, users: [], war: 0, sold: { fam: 0, rival: 0, player: 0 } };
+  const U = sim.under = { rival: { name: rng.pick(RIVAL), boss: rboss.id, ids: [rboss.id, ...rcrew.map(n => n.id)] }, gangs: [], price: BASE_PRICE, users: [], war: 0, sold: { fam: 0, rival: 0, player: 0 }, police: { corrupt: 0, informants: [] }, contract: null };
   for (let g = 0; g < 2; g++) {
     const kids = sim.npcs.filter(n => !n.isPlayer && !n.cast && !taken.has(n.id) && !(n.job && SAFE.has(n.job.role)) && n.age >= 16 && n.age <= 45 && n.home !== sim.player.home).sort((a, b) => b.tr.impulse - a.tr.impulse || a.id - b.id).slice(0, 4);
     if (kids.length < 2) break; kids.forEach(take);
@@ -41,6 +43,7 @@ export function initUnder(sim) {
     const gossips = sim.npcs.filter(n => !n.isPlayer && !taken.has(n.id) && n.age >= 20 && n.tr.extra > 0.5); for (let i = 0; i < 2 && gossips.length; i++) learn(sim, gossips.splice(rng.int(0, gossips.length - 1), 1)[0], f, 0.3, null, {});
   }
   U.users = sim.npcs.filter(n => ok(n) && !taken.has(n.id) && n.age >= 18 && n.age < 56).sort((a, b) => a.tr.consc - b.tr.consc || a.id - b.id).slice(0, 4).map(n => (n.user = true, n.id));
+  initNetwork(sim);
 }
 
 // ---- daily ----
@@ -75,14 +78,11 @@ export function underDaily(sim, day) {
     const famAttacks = rng.chance(0.5); U.war += 1;
     killOne(sim, sim.mafia, rng.pick(famAttacks ? riv : fam), rng.pick(famAttacks ? fam : riv), 'war');
   }
-  // the market
-  const users = liveOf(sim, U.users); let demand = 0;
-  for (const u of users) if (u.money >= U.price && rng.chance(0.35)) { const k = rng.int(1, 3); u.money -= Math.min(u.money, k * U.price); demand += k; setFit(u, (u.fit ?? 50) - 0.5); u.needs.fun = clamp(u.needs.fun + 8); if (rng.chance(0.0012)) { u.alive !== false && overdose(sim, u); } }
-  demand += Math.round(sim.npcs.length * 0.1);                                       // people passing through
-  const C = p.crime, s = shareOf(C), famSold = Math.round(demand * 0.6 * (1 - s)), rivSold = Math.round(demand * 0.4 * (1 - s));
-  U.sold.fam += famSold; U.sold.rival += rivSold; sim.mafia.cash = (sim.mafia.cash || 0) + famSold * U.price;
-  if (C) playerDaily(sim, C, demand, s, day);
-  else if (p.arrested === 0 && U.users.includes(p.id)) { /* the player is a user: nothing to do */ }
+  // the market: customers, dealers and districts (network.js), then the player's books
+  const C = p.crime, mk = marketDaily(sim, C, C ? streetPrice(sim, C) : U.price, 1);
+  U.sold.player += mk.units;
+  if (C) playerDaily(sim, C, mk, day);
+  if (sim.under.police.corrupt > 0) sim.under.police.corrupt = Math.max(0, sim.under.police.corrupt - 0.05);
 }
 
 function overdose(sim, u) {
@@ -92,26 +92,31 @@ function overdose(sim, u) {
 
 // ---- the player's business ----
 const DEATH = [0, 0.0004, 0.0015, 0.004, 0.01, 0.022];
-function playerDaily(sim, C, demand, share, day) {
+function playerDaily(sim, C, mk, day) {
   const p = sim.player, U = sim.under, rng = sim.rng; if (p.dead) return;
   if (C.job && sim.t >= C.job.t) {                                                                 // a smuggling run comes back
-    const r = rng.next(), j = C.job; C.job = null;
+    const r = rng.next() - C.sup.smuggler / 500, j = C.job; C.job = null;
     if (r < 0.6) { C.stock += j.units; sim.alerts.push({ kind: 'crime', title: 'The run came in', text: `${j.units} units arrived untouched. Cheap, too.` }); }
     else if (r < 0.82) sim.alerts.push({ kind: 'crime', title: 'Seized', text: 'Customs got the lot. The $' + SMUGGLE_COST + ' is gone, and so is the product.' });
     else { sim.alerts.push({ kind: 'crime', title: 'The run was blown', text: 'Your courier was stopped. Someone is going to talk.' }); C.heat += 30; }
   }
-  // sales to the town; runners keep a third
-  const dx = demand * share, sold = Math.min(C.stock, Math.floor(dx) + (rng.chance(dx % 1) ? 1 : 0)), price = streetPrice(sim, C), gross = sold * price, cut = Math.round(gross * 0.3 * (C.crew.length ? 1 : 0)), tribute = C.rank < 4 ? Math.round(gross * 0.15) : 0;
-  C.stock -= sold; U.sold.player += sold; C.rev += gross; p.money += gross - cut - tribute; sim.mafia.cash = (sim.mafia.cash || 0) + tribute;
-  for (const id of C.crew) { const r = npcAlive(sim, id); if (r && sold) r.money += Math.round(cut / C.crew.length); }
+  crimesDaily(sim, C);
+  // takings: runners keep a third of what they sell, the Family 15% until you are a boss
+  const gross = mk.gross, cuts = Object.entries(mk.byDealer).reduce((t, [id, g]) => { const d = C.dealers[id] || { cut: 0.3 }, share = Math.round(g * (d.cut ?? 0.3)); const r = npcAlive(sim, +id); if (r) r.money += share; return t + share; }, 0);
+  const tribute = C.rank < 4 ? Math.round(gross * 0.15) : 0, sold = mk.units;
+  C.rev += gross; p.money += gross - cuts - tribute; sim.mafia.cash = (sim.mafia.cash || 0) + tribute; if (tribute) C.stand.fam = clamp(C.stand.fam + 0.3, -100, 100);
+  C.stand.town = clamp(C.stand.town - sold * 0.04, -100, 100); C.stand.fam = C.stand.fam * 0.995; C.stand.police = C.stand.police * 0.99;
   C.heat = Math.max(0, C.heat + sold * 0.7 + C.crew.length * 0.3 - (sold ? 1.2 : 3.5));
-  for (let i = C.crew.length - 1; i >= 0; i--) { const r = npcAlive(sim, C.crew[i]); if (!r) C.crew.splice(i, 1); else if (!r.arrested && rng.chance(0.008)) { r.arrested = sim.t + 5 * DAY; r.in = sim.world.bldgs.find(b => b.kind === 'police').id; r.act = 'held'; r.st = 'doing'; r.plan = []; C.crew.splice(i, 1); if (rng.chance(0.35)) { C.heat += 25; sim.alerts.push({ kind: 'crime', title: 'A runner talks', text: `${r.name} was picked up and has been talking.` }); } } }
+  // dealers: loyalty, skimming, informing
+  for (const id of C.crew.slice()) { const d = C.dealers[id] || (C.dealers[id] = { zone: Object.keys(sim.under.turf)[0], loyalty: 55, cut: 0.3 }); d.loyalty = clamp(d.loyalty + (d.cut > 0.3 ? 1.2 : 0.4) - C.heat / 90 - 0.3); const r = npcAlive(sim, id);
+    if (r && d.loyalty < 30 && C.stock > 0 && rng.chance(0.04)) { const sk = Math.min(C.stock, rng.int(2, 6)); C.stock -= sk; d.loyalty -= 5; sim.alerts.push({ kind: 'crime', title: 'Skimming', text: `${r.name} has been skimming: ${sk} units short. Pay them more, or deal with it.` }); } }
+  for (let i = C.crew.length - 1; i >= 0; i--) { const r = npcAlive(sim, C.crew[i]); if (!r) C.crew.splice(i, 1); else if (!r.arrested && rng.chance(0.008)) { r.arrested = sim.t + 5 * DAY; r.in = sim.world.bldgs.find(b => b.kind === 'police').id; r.act = 'held'; r.st = 'doing'; r.plan = []; const dl = C.dealers[r.id] || { loyalty: 40 }; C.crew.splice(i, 1); delete C.dealers[r.id]; if (rng.chance(0.6 * (1 - dl.loyalty / 130))) { C.heat += 25; r.informant = true; sim.under.police.informants.push(r.id); sim.alerts.push({ kind: 'crime', title: 'A runner talks', text: `${r.name} was picked up and has been talking. The police may set a trap.` }); if (!C.sting && rng.chance(0.7)) C.sting = { t: sim.t + 2 * DAY, real: false }; } } }
   // promotion
   const rk = C.rev >= RANK_AT[5] ? 5 : C.rev >= RANK_AT[4] ? 4 : C.rev >= RANK_AT[3] ? 3 : C.rev >= RANK_AT[2] ? 2 : 1;
   if (rk > C.rank) { C.rank = rk; if (rk >= 4) C.hostile = true; sim.alerts.push({ kind: 'crime', title: 'Moving up', text: `You are a ${RANKS[rk].toLowerCase()} now.${rk >= 4 ? ' The Family does not take tribute from you any more, and does not like it.' : ''}` }); chron(sim, `${p.name} is whispered about as a ${RANKS[rk].toLowerCase()}.`); }
   // the risks: a raid when the heat is high, and an early death
   if (C.heat > 45 && !p.arrested && rng.chance((C.heat - 40) / 450) && !sim.chase) startChase(sim, 'raid');
-  const protect = clamp(C.crew.length * 0.08, 0, 0.4), risk = DEATH[C.rank] * (1 - protect) * Math.exp(-((p.fit ?? 50) - 50) / 100) * (C.hostile ? 1.5 : 1);
+  const protect = clamp(C.crew.length * 0.08 + Math.max(0, C.stand.fam) / 400, 0, 0.5), risk = DEATH[C.rank] * (1 - protect) * Math.exp(-((p.fit ?? 50) - 50) / 100) * (C.hostile ? 1.5 : 1);
   if (rng.chance(risk)) {
     p.dead = true; sim.succession = { t: sim.t }; chron(sim, `${p.name} is shot dead in a car park.`);
     sim.alerts.push({ kind: 'succession', title: 'A life ends', text: `${p.name} has been shot. Nobody saw anything.` });
@@ -119,17 +124,18 @@ function playerDaily(sim, C, demand, share, day) {
 }
 
 // ---- the chase ----
-function startChase(sim, kind) {
+export function startChase(sim, kind) {
+  if (sim.player.crime && sim.player.crime.bribe > sim.t && sim.rng.chance(0.7)) { log(sim, 'chase', 'A patrol officer sees you, remembers the envelope, and looks the other way.', [], true); return; }
   const p = sim.player, off = sim.npcs.find(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested && /Officer|Chief/.test(o.job.role)); if (!off || p.arrested) return;
   sim.chase = { off: off.id, kind, until: sim.t + 20 };
   sim.alerts.push({ kind: 'chase', title: kind === 'raid' ? 'Police!' : 'A stop', text: `Officer ${off.name.split(' ').slice(1).join(' ') || off.name} is on you${kind === 'raid' ? ' with a warrant' : ' and has seen what is in your coat'}. Run or surrender: open the Business tab.` });
 }
 export function underTick(sim) { if (sim.chase && sim.t >= sim.chase.until) chaseAction(sim, 'surrender', true); }
-function bust(sim, why, heavy) {
+export function bust(sim, why, heavy, charge = 'drugs') {
   const p = sim.player, C = p.crime, off = sim.byId[sim.chase ? sim.chase.off : -1] || sim.npcs.find(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police');
   const stock = C.stock; C.stock = 0; C.heat = 15; sim.chase = null;
   p.arrested = sim.t + 180; p.in = sim.world.bldgs.find(b => b.kind === 'police').id; p.path = []; p.st = 'doing'; p.act = 'held'; p.plan = []; p.pi = 0; p.until = p.arrested; p.money = Math.max(0, p.money - 60 - stock);
-  sim.stats.arrests++; const k = fileCase(sim, { kind: 'criminal', title: `State v. ${p.name.split(' ').slice(1).join(' ') || p.name}${heavy ? ' (trafficking)' : ' (possession)'}`, charge: 'drugs', rank: C.rank, def: p.id, ev: 0.95, truth: true, place: p.in });
+  sim.stats.arrests++; const k = fileCase(sim, { kind: 'criminal', title: `State v. ${p.name.split(' ').slice(1).join(' ') || p.name} (${charge === 'drugs' ? (heavy ? 'trafficking' : 'possession') : charge})`, charge, rank: C.rank, def: p.id, ev: 0.95, truth: true, place: p.in });
   log(sim, 'arrest', `${p.name} was arrested ${why}.`, [p.id], true);
   sim.alerts.push({ kind: 'arrest', text: `You are arrested ${why}. Hearing: see the City tab. You could switch to someone else in the family while you wait.` });
   return k;
@@ -150,14 +156,15 @@ export function chaseAction(sim, what, auto) {
 export function crimeAction(sim, what, id, n) {
   const p = sim.player, U = sim.under, C = p.crime, say = (text, ok = true) => ({ ok, text });
   if (!U) return say('There is nothing going on in this town. Yet.', false);
+  if (JOB_KINDS.has(what)) return crimeJob(sim, what, id, n);
   if (what === 'run' || what === 'surrender') return chaseAction(sim, what);
   if (p.age < 16) return say('You are a child.', false);
-  if (what === 'start') { if (C) return say('You are in already.', false); if (p.arrested) return say('Not from a cell.', false); p.crime = { rank: 1, stock: 0, rev: 0, heat: 0, crew: [], job: null, lab: 0, q: 1, hostile: false }; return say('A man outside the gym says there is money in carrying things. You nod. You are a runner now.'); }
+  if (what === 'start') { if (C) return say('You are in already.', false); if (p.arrested) return say('Not from a cell.', false); p.crime = { rank: 1, stock: 0, rev: 0, heat: 0, crew: [], dealers: {}, stand: { fam: 0, rival: 0, police: 0, town: 0 }, sup: { fixer: 0, smuggler: 0, chemist: 0 }, loans: [], den: false, bribe: 0, sting: null, job: null, lab: 0, q: 1, hostile: false }; return say('A man outside the gym says there is money in carrying things. You nod. You are a runner now.'); }
   if (!C) return say('You are not in the trade.', false);
   if (p.arrested) return say('Not from a cell.', false);
   if (what === 'buy') {
-    const k = clamp(+n || 10, 1, 40), cap = 30 * (C.rank + 1) - C.stock, u = Math.min(k, cap); if (u <= 0) return say('You cannot carry any more.', false);
-    if (p.money < u * DRUG_COST) return say(`That costs $${u * DRUG_COST}.`, false); p.money -= u * DRUG_COST; C.stock += u; C.heat += u * 0.1; return say(`Bought ${u} units for $${u * DRUG_COST}.`);
+    const k = clamp(+n || 10, 1, 40), cap = 30 * (C.rank + 1) + Math.round(C.sup.fixer / 4) - C.stock, u = Math.min(k, cap), unit = Math.round(DRUG_COST * (1 - C.sup.fixer / 250) * 10) / 10; if (u <= 0) return say('You cannot carry any more.', false);
+    const cost = Math.round(u * unit); if (p.money < cost) return say(`That costs $${cost}.`, false); p.money -= cost; C.stock += u; C.heat += u * 0.1; return say(`Bought ${u} units for $${cost} ($${unit} each).`);
   }
   if (what === 'sell') {
     if (C.stock <= 0) return say('Nothing to sell.', false); if (sim.chase) return say('Not now.', false);
@@ -169,7 +176,7 @@ export function crimeAction(sim, what, id, n) {
   if (what === 'lab') {
     if (C.rank < 2) return say('You need to be a dealer before anyone sells you a lab.', false);
     if (C.lab >= 3) return say('Your lab is as good as it gets.', false); const cost = LAB_COST[C.lab + 1]; if (p.money < cost) return say(`A better lab costs $${cost}.`, false);
-    p.money -= cost; C.lab++; C.q = Math.max(C.q, C.lab); return say(C.lab === 1 ? 'You turn the spare room into a lab. The neighbours will notice the smell.' : `The lab is better now (quality ${C.q}).`);
+    p.money -= cost; C.lab++; C.q = qualityOf(C); return say(C.lab === 1 ? 'You turn the spare room into a lab. The neighbours will notice the smell.' : `The lab is better now (quality ${C.q}).`);
   }
   if (what === 'cook') {
     if (!C.lab) return say('You have no lab.', false); const b = p.in != null ? sim.world.bldgs[p.in] : null; if (!b || b !== p.home) return say('Cook at home, where the lab is.', false);
@@ -185,7 +192,7 @@ export function crimeAction(sim, what, id, n) {
   if (what === 'hire') {
     if (C.rank < 2) return say('Dealers only.', false); if (C.crew.length >= 2 * C.rank) return say('You cannot manage more people.', false); if (p.money < HIRE_COST) return say(`Signing costs $${HIRE_COST}.`, false);
     const c = sim.npcs.find(x => !x.isPlayer && !x.cast && !x.mob && !x.crew && !x.gang && x.age >= 18 && x.age < 46 && x.money < 150 && !(x.job && SAFE.has(x.job.role)) && !C.crew.includes(x.id)); if (!c) return say('Nobody desperate enough right now.', false);
-    p.money -= HIRE_COST; C.crew.push(c.id); return say(`${c.name} will run for you.`);
+    p.money -= HIRE_COST; C.crew.push(c.id); const cz = {}; for (const k of Object.values(U.cust || {})) { const n2 = sim.byId[k.id]; if (n2) cz[n2.home.zone] = (cz[n2.home.zone] || 0) + 1; } const zs = zonesOf(sim).sort((x, y) => (cz[y] || 0) - (cz[x] || 0) || (U.turf[x].inf.player - U.turf[y].inf.player)); C.dealers[c.id] = { zone: zs[0], loyalty: 55, cut: 0.3 }; return say(`${c.name} will run for you in ${zs[0]}.`);
   }
   if (what === 'launder') {
     if (!Object.values(sim.biz).some(z => z.owner === p.id)) return say('You need a shop of your own to run the money through.', false); if (p.money < LAUNDER_COST) return say(`Laundering costs $${LAUNDER_COST}.`, false);

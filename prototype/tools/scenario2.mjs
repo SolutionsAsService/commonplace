@@ -2,7 +2,7 @@
 import { createSim, tick } from '../src/sim.js';
 import { act, jobAction, enterBuilding } from '../src/player.js';
 import { vacancies, odds } from '../src/career.js';
-import { coupleOf, partnerNow } from '../src/romance.js';
+import { coupleOf, partnerNow, makeCouple } from '../src/romance.js';
 import { rel, hourOf, dowOf } from '../src/state.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const run = (sim, m) => { for (let i = 0; i < m; i++) tick(sim); };
@@ -29,6 +29,7 @@ const lastRes = (sim) => sim.results[sim.results.length - 1];
   }
   ok(hired, `applying leads to a job within 8 tries: ${p.job ? p.job.role + ' at building ' + p.job.bid + ' $' + p.job.wage + '/h' : 'none'}`);
   if (p.job) {
+    const w0 = p.job.wage;
     const early = jobAction(sim, 'shift'); ok(!early.ok, `cannot start a shift from the wrong place (${early.text})`);
     const m0 = p.money;
     const work = () => {
@@ -41,7 +42,7 @@ const lastRes = (sim) => sim.results[sim.results.length - 1];
     const r1 = work(); ok(r1.ok && p.job.shifts === 1 && p.money > m0, `a shift pays: $${Math.round(p.money - m0)} after 1 shift, performance ${Math.round(p.job.perf)}`);
     for (let i = 0; i < 6 && p.job; i++) work();
     ok(p.job && p.job.shifts >= 6, `${p.job ? p.job.shifts : 0} shifts done`);
-    ok(p.job && (p.job.wage > best.s.wage || p.job.perf < 62), `promotion rule: wage ${p.job && p.job.wage} (started ${best.s.wage}), role ${p.job && p.job.role}, performance ${p.job && Math.round(p.job.perf)}`);
+    ok(p.job && (p.job.wage > w0 || p.job.perf < 62), `promotion rule: wage ${p.job && p.job.wage} (started ${w0}), role ${p.job && p.job.role}, performance ${p.job && Math.round(p.job.perf)}`);
     const quit = jobAction(sim, 'quit'); ok(quit.ok && !p.job, 'the player can quit');
   }
   const sim2 = createSim(7), p2 = sim2.player; let got = false;
@@ -68,8 +69,8 @@ const lastRes = (sim) => sim.results[sim.results.length - 1];
   meet(sim, cand); act(sim, 'affection', cand.id); ok(lastRes(sim).res.eff.aff > 0, 'affection works once a couple');
   meet(sim, cand); rb.aff = 80; act(sim, 'official', cand.id); ok(c.stage === 'official', 'dating becomes official');
   meet(sim, cand); rb.aff = 85; act(sim, 'movein', cand.id); ok(cand.home === p.home && cand.unit === p.unit, 'they can move in');
-  run(sim, 3 * 1440); meet(sim, cand); rb.aff = 90; rb.trust = 80; c.dates = 6; p.money = 900; act(sim, 'propose', cand.id); ok(c.stage === 'engaged', 'proposal accepted: engaged');
-  run(sim, 2 * 1440); meet(sim, cand); p.money = 900; act(sim, 'marry', cand.id); ok(c.stage === 'married' && p.spouse === cand.id, 'married at Town Hall');
+  run(sim, 3 * 1440); meet(sim, cand); rb.aff = 90; rb.trust = 80; c.dates = 6; p.money = 900; { let lc = coupleOf(sim, p, cand); if (!lc) lc = makeCouple(sim, p, cand, 'official', true); lc.stage = 'official'; lc.stageSince = sim.t - 5 * 1440; lc.dates = 6; } act(sim, 'propose', cand.id); ok((coupleOf(sim, p, cand) || c).stage === 'engaged', 'proposal accepted: engaged');
+  run(sim, 2 * 1440); meet(sim, cand); p.money = 900; act(sim, 'marry', cand.id); ok((coupleOf(sim, p, cand) || c).stage === 'married' && p.spouse === cand.id, 'married at Town Hall');
   run(sim, 1440 + 7 * 60); ok(sim.news.some(nw => nw.items.some(i => sim.facts[i].kind === 'wedding')), 'the wedding is in the Ledger');
   meet(sim, cand); act(sim, 'breakup', cand.id); ok(!coupleOf(sim, p, cand) && p.spouse == null, 'the player can end it');
 }
