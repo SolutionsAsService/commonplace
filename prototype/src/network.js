@@ -7,6 +7,7 @@ import { die } from './family.js';
 import { ZONES } from './data.js';
 import { SAFE, mobsters, killOne } from './mafia.js';
 import { setFit, hurt } from './body.js';
+import { factionFight } from './guns.js';
 
 export const zonesOf = sim => [...new Set(sim.world.bldgs.map(b => b.zone))].filter(z => ZONES[z]).sort();
 export const zoneOf = n => n.home && n.home.zone;
@@ -44,14 +45,7 @@ function turfDaily(sim, C) {
   // tribute from shops in the player's districts, weekly
   if (C && sim.t % (7 * DAY) < DAY) { let n = 0; for (const z of zs) if (U.turf[z].owner === 'player') n += sim.world.bldgs.filter(b => b.zone === z && ['diner', 'cafe', 'bakery', 'bar', 'market', 'books', 'hardware'].includes(b.kind)).length; if (n) { const amt = n * 35; sim.player.money += amt; C.rev += amt; C.heat += n * 1.5; C.stand.town = clamp(C.stand.town - n, -100, 100); sim.alerts.push({ kind: 'crime', title: 'Collections', text: `Shops in your districts paid $${amt}. They did not enjoy it.` }); } }
 }
-function shootout(sim, z, a, b, C) {
-  const U = sim.under, rng = sim.rng, side = rng.chance(0.5) ? a : b;
-  const pool = side === 'fam' ? [...mobsters(sim), ...U.gangs.flatMap(g => g.ids.map(i => liveNpc(sim, i)).filter(Boolean))] : side === 'rival' ? U.rival.ids.map(i => liveNpc(sim, i)).filter(Boolean) : (C ? C.crew.map(i => liveNpc(sim, i)).filter(Boolean) : []);
-  const v = pool.filter(n => !n.arrested)[rng.int(0, Math.max(0, pool.filter(n => !n.arrested).length - 1))]; if (!v) return;
-  U.war += 0.5; sim.stats.shootouts = (sim.stats.shootouts || 0) + 1;
-  if (rng.chance(0.07) && !v.isPlayer) { const other = side === 'fam' ? U.rival.ids.map(i => liveNpc(sim, i)).filter(Boolean) : mobsters(sim); if (other.length) killOne(sim, sim.mafia, v, rng.pick(other), 'war'); }
-  else { hurt(sim, v, rng.int(3, 8), 'a shooting'); log(sim, 'turf', `Shots in ${ZONES[z].name}: ${v.name} is hurt.`, [v.id], true); if (side === 'player' && C) { C.heat += 12; sim.alerts.push({ kind: 'crime', title: 'Shots in ' + ZONES[z].name, text: `${v.name}, one of your dealers, was shot at and is hurt.` }); const d = C.dealers[v.id]; if (d) d.loyalty = clamp(d.loyalty - 15); } }
-}
+function shootout(sim, z, a, b, C) { factionFight(sim, z, a, b); }
 
 // ---- the market, customer by customer ----
 export function marketDaily(sim, C, price, sellRate) {

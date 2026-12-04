@@ -11,6 +11,8 @@ import { lifeAction } from './dynasty.js';
 import { courtAction } from './court.js';
 import { mafiaAction } from './mafia.js';
 import { crimeAction } from './crime.js';
+import { fightAction, gunAction, crewAction } from './guns.js';
+import { shipAction } from './smuggle.js';
 import { rescueAction } from './emergency.js';
 import { Studio, loadLibrary } from './studio.js';
 import { applyEdit, EDIT_PHASE } from './worldedit.js';
@@ -51,7 +53,7 @@ class Game {
   }
   undoEdit() { if (!this.edits.length) return 'Nothing to undo.'; this.edits.pop(); this.applyConfig(this.config()); return 'Undid the last edit.'; }
   boot(seed, cmds = [], upto = null, size = this.size, theme = this.theme) {
-    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.cmds = [];
+    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.sim.manualFights = true; this.cmds = [];
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
@@ -79,6 +81,10 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'fight': return fightAction(sim, cmd.mode, cmd.result);
+      case 'gun': return gunAction(sim, cmd.what, cmd.id);
+      case 'crew': return crewAction(sim, cmd.what, cmd.id);
+      case 'ship': return shipAction(sim, cmd.route, cmd.escort);
       case 'crime': return crimeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'rescue': return rescueAction(sim, cmd.id);
       case 'mob': return mafiaAction(sim, cmd.what);

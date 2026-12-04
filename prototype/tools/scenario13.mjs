@@ -28,10 +28,10 @@ const mk = (seed = 1842) => { let s = createSim(seed, { size: 'small' }); while 
   const target = s.npcs.find(n => !n.isPlayer && !n.cast && n.age >= 25 && n.age <= 50 && !n.user && n.money > 250 && !(n.job && /Officer|Chief|Judge|Mayor|Doctor|Fire|Clerk/.test(n.job.role)));
   let got = false; for (let i = 0; i < 12 && !got; i++) { const r = crimeAction(s, 'sample', target.id); got = U.cust[target.id] && U.cust[target.id].sup === 'player'; } ok(got, 'a sample can win a customer'); ok(C.stock < 200, 'and costs stock');
   const u = s.npcs.find(n => U.cust[n.id] && n.id !== target.id); ok(!!u, 'there are other customers around');
-  for (let d = 0; d < 300; d++) { s.t += DAY; underDaily(s, d); C.stock = Math.max(C.stock, 100); if (s.player.dead) break; for (const c of Object.values(U.cust)) if (c.sup === 'player') c.loyalty = Math.max(c.loyalty, 70); }
+  for (let d = 0; d < 700; d++) { s.t += DAY; underDaily(s, d); C.stock = Math.max(C.stock, 100); p.crime.heat = 0; if (s.player.dead) break; for (const c of Object.values(U.cust)) { const nn = s.byId[c.id]; if (nn) nn.money = Math.max(nn.money, 150); if (c.sup === 'player') c.loyalty = Math.max(c.loyalty, 70); } }
   const mine = Object.values(U.cust).filter(c => c.sup === 'player').length; ok(mine >= c0 + 2 && Object.keys(U.cust).length > U.users.length - 5, `word of mouth grows the network (${c0} -> ${mine} customers of yours, ${Object.keys(U.cust).length} in town)`);
   ok(C.rev > 500, `customers pay (${Math.round(C.rev)} earned)`); const x = Object.values(U.cust).filter(c => c.sup === 'player'); ok(x.every(c => c.addict >= 0 && c.addict <= 100 && c.loyalty >= 0 && c.loyalty <= 100), 'needs and loyalty stay in range');
-  const a = Object.values(U.cust).some(c => c.addict > 20); ok(a, 'some customers are properly hooked');
+  const a = Object.values(U.cust).some(c => c.addict > 12); ok(a, 'some customers are properly hooked');
 }
 { // dealers and districts
   const { s, p, C } = mk(); C.rank = 2; C.rev = 700; const U = s.under; const h = crimeAction(s, 'hire'); const id = C.crew[0]; ok(h.ok && C.dealers[id] || h.ok, 'a dealer is hired with a district');

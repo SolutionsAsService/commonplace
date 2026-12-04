@@ -6,9 +6,10 @@ import { SAFE, mobsters, killOne } from './mafia.js';
 import { hurt, setFit } from './body.js';
 import { addCustomer, zonesOf, zoneOf, liveNpc } from './network.js';
 import { ZONES } from './data.js';
+import { startEncounter, sideMembers } from './guns.js';
 import { bust, startChase, streetPrice, DRUG_COST } from './crime.js';
 
-export const JOB_KINDS = new Set(['pickpocket', 'burgle', 'scam', 'heist', 'collect', 'loan', 'den', 'hit', 'declinehit', 'bribe', 'meet', 'assign', 'pay', 'push', 'sample', 'train', 'contacts', 'escape', 'meetbuyer', 'declinebuyer']);
+export const JOB_KINDS = new Set(['pickpocket', 'burgle', 'scam', 'heist', 'collect', 'loan', 'den', 'hit', 'declinehit', 'bribe', 'meet', 'assign', 'pay', 'push', 'sample', 'train', 'contacts', 'escape', 'meetbuyer', 'declinebuyer', 'raid']);
 export const BRIBE_COP = 300, BRIBE_JUDGE = 800, MEET_FEE = 80, PUSH_COST = 200, DEN_COST = 1500, SCAM_COST = 100;
 const lawful = n => n.job && SAFE.has(n.job.role);
 const out = (ok, text) => ({ ok, text });
@@ -36,6 +37,12 @@ export function crimeJob(sim, what, id, n) {
   if (what === 'bribe' && id === 'judge') { return bribeJudge(sim, p, n); }
   if (!C && what !== 'sample') return out(false, 'You are not in the trade.');
   if (p.age < 16) return out(false, 'You are a child.');
+  if (what === 'raid') {
+    const z = id; if (!U.turf[z]) return out(false, 'Raid where?'); if (!p.gun || p.gun.ammo < 6) return out(false, 'You need a gun and some ammunition.'); if (sim.encounter) return out(false, 'Not now.');
+    const owner = U.turf[z].owner, foes = owner && owner !== 'player' ? sideMembers(sim, owner).filter(n => !n.arrested).slice(0, 3) : sideMembers(sim, 'rival').filter(n => !n.arrested).slice(0, 2);
+    if (!foes.length) return out(false, 'Nobody there to raid.'); C.heat += 6;
+    startEncounter(sim, { kind: 'raid', title: `Raid on ${ZONES[z].name}`, text: `You hit their place in ${ZONES[z].name}.`, enemyIds: foes.map(n => n.id), zone: z, civilians: 2, loot: rng.int(6, 16) }); return out(true, 'You go in.');
+  }
   if (what === 'pickpocket') {
     if (p.in != null) return out(false, 'Be outside, in a crowd.');
     const t = sim.npcs.filter(m => m !== p && !m.arrested && m.in == null && Math.hypot(m.x - p.x, m.y - p.y) < 6 && m.money > 15 && !lawful(m))[0]; if (!t) return out(false, 'Nobody worth lifting is close.');

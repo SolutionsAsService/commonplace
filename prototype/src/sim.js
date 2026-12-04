@@ -60,7 +60,7 @@ function seedSecrets(sim) {
 
 // ---------------- time step ----------------
 export function tick(sim) {
-  if (sim.player.dead) return;                       // the player has died: time waits for the choice of an heir
+  if (sim.player.dead || sim.encounter) return;      // the player has died (time waits for an heir), or is in a fight
   sim.t++;
   const h = hourOf(sim.t), m = sim.t % 60;
   for (const n of sim.npcs) {

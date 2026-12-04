@@ -22,8 +22,8 @@ export function initMafia(sim) {
 
 function pickVictim(sim, M) {
   const p = sim.player, cands = sim.npcs.filter(n => !n.isPlayer && n.age >= 19 && !n.arrested && !M.ids.includes(n.id)); if (!cands.length) return null;
-  const w = cands.map(n => 1 + (Object.keys(n.know).some(i => sim.facts[i] && (sim.facts[i].kind === 'mob' || sim.facts[i].kind === 'murder')) ? 3 : 0) + (n.job && (n.job.role === 'Reporter' || n.job.role === 'Editor') ? 2 : 0) + (n.money > 700 ? 1 : 0)
-    - (p.hh && p.hh.includes(n) ? 0.7 : 0)), tot = w.reduce((a, b) => a + b, 0); let r = sim.rng.next() * tot;
+  const w = cands.map(n => 0.15 + (n.informant ? 4 : 0) + (Object.keys(n.know).some(i => sim.facts[i] && (sim.facts[i].kind === 'mob' || sim.facts[i].kind === 'ties' || sim.facts[i].kind === 'murder')) ? 3 : 0) + (n.job && (n.job.role === 'Reporter' || n.job.role === 'Editor') ? 1.5 : 0)
+    - (p.hh && p.hh.includes(n) ? 0.1 : 0)), tot = w.reduce((a, b) => a + b, 0); let r = sim.rng.next() * tot;
   for (let i = 0; i < cands.length; i++) { r -= w[i]; if (r <= 0) return cands[i]; } return cands[cands.length - 1];
 }
 
@@ -60,7 +60,7 @@ export function mafiaDaily(sim, day) {
   const live = mobsters(sim).filter(n => !n.arrested); if (!live.length) return;
   if (M.heat > 0 && day % 15 === 0) M.heat--;
   const gate = clamp((sim.npcs.length / Math.max(1, sim.world.pop) - 0.7) / 0.3, 0, 1.5);                   // a thinned town is left alone
-  if (rng.chance(0.0016 * gate)) hit(sim, M, live);
+  if (rng.chance(0.0003 * gate)) hit(sim, M, live);
   // old murder cases: a rare break, and sometimes the wrong person
   for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > 10 * DAY) { c.open = false; log(sim, 'case', 'A murder case has gone cold.', [], false); }
   for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > DAY && rng.chance(0.012)) {

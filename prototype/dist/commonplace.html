@@ -1062,6 +1062,7 @@ function factText(sim, f) {
     case 'argument': return `${s[0]} and ${s[1]} had a shouting match at ${place}`;
     case 'fire': return f.headline || `A fire broke out at ${place}`;
     case 'murder': return `${s[0]} was found dead; the police are asking questions`;
+    case 'seizure': return f.headline || 'Customs made a seizure';
     case 'assault': return `${s[0]} beat up ${s[1]}`;
     case 'ties': return `${s[0]}'s crew takes its orders from ${s[1]}`;
     case 'mob': return `${s[0]} is said to run something crooked on the side`;
@@ -2275,7 +2276,7 @@ function nextSlot(sim, minDays = 1) {
 }
 
 function fileCase(sim, o) {
-  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', charge: o.charge || '', rank: o.rank || 0, witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
+  const c = { id: docket(sim).length, kind: o.kind, title: o.title, def: o.def ?? null, plaintiff: o.plaintiff ?? null, ev: o.ev || 0, truth: o.truth !== false, claim: o.claim || 0, ground: o.ground || '', charge: o.charge || '', rank: o.rank || 0, armed: !!o.armed, witnesses: (o.witnesses || []).slice(0, 3), officer: o.officer ?? null, place: o.place ?? null,
     filed: sim.t, t: o.t ?? nextSlot(sim, o.minDays ?? 1), status: o.status || 'pending', plea: null, lawyer: false, summoned: false, verdict: null, text: o.text || '', gallery: [] };
   docket(sim).push(c); return c;
 }
@@ -2341,7 +2342,7 @@ function hearCase(sim, c, ct) {
     if (convicted && def) {
       const rec = def.record || 0; def.record = rec + 1;
       const murder = c.charge === 'murder', drugs = c.charge === 'drugs', jail = murder || drugs || ['arson', 'robbery', 'burglary', 'fraud', 'bribery', 'extortion'].includes(c.charge) || c.charge === 'assault' && rng.chance(0.5) || rec >= 2 || rng.chance(0.18) && !c.plea, fine = Math.round(rng.range(60, 180) * (1 + 0.5 * rec) * (c.plea === 'guilty' ? 0.6 : 1));
-      if (jail) { const days = murder ? rng.int(20, 40) : c.charge === 'arson' ? rng.int(10, 20) : c.charge === 'robbery' ? rng.int(8, 15) : c.charge === 'burglary' ? rng.int(4, 9) : c.charge === 'fraud' || c.charge === 'bribery' ? rng.int(3, 7) : c.charge === 'extortion' ? rng.int(5, 10) : drugs ? rng.int(3, 8) + 3 * (c.rank || 1) : c.charge === 'assault' ? rng.int(3, 7) : rng.int(1, 3); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
+      if (jail) { const days = murder ? rng.int(20, 40) : (c.armed ? 3 : 0) + (c.charge === 'arson' ? rng.int(10, 20) : c.charge === 'robbery' ? rng.int(8, 15) : c.charge === 'burglary' ? rng.int(4, 9) : c.charge === 'fraud' || c.charge === 'bribery' ? rng.int(3, 7) : c.charge === 'extortion' ? rng.int(5, 10) : drugs ? rng.int(3, 8) + 3 * (c.rank || 1) : c.charge === 'assault' ? rng.int(3, 7) : rng.int(1, 3)); c.sentence = `${days} day${days > 1 ? 's' : ''} in the cells`; def.arrested = sim.t + days * DAY; def.in = sim.world.bldgs.find(b => b.kind === 'police').id; def.path = []; def.st = 'doing'; def.act = 'held'; def.plan = []; def.pi = 0; def.until = def.arrested; }
       else { const pay = Math.min(fine, Math.max(0, Math.round(def.money))); def.money -= pay; c.sentence = `a fine of $${pay}`; }
       if (def.job) def.job.perf = Math.max(0, def.job.perf - 25);
       remember(sim, def, { kind: 'convicted', with: c.judge, place: ct.id, val: -0.9, sig: 1, text: c.truth ? 'Convicted at trial' : 'Convicted of something I did not do' });
@@ -2569,8 +2570,8 @@ function initMafia(sim) {
 
 function pickVictim(sim, M) {
   const p = sim.player, cands = sim.npcs.filter(n => !n.isPlayer && n.age >= 19 && !n.arrested && !M.ids.includes(n.id)); if (!cands.length) return null;
-  const w = cands.map(n => 1 + (Object.keys(n.know).some(i => sim.facts[i] && (sim.facts[i].kind === 'mob' || sim.facts[i].kind === 'murder')) ? 3 : 0) + (n.job && (n.job.role === 'Reporter' || n.job.role === 'Editor') ? 2 : 0) + (n.money > 700 ? 1 : 0)
-    - (p.hh && p.hh.includes(n) ? 0.7 : 0)), tot = w.reduce((a, b) => a + b, 0); let r = sim.rng.next() * tot;
+  const w = cands.map(n => 0.15 + (n.informant ? 4 : 0) + (Object.keys(n.know).some(i => sim.facts[i] && (sim.facts[i].kind === 'mob' || sim.facts[i].kind === 'ties' || sim.facts[i].kind === 'murder')) ? 3 : 0) + (n.job && (n.job.role === 'Reporter' || n.job.role === 'Editor') ? 1.5 : 0)
+    - (p.hh && p.hh.includes(n) ? 0.1 : 0)), tot = w.reduce((a, b) => a + b, 0); let r = sim.rng.next() * tot;
   for (let i = 0; i < cands.length; i++) { r -= w[i]; if (r <= 0) return cands[i]; } return cands[cands.length - 1];
 }
 
@@ -2607,7 +2608,7 @@ function mafiaDaily(sim, day) {
   const live = mobsters(sim).filter(n => !n.arrested); if (!live.length) return;
   if (M.heat > 0 && day % 15 === 0) M.heat--;
   const gate = clamp((sim.npcs.length / Math.max(1, sim.world.pop) - 0.7) / 0.3, 0, 1.5);                   // a thinned town is left alone
-  if (rng.chance(0.0016 * gate)) hit(sim, M, live);
+  if (rng.chance(0.0003 * gate)) hit(sim, M, live);
   // old murder cases: a rare break, and sometimes the wrong person
   for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > 10 * DAY) { c.open = false; log(sim, 'case', 'A murder case has gone cold.', [], false); }
   for (const c of sim.cases) if (c.murder && c.open && sim.t - c.opened > DAY && rng.chance(0.012)) {
@@ -2654,6 +2655,7 @@ function mafiaAction(sim, what) {
 
 
 
+
 const zonesOf = sim => [...new Set(sim.world.bldgs.map(b => b.zone))].filter(z => ZONES[z]).sort();
 const zoneOf = n => n.home && n.home.zone;
 const liveNpc = (sim, i) => { const n = sim.byId[i]; return n && n.alive !== false ? n : null; };
@@ -2690,14 +2692,7 @@ function turfDaily(sim, C) {
   // tribute from shops in the player's districts, weekly
   if (C && sim.t % (7 * DAY) < DAY) { let n = 0; for (const z of zs) if (U.turf[z].owner === 'player') n += sim.world.bldgs.filter(b => b.zone === z && ['diner', 'cafe', 'bakery', 'bar', 'market', 'books', 'hardware'].includes(b.kind)).length; if (n) { const amt = n * 35; sim.player.money += amt; C.rev += amt; C.heat += n * 1.5; C.stand.town = clamp(C.stand.town - n, -100, 100); sim.alerts.push({ kind: 'crime', title: 'Collections', text: `Shops in your districts paid $${amt}. They did not enjoy it.` }); } }
 }
-function shootout(sim, z, a, b, C) {
-  const U = sim.under, rng = sim.rng, side = rng.chance(0.5) ? a : b;
-  const pool = side === 'fam' ? [...mobsters(sim), ...U.gangs.flatMap(g => g.ids.map(i => liveNpc(sim, i)).filter(Boolean))] : side === 'rival' ? U.rival.ids.map(i => liveNpc(sim, i)).filter(Boolean) : (C ? C.crew.map(i => liveNpc(sim, i)).filter(Boolean) : []);
-  const v = pool.filter(n => !n.arrested)[rng.int(0, Math.max(0, pool.filter(n => !n.arrested).length - 1))]; if (!v) return;
-  U.war += 0.5; sim.stats.shootouts = (sim.stats.shootouts || 0) + 1;
-  if (rng.chance(0.07) && !v.isPlayer) { const other = side === 'fam' ? U.rival.ids.map(i => liveNpc(sim, i)).filter(Boolean) : mobsters(sim); if (other.length) killOne(sim, sim.mafia, v, rng.pick(other), 'war'); }
-  else { hurt(sim, v, rng.int(3, 8), 'a shooting'); log(sim, 'turf', `Shots in ${ZONES[z].name}: ${v.name} is hurt.`, [v.id], true); if (side === 'player' && C) { C.heat += 12; sim.alerts.push({ kind: 'crime', title: 'Shots in ' + ZONES[z].name, text: `${v.name}, one of your dealers, was shot at and is hurt.` }); const d = C.dealers[v.id]; if (d) d.loyalty = clamp(d.loyalty - 15); } }
-}
+function shootout(sim, z, a, b, C) { factionFight(sim, z, a, b); }
 
 // ---- the market, customer by customer ----
 function marketDaily(sim, C, price, sellRate) {
@@ -2773,10 +2768,385 @@ function egoGraph(sim, p = sim.player, limit = 20) {
   return { nodes: nodes.map(x => ({ id: x.n.id, name: x.n.name, t: x.t, s: x.s, role: x.n.job ? x.n.job.role : x.n.role || '' })), edges };
 }
 
+// ---- arena.js ----
+// The shootout arena: a small real-time, top-down fight (in the spirit of the first GTA) that the world drops you into when a
+// turf war, an ambush, a hijack or a police stand-off finds you. This file is only the rules: no drawing, no DOM, a seeded random
+// source, a step function. The result (who died, who was hurt, how many bystanders were hit) goes back into the sim as a command.
+
+const AW = 640, AH = 420;
+const WEAPONS = {
+  pistol:  { name: 'Pistol', price: 250, dmg: 24, rate: 0.34, speed: 430, spread: 0.07, clip: 12, reload: 1.1, pellets: 1, range: 260, need: 0 },
+  shotgun: { name: 'Shotgun', price: 450, dmg: 13, rate: 0.85, speed: 380, spread: 0.26, clip: 6, reload: 1.7, pellets: 5, range: 170, need: 10 },
+  smg:     { name: 'SMG', price: 900, dmg: 10, rate: 0.085, speed: 450, spread: 0.15, clip: 30, reload: 1.4, pellets: 1, range: 230, need: 25 },
+};
+const UR = 7, TEAM_HOSTILE = (a, b) => a !== b && !(a === 'civ' || b === 'civ');
+const hyp = Math.hypot;
+
+function makeArena(seed, spec) {
+  const rng = new RNG(seed), A = { w: AW, h: AH, t: 0, rng, walls: [], units: [], bullets: [], fx: [], msgs: [], over: null, stats: { shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civHit: 0 }, nextId: 1, copTimer: spec.cops ? spec.cops.at : null, spec, limit: spec.limit || 100 };
+  // a crossroads: four blocks of buildings, a few cars and crates for cover
+  const j = () => rng.int(-10, 10);
+  for (const b of [[18 + j(), 18, 235, 112 + j()], [392 + j(), 18, 232, 108 + j()], [18, 292 + j(), 205, 108], [418 + j(), 290 + j(), 204, 110]]) A.walls.push({ x: b[0], y: b[1], w: b[2], h: b[3], k: 'building' });
+  for (let i = 0; i < 3; i++) { const horiz = rng.chance(0.5), x = rng.int(40, AW - 90), y = rng.int(140, 262); A.walls.push({ x, y, w: horiz ? 44 : 22, h: horiz ? 22 : 44, k: 'car', c: i }); }
+  for (let i = 0; i < 2; i++) A.walls.push({ x: rng.int(60, AW - 90), y: rng.int(150, 250), w: 24, h: 24, k: 'crate' });
+  A.walls = A.walls.filter((w, i) => i < 4 || !A.walls.some((o, j2) => j2 < i && overlap(w, o)));
+  const free = (x, y, rad = UR + 3) => !A.walls.some(w => circleRect(x, y, rad, w)) && !A.units.some(u => hyp(u.x - x, u.y - y) < 22);
+  const place = (xr, yr) => { for (let k = 0; k < 80; k++) { const x = rng.int(xr[0], xr[1]), y = rng.int(yr[0], yr[1]); if (free(x, y)) return [x, y]; } return [rng.int(xr[0], xr[1]), rng.int(yr[0], yr[1])]; };
+  const add = (u) => { const o = { id: A.nextId++, r: UR, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, ai: { t: rng.range(0, 1), dir: rng.chance(0.5) ? 1 : -1, seen: 0, retreat: 0 }, ...u }; A.units.push(o); return o; };
+  const p = spec.player, [px, py] = place([AW / 2 - 60, AW / 2 + 60], [AH - 44, AH - 24]);
+  A.player = add({ team: 'p', x: px, y: py, hp: p.hp, maxhp: 100, gun: gunOf(p.gun, p.ammo), look: p.look, name: p.name, ang: -Math.PI / 2 });
+  for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
+  for (const al of spec.allies || []) { const [x, y] = place([AW / 2 - 90, AW / 2 + 90], [AH - 60, AH - 30]); add({ team: 'p', npcId: al.npcId, x, y, hp: 70, maxhp: 70, gun: gunOf('pistol', 999), look: al.look, name: al.name, skill: 0.55, ang: -Math.PI / 2 }); }
+  for (let i = 0; i < (spec.civilians || 0); i++) { const [x, y] = place([30, AW - 30], [140, 270]); add({ team: 'civ', x, y, hp: 30, maxhp: 30, look: { skin: pickc(rng, ['#f1c9a5', '#c68a62', '#8a5a3c', '#fde0c8']), hair: pickc(rng, ['#2a1a21', '#6b4226', '#a8a8b0']), jacket: pickc(rng, ['#3a78c8', '#e8788a', '#3fa59a', '#f6c91c', '#fb9045']) }, name: 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } }); }
+  return A;
+}
+const pickc = (rng, a) => a[Math.floor(rng.next() * a.length)];
+function gunOf(kind, ammo) { const w = WEAPONS[kind]; return w ? { kind, reserve: ammo, clip: Math.min(w.clip, ammo), cd: 0, rl: 0 } : null; }
+function overlap(a, b) { return a.x < b.x + b.w + 6 && a.x + a.w + 6 > b.x && a.y < b.y + b.h + 6 && a.y + a.h + 6 > b.y; }
+function circleRect(x, y, r, w) { const cx = Math.max(w.x, Math.min(x, w.x + w.w)), cy = Math.max(w.y, Math.min(y, w.y + w.h)); return (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r; }
+function pushOut(u, walls) {
+  for (const w of walls) if (circleRect(u.x, u.y, u.r, w)) {
+    const cx = Math.max(w.x, Math.min(u.x, w.x + w.w)), cy = Math.max(w.y, Math.min(u.y, w.y + w.h)); let dx = u.x - cx, dy = u.y - cy, d = hyp(dx, dy);
+    if (d < 0.001) { dx = u.x - (w.x + w.w / 2); dy = u.y - (w.y + w.h / 2); d = hyp(dx, dy) || 1; }
+    u.x += dx / d * (u.r - d + 0.5); u.y += dy / d * (u.r - d + 0.5);
+  }
+  u.x = Math.max(u.r, Math.min(AW - u.r, u.x)); u.y = Math.max(u.r, Math.min(AH - u.r, u.y));
+}
+function los(A, x0, y0, x1, y1) { const d = hyp(x1 - x0, y1 - y0), n = Math.ceil(d / 8); for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (A.walls.some(w => x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h)) return false; } return true; }
+const hasLos = los;
+
+function fireGun(A, u, tx, ty, accuracy = 1) {
+  const g = u.gun; if (!g || g.rl > 0 || g.cd > 0) return false; const W = WEAPONS[g.kind];
+  if (g.clip <= 0) { reload(u); return false; }
+  g.clip--; g.cd = W.rate; u.flash = 0.06; A.stats.shots += u === A.player ? 1 : 0;
+  const base = Math.atan2(ty - u.y, tx - u.x);
+  for (let k = 0; k < W.pellets; k++) { const a = base + (A.rng.next() - 0.5) * 2 * W.spread / accuracy; A.bullets.push({ x: u.x + Math.cos(a) * 10, y: u.y + Math.sin(a) * 10, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed, from: u.id, team: u.team, dmg: W.dmg * (u === A.player ? 1 : 0.4), life: W.range / W.speed }); }
+  return true;
+}
+function reload(u) { const g = u.gun; if (!g || g.rl > 0) return; const W = WEAPONS[g.kind]; if (g.clip >= W.clip) return; if (g.reserve <= g.clip && g.reserve > 0 && g.clip > 0) return; if (g.reserve <= 0) return; g.rl = W.reload; }
+function finishReload(u) { const g = u.gun, W = WEAPONS[g.kind], need = W.clip - g.clip, take = Math.min(need, g.reserve - g.clip); g.clip += Math.max(0, take); }
+
+function stepArena(A, input, dt) {
+  if (A.over) return A; dt = Math.min(dt, 0.05); A.t += dt; const P = A.player, rng = A.rng;
+  // the player
+  if (!P.dead) {
+    let mx = input.mx || 0, my = input.my || 0; const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; }
+    const sp = 78 * (P.slow ? 0.6 : 1); P.vx = mx * sp; P.vy = my * sp; P.x += P.vx * dt; P.y += P.vy * dt; pushOut(P, A.walls);
+    if (input.ax != null) P.ang = Math.atan2(input.ay - P.y, input.ax - P.x);
+    if (input.reload) reload(P);
+    if (input.fire && P.gun) { if (!fireGun(A, P, P.x + Math.cos(P.ang) * 100, P.y + Math.sin(P.ang) * 100, 1)) { if (P.gun.clip <= 0) reload(P); } }
+    if (P.x <= P.r + 1 || P.x >= AW - P.r - 1) { A.over = { outcome: 'fled' }; }
+  }
+  // the others
+  for (const u of A.units) {
+    if (u.dead) continue; const g = u.gun; if (g) { if (g.cd > 0) g.cd -= dt; if (g.rl > 0) { g.rl -= dt; if (g.rl <= 0) finishReload(u); } } if (u.flash > 0) u.flash -= dt; if (u.hit > 0) u.hit -= dt;
+    if (u === P) continue; const ai = u.ai; ai.t -= dt;
+    if (u.team === 'civ') { civAI(A, u, dt); continue; }
+    // soldiers and police: the nearest hostile
+    let tgt = null, td = 1e9; for (const o of A.units) if (!o.dead && o !== u && TEAM_HOSTILE(u.team, o.team) && (u.team !== 'cop' || o.gun) && (o.team !== 'cop' || u.team !== 'e' || true)) { const d = hyp(o.x - u.x, o.y - u.y); if (d < td) { td = d; tgt = o; } }
+    if (!tgt) continue; const seen = los(A, u.x, u.y, tgt.x, tgt.y), W = u.gun ? WEAPONS[u.gun.kind] : WEAPONS.pistol, pref = W.range * 0.55;
+    ai.seen = seen ? ai.seen + dt : 0; if (u.hp < u.maxhp * 0.3 && ai.retreat <= 0 && rng.chance(0.4 * dt * 4)) ai.retreat = 2.5; if (ai.retreat > 0) ai.retreat -= dt;
+    let dx = tgt.x - u.x, dy = tgt.y - u.y; const d = hyp(dx, dy) || 1; dx /= d; dy /= d; let mx = 0, my = 0;
+    if (ai.retreat > 0) { mx = -dx; my = -dy; } else if (!seen || d > pref * 1.2) { mx = dx; my = dy; } else if (d < pref * 0.6) { mx = -dx * 0.7; my = -dy * 0.7; } else { mx = -dy * ai.dir; my = dx * ai.dir; }
+    if (ai.t <= 0) { ai.dir = rng.chance(0.5) ? 1 : -1; ai.t = rng.range(0.8, 2.2); }
+    const sp = u.team === 'cop' ? 66 : 56; const ox = u.x, oy = u.y; u.x += mx * sp * dt; u.y += my * sp * dt; pushOut(u, A.walls); if (hyp(u.x - ox, u.y - oy) < sp * dt * 0.2 && rng.chance(0.1)) ai.dir *= -1;
+    u.ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
+    if (seen && ai.seen > 0.7 && d < W.range && ai.retreat <= 0) fireGun(A, u, tgt.x, tgt.y, 0.5 + (u.skill ?? 0.5) * 0.8);
+  }
+  // reinforcements: the police arrive
+  if (A.copTimer != null && A.t >= A.copTimer) { A.copTimer = null; for (let i = 0; i < ((A.spec.cops && A.spec.cops.n) || 2); i++) { const x = rng.chance(0.5) ? 24 : AW - 24, y = rng.int(150, 260); const u = { id: A.nextId++, team: 'cop', x, y, r: UR, hp: 80, maxhp: 80, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, skill: 0.55, gun: gunOf('pistol', 999), look: { skin: '#e8b88f', hair: '#2a1a21', jacket: '#2f4a7a' }, name: 'Officer', ai: { t: 1, dir: 1, seen: 0, retreat: 0 } }; A.units.push(u); } A.msgs.push('Sirens. The police are here.'); }
+  if (A.stats.civHit >= 2 && A.copTimer == null && !A.units.some(u => u.team === 'cop') && !A.spec.noCops) A.copTimer = A.t + 6;
+  // bullets
+  for (const b of A.bullets) {
+    const steps = 3; for (let s = 0; s < steps && b.life > 0; s++) {
+      b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      if (A.walls.some(w => b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) || b.x < 0 || b.x > AW || b.y < 0 || b.y > AH) { b.life = 0; A.fx.push({ k: 'spark', x: b.x, y: b.y, t: 0.15 }); break; }
+      for (const u of A.units) if (!u.dead && u.id !== b.from && hyp(u.x - b.x, u.y - b.y) < u.r + 1.5 && (b.team !== u.team || false)) {
+        if (u.team === 'civ' && b.team === 'civ') continue; u.hp -= b.dmg; u.hit = 0.15; b.life = 0; A.fx.push({ k: 'blood', x: u.x, y: u.y, t: 4 }); if (b.team === 'p') A.stats.hits++;
+        if (u.team === 'civ') { A.stats.civHit++; if (b.team === 'p') A.msgs.push('Bystander hit!'); }
+        if (u.hp <= 0) { u.dead = true; u.diedBy = b.team; if (u.team === 'e') A.stats.kills.e++; else if (u.team === 'cop') A.stats.kills.cop++; else if (u.team === 'civ') A.stats.kills.civ++; }
+        break;
+      }
+    }
+    b.life -= dt;
+  }
+  A.bullets = A.bullets.filter(b => b.life > 0); for (const f of A.fx) f.t -= dt; A.fx = A.fx.filter(f => f.t > 0);
+  // the end
+  if (!A.over) {
+    if (P.hp <= 0) { P.dead = true; A.over = { outcome: 'down' }; }
+    else if (!A.units.some(u => (u.team === 'e' || u.team === 'cop') && !u.dead) && A.copTimer == null) A.over = { outcome: 'won' };
+    else if (A.t >= A.limit) A.over = { outcome: 'fled' };
+  }
+  if (A.over && !A.over.result) A.over.result = resultOf(A);
+  return A;
+}
+function civAI(A, u, dt) {
+  const ai = u.ai, danger = A.units.find(o => !o.dead && o.gun && o.team !== 'civ' && o.flash > 0 && hyp(o.x - u.x, o.y - u.y) < 220) || A.bullets.find(b => hyp(b.x - u.x, b.y - u.y) < 90);
+  if (danger) { ai.panic = 3; ai.fy = danger.y; } if (ai.panic > 0) ai.panic -= dt;
+  let mx = 0, my = 0;
+  if (ai.panic > 0) { const ex = u.x < AW / 2 ? 0 : AW, dx = ex - u.x; mx = Math.sign(dx); my = (ai.fy !== undefined ? Math.sign(u.y - ai.fy) * 0.4 : 0); u.run = true; }
+  else { if (ai.t <= 0) { ai.dir = A.rng.range(0, 6.28); ai.t = A.rng.range(1, 3); ai.idle = A.rng.chance(0.4); } if (!ai.idle) { mx = Math.cos(ai.dir) * 0.4; my = Math.sin(ai.dir) * 0.4; } }
+  u.x += mx * (ai.panic > 0 ? 70 : 24) * dt; u.y += my * (ai.panic > 0 ? 70 : 24) * dt; pushOut(u, A.walls);
+  if (ai.panic > 0 && (u.x <= u.r + 1 || u.x >= AW - u.r - 1)) { u.dead = true; u.left = true; }       // out of the picture, unhurt
+}
+function resultOf(A) {
+  const P = A.player, dead = [], hurt = [], civDead = A.units.filter(u => u.team === 'civ' && u.dead && !u.left).length, civHurt = A.units.filter(u => u.team === 'civ' && !u.dead && u.hp < u.maxhp).length;
+  for (const u of A.units) if (u.npcId != null) { if (u.dead && !u.left) dead.push(u.npcId); else if (u.hp < u.maxhp * 0.7) hurt.push(u.npcId); }
+  return { outcome: A.over.outcome, hp: Math.max(0, Math.round(P.hp)), shots: A.stats.shots, hits: A.stats.hits, kills: { ...A.stats.kills }, civDead, civHurt, dead, hurt, ammoLeft: P.gun ? P.gun.reserve : 0, copsKilled: A.stats.kills.cop, secs: Math.round(A.t) };
+}
+
+// A fight resolved without playing it: odds from the player's weapon, health, fitness and numbers against the enemy's.
+function autoFight(rng, spec) {
+  const p = spec.player, W = WEAPONS[p.gun], es = spec.enemies || [], cops = spec.cops ? spec.cops.n : 0;
+  const mine = (W ? W.dmg * W.pellets * 0.6 / W.rate * 0.12 : 0.5) * (0.5 + (p.fit ?? 50) / 100) * (p.hp / 100) + (p.crewBonus || 0), theirs = es.reduce((a, e) => a + (e.hp || 70) / 100 * (0.7 + (e.skill ?? 0.5)), 0) + cops * 1.1;
+  const odds = Math.max(0.05, Math.min(0.93, 0.5 + (mine - theirs) * 0.18)), won = rng.chance(odds), kills = { e: 0, cop: 0, civ: 0 }, dead = [], hurt = [];
+  if (won) { for (const e of es) { dead.push(e.npcId); kills.e++; } kills.cop = 0; } else { for (const e of es) if (rng.chance(0.25)) { dead.push(e.npcId); kills.e++; } else if (rng.chance(0.5)) hurt.push(e.npcId); }
+  const civ = Math.min(spec.civilians || 0, Math.round(es.length * (W && W.pellets > 1 ? 0.5 : 0.25) * rng.next() * 2));
+  return { outcome: won ? 'won' : rng.chance(0.25) ? 'fled' : 'down', hp: won ? Math.round(p.hp * (0.3 + rng.next() * 0.6)) : 0, shots: 12, hits: 5, kills, civDead: Math.floor(civ / 2), civHurt: civ - Math.floor(civ / 2), dead: dead.filter(x => x != null), hurt: hurt.filter(x => x != null), ammoLeft: Math.max(0, (p.ammo || 0) - 12), copsKilled: 0, secs: 0, auto: true, odds };
+}
+
+// ---- guns.js ----
+// Guns, fights and factions. Who carries what, how the three crews fight each other (and who gets caught in it), how new
+// people are drawn into the life, how the player joins a crew, and how the sim hands a fight to the top-down arena (or resolves
+// it without one). The war is between crews: civilians are only ever caught in the crossfire, and murders of ordinary people are rare.
+
+
+
+
+
+
+
+
+const AMMO_PACK = 24, AMMO_COST = 40;
+const liveIds = (sim, ids) => ids.map(i => liveNpc(sim, i)).filter(Boolean);
+
+// ---- who is on which side ----
+function sideMembers(sim, key) {
+  const U = sim.under; if (!U) return [];
+  if (key === 'fam') return [...mobsters(sim), ...U.gangs.flatMap(g => liveIds(sim, g.ids))];
+  if (key === 'rival') return liveIds(sim, U.rival.ids);
+  if (key === 'player') { const C = sim.player.crime; return C ? liveIds(sim, C.crew) : []; }
+  return [];
+}
+const zoneAt = (sim, x, y) => { let best = null, bd = 1e9; for (const b of sim.world.bldgs) { const d = Math.hypot(b.front.x - x, b.front.y - y); if (d < bd && b.zone) { bd = d; best = b.zone; } } return best; };
+
+// ---- the player's weapons ----
+function gunAction(sim, what, id) {
+  const p = sim.player, C = p.crime, say = (text, ok = true) => ({ ok, text });
+  if (p.age < 18) return say('You are a child.', false); if (p.arrested) return say('Not from a cell.', false);
+  if (what === 'buy') {
+    const W = WEAPONS[id]; if (!W) return say('No such weapon.', false); if (!C) return say('You need to know the right people first. Ask around.', false);
+    if (C.sup.fixer < W.need) return say(`The fixer will not sell you a ${W.name.toLowerCase()} yet (needs ${W.need}/100).`, false);
+    const price = Math.round(W.price * (1 - C.sup.fixer / 300) * (p.gang ? 0.85 : 1)); if (p.money < price) return say(`A ${W.name.toLowerCase()} costs $${price}.`, false);
+    if (p.gun && p.gun.kind === id) return say('You already carry one.', false);
+    p.money -= price; p.gun = { kind: id, ammo: AMMO_PACK * 2 }; C.heat += 3; return say(`Bought a ${W.name.toLowerCase()} and ${AMMO_PACK * 2} rounds for $${price}.`);
+  }
+  if (what === 'ammo') { if (!p.gun) return say('You have no gun.', false); if (p.money < AMMO_COST) return say(`A box costs $${AMMO_COST}.`, false); if (p.gun.ammo >= 240) return say('You carry enough.', false); p.money -= AMMO_COST; p.gun.ammo += AMMO_PACK; return say(`+${AMMO_PACK} rounds.`); }
+  if (what === 'drop') { if (!p.gun) return say('You carry nothing.', false); p.gun = null; return say('You throw it in the river.'); }
+  return say('Unknown action.', false);
+}
+
+// ---- fights ----
+function startEncounter(sim, enc) {
+  if (sim.encounter || sim.player.dead) return null;
+  enc.id = (sim.encN = (sim.encN || 0) + 1); enc.t = sim.t;
+  const p = sim.player, armed = p.gun && p.gun.ammo > 0;
+  if (sim.manualFights && !sim.skipping) { sim.encounter = enc; return enc; }
+  return resolveFight(sim, enc, autoFight(sim.rng, arenaSpec(sim, enc)));
+}
+function arenaSpec(sim, enc) {
+  const p = sim.player, look = n => ({ skin: n.look.skin, hair: n.look.hairCol, jacket: n.look.jacket || n.look.shirt || '#888' });
+  const es = (enc.enemyIds || []).map(i => liveNpc(sim, i)).filter(Boolean).map(n => ({ npcId: n.id, name: n.name, look: look(n), hp: 70 + (n.mob ? 12 : 0), skill: clamp(0.3 + (n.tr.consc < 0.5 ? 0.15 : 0) + (n.mob ? 0.15 : 0), 0.2, 0.8), gun: n.mob ? (sim.rng.chance(0.4) ? 'smg' : 'pistol') : n.crew ? 'pistol' : sim.rng.chance(0.25) ? 'shotgun' : 'pistol' }));
+  const allies = (enc.allyIds || []).map(i => liveNpc(sim, i)).filter(Boolean).map(n => ({ npcId: n.id, name: n.name, look: look(n) }));
+  return { player: { hp: Math.max(25, 100 - (p.hurt > sim.t ? 30 : 0)), gun: p.gun && p.gun.ammo > 0 ? p.gun.kind : null, ammo: p.gun ? p.gun.ammo : 0, look: look(p), name: p.name, fit: p.fit ?? 50, crewBonus: allies.length * 0.5 }, enemies: es, allies, civilians: enc.civilians || 0, cops: enc.cops || null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: enc.kind, noCops: !!enc.noCops };
+}
+// mode 'play' carries the arena's result; 'auto' rolls it; 'flee' leaves
+function fightAction(sim, mode, res) {
+  const enc = sim.encounter; if (!enc) return { ok: false, text: 'There is no fight.' };
+  let r;
+  if (mode === 'play' && res) r = sanitize(res); else if (mode === 'flee') r = { outcome: 'fled', hp: 100, shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civDead: 0, civHurt: 0, dead: [], hurt: [], ammoLeft: sim.player.gun ? sim.player.gun.ammo : 0, copsKilled: 0, secs: 0 };
+  else r = autoFight(sim.rng, arenaSpec(sim, enc));
+  sim.encounter = null; return resolveFight(sim, enc, r);
+}
+function sanitize(r) { const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
+
+function resolveFight(sim, enc, res) {
+  const p = sim.player, C = p.crime, rng = sim.rng; let text = '';
+  if (p.gun) p.gun.ammo = Math.min(p.gun.ammo, res.ammoLeft ?? p.gun.ammo);
+  const killers = liveIds(sim, enc.enemyIds || []);
+  for (const id of res.dead || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) { killShot(sim, n, p, 'shot dead in a gunfight', false); } }
+  for (const id of res.hurt || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) hurt(sim, n, rng.int(4, 9), 'a gunfight'); }
+  const civs = collateral(sim, enc.zone, res.civDead || 0, res.civHurt || 0, p, killers[0] || null, true);
+  const kills = (res.dead || []).length, cash = kills * 90;
+  if (res.copsKilled) { const cops = sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && o.job.role === 'Officer' && o.alive !== false); for (let i = 0; i < Math.min(res.copsKilled, cops.length); i++) { killShot(sim, cops[i], p, 'shot dead by a fugitive', true); } if (C) { C.heat = 100; C.stand.police = clamp(C.stand.police - 40, -100, 100); } chron(sim, `${p.name} kills a police officer.`); }
+  if (res.outcome === 'won') {
+    p.money += cash; if (C) { C.heat += 10 + kills * 4; C.stand.town = clamp(C.stand.town - civs * 6, -100, 100); if (enc.zone && sim.under.turf[enc.zone] && ['turf', 'crossfire', 'raid', 'defend'].includes(enc.kind)) sim.under.turf[enc.zone].inf.player += 6 + kills * 2; if (enc.kind === 'ambush') C.stand.fam = clamp(C.stand.fam + (C.hostile ? 0 : 4), -100, 100); if (enc.loot) { C.stock += enc.loot; } }
+    if (enc.kind === 'hijack' && enc.cargo && C) C.stock += enc.cargo;
+    text = `You win the fight${kills ? `, ${kills} down` : ''}${cash ? `, $${cash} off the bodies` : ''}${enc.loot ? `, ${enc.loot} units of stock taken` : ''}.`;
+  } else if (res.outcome === 'down') {
+    const deadly = ['ambush', 'hijack', 'raid', 'defend', 'turf', 'crossfire'].includes(enc.kind) && rng.chance(0.55);
+    if (enc.kind === 'cops') { text = 'You go down. The police take you in.'; if (C) bustFromFight(sim, p, C); else hurt(sim, p, 8, 'a gunfight'); }
+    else if (deadly) { p.dead = true; sim.succession = { t: sim.t }; chron(sim, `${p.name} is shot dead.`); sim.alerts.push({ kind: 'succession', title: 'A life ends', text: `${p.name} was shot in a gunfight. ${enc.title}.` }); text = 'You are dead.'; }
+    else { hurt(sim, p, 12, 'a gunshot'); p.money = Math.round(p.money * 0.7); if (C) { C.stock = Math.floor(C.stock * 0.5); } text = 'You go down, and wake up in the clinic with fewer things in your pockets.'; }
+  } else {
+    if (C) { C.stock = Math.floor(C.stock * 0.6); C.heat += 8; } if (enc.kind === 'cops' && C) { C.heat += 20; } text = 'You get away, mostly. Some of what you were carrying does not.';
+  }
+  if (enc.kind === 'hijack' && res.outcome !== 'won') text += ' The cargo is gone.';
+  log(sim, 'fight', text, [], true); sim.stats.fights = (sim.stats.fights || 0) + 1;
+  if (!p.dead) sim.alerts.push({ kind: 'fight', title: res.outcome === 'won' ? 'Survived' : res.outcome === 'fled' ? 'Got away' : 'Down', text });
+  sim.lastFight = { id: enc.id, kind: enc.kind, outcome: res.outcome, text }; return { ok: true, text, outcome: res.outcome };
+}
+function bustFromFight(sim, p, C) { C.stock = 0; p.arrested = sim.t + 6 * 60; p.in = sim.world.bldgs.find(b => b.kind === 'police').id; p.path = []; p.st = 'doing'; p.act = 'held'; p.plan = []; p.until = p.arrested; sim.stats.arrests++; }
+
+// someone shot dead: a body, a witness or two, and a case that goes cold
+function killShot(sim, v, killer, how, blame) {
+  if (!v || v.alive === false || v.isPlayer) return;
+  const M = sim.mafia, name = v.name, kl = killer && !killer.isPlayer ? killer : null;
+  if (M && kl) killOne(sim, M, v, kl, 'war'); else { const f = newFact(sim, { kind: 'murder', subjects: [v.id], place: v.home.id, sev: 3, public: true, present: [] }); if (killer) f.killer = blame ? killer.id : null; die(sim, v); v.cause = 'shot'; for (const x of sim.facts) if (x.kind === 'death' && x.subjects[0] === v.id) x.published = true; if (blame) sim.cases.push({ id: sim.cases.length, fact: f.id, open: true, ev: {}, interviewed: [], leads: [], opened: sim.t, arrested: null, reporter: null, murder: true }); log(sim, 'murder', `${name} was shot dead.`, [v.id], true); chron(sim, `${name} is shot dead.`); }
+}
+// the people who are in the wrong street: mostly hurt, rarely killed
+function collateral(sim, zone, dead, hurtN, shooter, culprit, fromPlayer) {
+  const rng = sim.rng, pool = sim.npcs.filter(n => !n.isPlayer && !n.arrested && n.in == null && !n.mob && !n.gang && !n.crew && n.age >= 6 && (!zone || zoneOf(n) === zone)); let k = 0;
+  const pick = () => pool.length ? pool.splice(rng.int(0, pool.length - 1), 1)[0] : null;
+  for (let i = 0; i < dead; i++) { const v = pick(); if (!v) break; k++; const name = v.name; killShot(sim, v, shooter, 'caught in the crossfire', !!fromPlayer && shooter && shooter.isPlayer); log(sim, 'murder', `${name} was killed by a stray bullet.`, [v.id], true); }
+  for (let i = 0; i < hurtN; i++) { const v = pick(); if (!v) break; hurt(sim, v, rng.int(3, 7), 'a stray bullet'); log(sim, 'fight', `${v.name} was hit by a stray bullet.`, [v.id], nearPlayer(sim, v)); }
+  return k;
+}
+
+// ---- the crews fight each other ----
+function factionFight(sim, zone, a, b) {
+  const rng = sim.rng, U = sim.under, M = sim.mafia, C = sim.player.crime, A = sideMembers(sim, a).filter(n => !n.arrested), B = sideMembers(sim, b).filter(n => !n.arrested);
+  if (!A.length || !B.length) return false; const pa = A.sort(() => rng.next() - 0.5).slice(0, 4), pb = B.sort(() => rng.next() - 0.5).slice(0, 4), hp = new Map([...pa, ...pb].map(n => [n.id, 100]));
+  for (let r = 0; r < 7; r++) {
+    const la = pa.filter(n => hp.get(n.id) > 0), lb = pb.filter(n => hp.get(n.id) > 0); if (!la.length || !lb.length) break;
+    for (const [from, to] of [[la, lb], [lb, la]]) for (const s of from) { const t = rng.pick(to.filter(n => hp.get(n.id) > 0)); if (t && rng.chance(0.3)) hp.set(t.id, hp.get(t.id) - rng.int(22, 48)); }
+  }
+  const down = [...pa, ...pb].filter(n => hp.get(n.id) <= 0), shooters = x => (pa.includes(x) ? pb : pa).filter(n => hp.get(n.id) > 0);
+  let dead = 0, wounded = 0;
+  for (const v of down) { const kl = shooters(v)[0] || (pa.includes(v) ? pb[0] : pa[0]); if (rng.chance(0.45) && M) { killOne(sim, M, v, kl, 'war'); dead++; } else { hurt(sim, v, rng.int(4, 10), 'a shooting'); wounded++; } }
+  for (const n of [...pa, ...pb]) if (hp.get(n.id) > 0 && hp.get(n.id) < 100 && !down.includes(n)) hurt(sim, n, rng.int(2, 5), 'a shooting');
+  const bystanders = collateral(sim, zone, rng.chance(0.06) ? 1 : 0, rng.chance(0.3) ? rng.int(1, 2) : 0, null, pa[0], false);
+  U.war += 0.4; sim.stats.shootouts = (sim.stats.shootouts || 0) + 1;
+  const name = ZONES[zone] ? ZONES[zone].name : 'town';
+  log(sim, 'turf', `Gunfire in ${name}: ${dead} dead, ${wounded} wounded${bystanders ? ', and a bystander among them' : ''}.`, [], true); if (dead) chron(sim, `A shootout in ${name} leaves ${dead} dead.`);
+  const p = sim.player;
+  if (!p.dead && !p.arrested && p.in == null && !sim.encounter && zoneAt(sim, p.x, p.y) === zone && rng.chance(0.5)) {
+    const foes = (a === 'player' ? pb : pa).concat(b === 'player' ? [] : []).filter(n => hp.get(n.id) > 0).slice(0, 3); const e = foes.length ? foes : (pa.concat(pb)).filter(n => !n.isPlayer).slice(0, 2);
+    startEncounter(sim, { kind: 'crossfire', title: 'Caught in the crossfire', text: `Shots in ${name}, and you are in the street.`, enemyIds: e.map(n => n.id), civilians: 3, zone });
+  }
+  return true;
+}
+
+// ---- drawing new people in ----
+function recruitDaily(sim) {
+  const U = sim.under, M = sim.mafia, rng = sim.rng, p = sim.player; if (!U || !M) return;
+  const pool = () => sim.npcs.filter(n => !n.isPlayer && !n.cast && n.age >= 16 && n.age <= 38 && !n.gang && !n.crew && !n.mob && !(n.job && SAFE.has(n.job.role)) && !n.arrested && n.home !== p.home);
+  const drawIn = (n, side, g) => {
+    if (side === 'gang') { n.gang = U.gangs.indexOf(g) + 1; n.look = { ...n.look, hat: 'bandana', hatCol: g.color }; g.ids.push(n.id); } else if (side === 'rival') { n.crew = 'rival'; U.rival.ids.push(n.id); } else { n.mob = 'soldier'; M.ids.push(n.id); }
+    n.armed = true; n.recruited = sim.t;
+    for (const m of (n.hh || [])) if (m !== n) { const r = rel(m, n); r.aff = clamp(r.aff - 6, -100, 100); remember(sim, m, { kind: 'worry', with: n.id, place: null, val: -0.4, sig: 0.5, text: `${first(n.name)} has fallen in with a bad crowd` }); }
+    const known = rel(p, n, false); log(sim, 'crime', `${n.name} has started running with ${side === 'gang' ? g.name : side === 'rival' ? 'a crew from out of town' : 'some very well-dressed men'}.`, [n.id], !!(known && known.aff > 15) || nearPlayer(sim, n));
+    sim.stats.recruits = (sim.stats.recruits || 0) + 1;
+  };
+  const score = (n, mem) => n.tr.impulse * 1.2 - n.tr.consc + (n.money < 80 ? 0.6 : 0) + (!n.job ? 0.5 : 0) + (n.user ? 0.4 : 0) + mem.filter(m => (rel(n, m, false) || { aff: 0 }).aff > 30).length * 0.6 + rng.next() * 0.3;
+  const want = [['gang', 0, 5], ['gang', 1, 5], ['rival', 0, 4]];
+  for (const [side, gi, target] of want) {
+    const g = side === 'gang' ? U.gangs[gi] : null, ids = side === 'gang' ? g && g.ids : U.rival.ids; if (!ids) continue; const mem = liveIds(sim, ids); if (!mem.length) continue;
+    if ((mem.length < target && rng.chance(0.09)) || (mem.length < target + 2 && rng.chance(0.006))) { const c = pool().map(n => ({ n, s: score(n, mem) })).sort((a, b) => b.s - a.s)[0]; if (c && c.s > -0.2) drawIn(c.n, side, g); }
+  }
+  const made = mobsters(sim); if (made.length < 4 && rng.chance(0.03)) { const g = rng.pick(U.gangs); const cand = g && liveIds(sim, g.ids).find(n => n.id !== g.boss); if (cand) { g.ids = g.ids.filter(i => i !== cand.id); cand.gang = undefined; cand.mob = 'soldier'; cand.look = { ...cand.look, hat: 'none' }; M.ids.push(cand.id); log(sim, 'crime', `${cand.name} has been seen in better clothes lately.`, [cand.id], nearPlayer(sim, cand)); } }
+  else if (made.length < 4 && rng.chance(0.02)) { const c = pool().sort((a, b) => score(b, made) - score(a, made))[0]; if (c) drawIn(c, 'mob'); }
+}
+// the player joins: a street gang, or (when trusted) the Family itself
+function crewAction(sim, what, id) {
+  const p = sim.player, C = p.crime, U = sim.under, say = (text, ok = true) => ({ ok, text });
+  if (!U) return say('Nobody here.', false); if (p.age < 18) return say('You are a child.', false); if (p.arrested) return say('Not from a cell.', false);
+  if (what === 'joingang') {
+    if (p.gang || p.mob) return say('You already belong to someone.', false); const g = U.gangs[+id - 1]; if (!g) return say('No such crew.', false);
+    if (!C) p.crime = { rank: 1, stock: 0, rev: 0, heat: 0, crew: [], dealers: {}, stand: { fam: 0, rival: 0, police: 0, town: 0 }, sup: { fixer: 0, smuggler: 0, chemist: 0 }, loans: [], den: false, bribe: 0, sting: null, job: null, lab: 0, q: 1, hostile: false, ships: [] };
+    p.gang = +id; p.look = { ...p.look, hat: 'bandana', hatCol: g.color }; p.crime.stand.fam += 12; p.crime.sup.fixer = Math.max(p.crime.sup.fixer, 12); chron(sim, `${p.name} joins ${g.name}.`);
+    return say(`You are one of ${g.name} now. Tribute goes up, and so does protection. The leader will ask for things.`);
+  }
+  if (what === 'joinfamily') {
+    if (p.mob) return say('You are already in.', false); if (!C || C.rank < 3 || C.stand.fam < 40) return say('The Family has not asked. It asks people it trusts: rank 3 and a standing of 40.', false);
+    if (p.gang) { p.gang = 0; } p.mob = 'soldier'; U.sponsor = sim.mafia.boss; sim.mafia.ids.push(p.id); C.hostile = false; C.stand.fam = Math.max(C.stand.fam, 50); chron(sim, `${p.name} is made.`);
+    return say('You kiss a ring, or something like it. You are in the Family. No more tribute; the Family can ask anything of you.');
+  }
+  if (what === 'leave') {
+    if (!p.gang && !p.mob) return say('You are in nothing.', false); const was = p.mob ? 'the Family' : 'the gang'; if (p.mob) { sim.mafia.ids = sim.mafia.ids.filter(i => i !== p.id); p.mob = 0; C && (C.stand.fam = clamp(C.stand.fam - 40, -100, 100)); } p.gang = 0; p.look = { ...p.look, hat: 'none' }; hurt(sim, p, 8, 'a farewell beating'); if (C) C.stand.fam = clamp(C.stand.fam - 15, -100, 100);
+    return say(`You leave ${was}. They remind you of what that costs.`);
+  }
+  return say('Unknown action.', false);
+}
+// a member is called to defend the crew's ground now and then
+function musterDaily(sim) {
+  const p = sim.player, U = sim.under, rng = sim.rng; if (!U || p.dead || p.arrested || sim.encounter || !(p.gang || p.mob) || !rng.chance(0.045)) return;
+  const zs = Object.entries(U.turf).filter(([, T]) => T.owner === 'fam'), z = zs.length ? rng.pick(zs)[0] : rng.pick(zonesOf(sim)), foes = sideMembers(sim, 'rival').filter(n => !n.arrested).slice(0, 3); if (!foes.length) return;
+  const mates = sideMembers(sim, 'fam').filter(n => n !== p && !n.arrested).slice(0, 2);
+  startEncounter(sim, { kind: 'defend', title: 'The crew is called', text: `The rival crew is pushing into ${ZONES[z].name}. Your crew wants you there.`, enemyIds: foes.map(n => n.id), allyIds: mates.map(n => n.id), zone: z, civilians: 2 });
+}
+
+// ---- smuggle.js ----
+// Smuggling. The product comes in by boat, truck or courier; customs looks for it, rivals hijack it, and the price in town
+// follows what gets through. The Family and the rival mob bring their own in, the player can bring in more, with an escort.
+
+
+
+
+
+const ROUTES = {
+  boat:    { name: 'By boat', cost: 600, units: [60, 100], days: [3, 5], customs: 0.2, hijack: 0.16, rank: 3 },
+  truck:   { name: 'By truck', cost: 350, units: [30, 50], days: [2, 3], customs: 0.14, hijack: 0.12, rank: 2 },
+  courier: { name: 'By courier', cost: 150, units: [8, 14], days: [1, 2], customs: 0.06, hijack: 0.04, rank: 2 },
+};
+const ESCORT_FEE = 120;
+const reply = (ok, text) => ({ ok, text });
+const BASE = 40;
+
+function shipAction(sim, route, escort) {
+  const p = sim.player, C = p.crime, R = ROUTES[route], rng = sim.rng; if (!C) return reply(false, 'You are not in the trade.'); if (!R) return reply(false, 'No such route.');
+  if (p.arrested) return reply(false, 'Not from a cell.'); if (C.rank < R.rank) return reply(false, `Needs rank ${R.rank}.`);
+  C.ships = C.ships || []; if (C.ships.length >= 2) return reply(false, 'Two shipments are already out.');
+  const esc = escort ? Math.min(2, sideMembers(sim, 'player').length) : 0; if (escort && !esc) return reply(false, 'You have nobody to send with it.');
+  const fee = R.cost + esc * ESCORT_FEE; if (p.money < fee) return reply(false, `That costs $${fee}.`);
+  p.money -= fee; const units = rng.int(R.units[0], R.units[1]) + Math.round(C.sup.smuggler / 10), days = rng.int(R.days[0], R.days[1]);
+  C.ships.push({ route, units, eta: sim.t + days * DAY, esc, cost: fee }); C.heat += 4;
+  return reply(true, `${R.name}: ${units} units due in about ${days} days${esc ? ', with ' + esc + ' armed escort' : ''}.`);
+}
+
+// the chance a given shipment is stopped by customs, and by a rival crew
+const customsOdds = (sim, C, R) => clamp(R.customs * (1 - C.sup.smuggler / 200) * (1 + C.heat / 200) * (1 - (sim.under.police.corrupt || 0) / 300), 0.02, 0.6);
+const hijackOdds = (sim, C, R, esc) => clamp(R.hijack * (1 + (C.hostile ? 0.6 : 0)) * (esc ? 0.7 : 1), 0.02, 0.5);
+
+function smuggleDaily(sim) {
+  const U = sim.under, p = sim.player, C = p.crime, rng = sim.rng; if (!U) return;
+  // the price in town follows what gets through
+  U.scarcity = clamp((U.scarcity || 0) * 0.97, -0.3, 0.8); U.price = Math.round(BASE * (1 + U.scarcity));
+  // the Family and the rival mob bring their own in; customs and the rival get some of it
+  for (const key of ['fam', 'rival']) if (rng.chance(0.045)) {
+    const R = ROUTES[rng.pick(['boat', 'truck', 'courier'])], units = rng.int(R.units[0], R.units[1]);
+    if (rng.chance(R.customs * (key === 'fam' ? 1 - (U.police.corrupt || 0) / 200 : 1))) { U.scarcity += units / 250; const f = newFact(sim, { kind: 'seizure', subjects: [], place: null, sev: 2, public: true, headline: `Customs seize ${units} units on the ${R.name.replace('By ', '')} road` }); log(sim, 'news', `Customs seized a shipment (${units} units).`, [], true); }
+    else if (key === 'fam' && rng.chance(R.hijack * 1.4) && sideMembers(sim, 'rival').length) { U.war += 0.8; log(sim, 'crime', 'A Family shipment was hijacked on the road.', [], false); }
+    else U.scarcity -= units / 500;
+  }
+  if (!C || !C.ships || !C.ships.length) return;
+  for (const s of C.ships.slice()) {
+    if (sim.t < s.eta) continue; C.ships.splice(C.ships.indexOf(s), 1); const R = ROUTES[s.route];
+    if (rng.chance(customsOdds(sim, C, R))) { U.scarcity += s.units / 250; C.heat += 20; sim.alerts.push({ kind: 'crime', title: 'Seized', text: `Customs got the ${R.name.toLowerCase().replace('by ', '')} shipment: ${s.units} units, and the $${s.cost} it cost you. Someone may have talked.` }); newFact(sim, { kind: 'seizure', subjects: [], place: null, sev: 2, public: true, headline: `Customs seize ${s.units} units` }); continue; }
+    if (rng.chance(hijackOdds(sim, C, R, s.esc))) {
+      const foes = sideMembers(sim, C.hostile ? 'fam' : 'rival').filter(n => !n.arrested).slice(0, 3);
+      if (foes.length) { startEncounter(sim, { kind: 'hijack', title: 'The shipment is hit', text: `Armed men stop your ${R.name.toLowerCase().replace('by ', '')} shipment on the road.`, enemyIds: foes.map(n => n.id), allyIds: sideMembers(sim, 'player').slice(0, s.esc).map(n => n.id), cargo: s.units, zone: zonesOf(sim)[0], civilians: 0, noCops: true }); continue; }
+    }
+    C.stock += s.units; U.scarcity -= s.units / 600; sim.alerts.push({ kind: 'crime', title: 'It came in', text: `${s.units} units arrived (${R.name.toLowerCase()}).` });
+  }
+}
+
 // ---- crime.js ----
 // The underworld. Two street gangs that look like rivals and are secretly run by the Family; a rival mob that is not; a small
 // drug market the three of them split; and a ladder the player can climb (runner, dealer, supplier, boss, kingpin) with real
 // money, real heat and a high chance of an early death. Also: assaults and injuries, and the police chase.
+
+
 
 
 
@@ -2843,13 +3213,11 @@ function underDaily(sim, day) {
   const U = sim.under; if (!U) return; const rng = sim.rng, p = sim.player;
   // street crime: the gangs, busier in a war
   for (const g of U.gangs) { const live = liveOf(sim, g.ids); if (live.length && rng.chance(0.2 + 0.1 * Math.min(2, U.war))) incident(sim, g, rng.pick(live)); }
-  // recruitment
-  for (const g of U.gangs) if (liveOf(sim, g.ids).length < 3 && rng.chance(0.03)) { const c = sim.npcs.find(n => !n.isPlayer && !n.cast && !n.gang && !n.crew && !n.mob && n.age >= 17 && n.age <= 34 && !(n.job && SAFE.has(n.job.role))); if (c) { c.gang = U.gangs.indexOf(g) + 1; c.look = { ...c.look, hat: 'bandana', hatCol: g.color }; g.ids.push(c.id); } }
-  if (liveOf(sim, U.rival.ids).length < 2 && rng.chance(0.02)) { const c = sim.npcs.find(n => !n.isPlayer && !n.cast && !n.gang && !n.crew && !n.mob && n.age >= 22 && n.age < 58 && !(n.job && SAFE.has(n.job.role))); if (c) { c.crew = 'rival'; U.rival.ids.push(c.id); } }
+  recruitDaily(sim); musterDaily(sim); smuggleDaily(sim);
   // the war: the Family and the rival mob kill each other now and then; the town sees it as two gangs fighting
   const fam = mobsters(sim).filter(n => !n.arrested), riv = liveOf(sim, U.rival.ids).filter(n => !n.arrested);
   U.war = Math.max(0, U.war - 0.02);
-  if (fam.length && riv.length && rng.chance(0.0015 + 0.0015 * U.war)) {
+  if (fam.length && riv.length && rng.chance(0.0006 + 0.0008 * U.war)) {
     const famAttacks = rng.chance(0.5); U.war += 1;
     killOne(sim, sim.mafia, rng.pick(famAttacks ? riv : fam), rng.pick(famAttacks ? fam : riv), 'war');
   }
@@ -2878,7 +3246,7 @@ function playerDaily(sim, C, mk, day) {
   crimesDaily(sim, C);
   // takings: runners keep a third of what they sell, the Family 15% until you are a boss
   const gross = mk.gross, cuts = Object.entries(mk.byDealer).reduce((t, [id, g]) => { const d = C.dealers[id] || { cut: 0.3 }, share = Math.round(g * (d.cut ?? 0.3)); const r = npcAlive(sim, +id); if (r) r.money += share; return t + share; }, 0);
-  const tribute = C.rank < 4 ? Math.round(gross * 0.15) : 0, sold = mk.units;
+  const tribute = p.mob ? 0 : C.rank < 4 || p.gang ? Math.round(gross * (p.gang ? 0.2 : 0.15)) : 0, sold = mk.units;
   C.rev += gross; p.money += gross - cuts - tribute; sim.mafia.cash = (sim.mafia.cash || 0) + tribute; if (tribute) C.stand.fam = clamp(C.stand.fam + 0.3, -100, 100);
   C.stand.town = clamp(C.stand.town - sold * 0.04, -100, 100); C.stand.fam = C.stand.fam * 0.995; C.stand.police = C.stand.police * 0.99;
   C.heat = Math.max(0, C.heat + sold * 0.7 + C.crew.length * 0.3 - (sold ? 1.2 : 3.5));
@@ -2892,9 +3260,10 @@ function playerDaily(sim, C, mk, day) {
   // the risks: a raid when the heat is high, and an early death
   if (C.heat > 45 && !p.arrested && rng.chance((C.heat - 40) / 450) && !sim.chase) startChase(sim, 'raid');
   const protect = clamp(C.crew.length * 0.08 + Math.max(0, C.stand.fam) / 400, 0, 0.5), risk = DEATH[C.rank] * (1 - protect) * Math.exp(-((p.fit ?? 50) - 50) / 100) * (C.hostile ? 1.5 : 1);
-  if (rng.chance(risk)) {
-    p.dead = true; sim.succession = { t: sim.t }; chron(sim, `${p.name} is shot dead in a car park.`);
-    sim.alerts.push({ kind: 'succession', title: 'A life ends', text: `${p.name} has been shot. Nobody saw anything.` });
+  if (rng.chance(risk * (p.gang ? 0.75 : p.mob ? 0.6 : 1)) && !sim.encounter && !p.arrested) {
+    const side = C.hostile && !p.mob ? 'fam' : 'rival', foes = sideMembers(sim, side).filter(n => !n.arrested).slice(0, 2 + (C.rank >= 4 ? 1 : 0));
+    if (foes.length) startEncounter(sim, { kind: 'ambush', title: 'Ambush', text: 'A car slows beside you and the window comes down.', enemyIds: foes.map(n => n.id), allyIds: sideMembers(sim, 'player').slice(0, 1).map(n => n.id), civilians: 2, zone: null });
+    else { p.dead = true; sim.succession = { t: sim.t }; chron(sim, `${p.name} is shot dead in a car park.`); sim.alerts.push({ kind: 'succession', title: 'A life ends', text: `${p.name} has been shot. Nobody saw anything.` }); }
   }
 }
 
@@ -2908,9 +3277,9 @@ function startChase(sim, kind) {
 function underTick(sim) { if (sim.chase && sim.t >= sim.chase.until) chaseAction(sim, 'surrender', true); }
 function bust(sim, why, heavy, charge = 'drugs') {
   const p = sim.player, C = p.crime, off = sim.byId[sim.chase ? sim.chase.off : -1] || sim.npcs.find(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police');
-  const stock = C.stock; C.stock = 0; C.heat = 15; sim.chase = null;
+  const stock = C.stock; C.stock = 0; C.heat = 15; sim.chase = null; const armed = !!p.gun; p.gun = null;
   p.arrested = sim.t + 180; p.in = sim.world.bldgs.find(b => b.kind === 'police').id; p.path = []; p.st = 'doing'; p.act = 'held'; p.plan = []; p.pi = 0; p.until = p.arrested; p.money = Math.max(0, p.money - 60 - stock);
-  sim.stats.arrests++; const k = fileCase(sim, { kind: 'criminal', title: `State v. ${p.name.split(' ').slice(1).join(' ') || p.name} (${charge === 'drugs' ? (heavy ? 'trafficking' : 'possession') : charge})`, charge, rank: C.rank, def: p.id, ev: 0.95, truth: true, place: p.in });
+  sim.stats.arrests++; const k = fileCase(sim, { kind: 'criminal', title: `State v. ${p.name.split(' ').slice(1).join(' ') || p.name} (${charge === 'drugs' ? (heavy ? 'trafficking' : 'possession') : charge})`, charge, rank: C.rank, def: p.id, ev: 0.95, truth: true, place: p.in, armed });
   log(sim, 'arrest', `${p.name} was arrested ${why}.`, [p.id], true);
   sim.alerts.push({ kind: 'arrest', text: `You are arrested ${why}. Hearing: see the City tab. You could switch to someone else in the family while you wait.` });
   return k;
@@ -2923,6 +3292,11 @@ function chaseAction(sim, what, auto) {
     if (sim.rng.chance(odds)) { sim.chase = null; C.heat += 8; C.stock = Math.floor(C.stock * 0.5); log(sim, 'chase', 'You vault a fence, drop half the stock and lose them in the alleys.', [p.id], true); return { ok: true, text: `You got away (${Math.round(odds * 100)}% chance). Half the stock is gone and the heat is up.` }; }
     bust(sim, 'after a chase', true); return { ok: true, text: 'They were faster. You are in cuffs, and winded.' };
   }
+  if (what === 'fight') {
+    if (!p.gun || p.gun.ammo <= 0) return { ok: false, text: 'You have nothing to fight with.' };
+    const cops = sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested && o.alive !== false).slice(0, 2); sim.chase = null;
+    startEncounter(sim, { kind: 'cops', title: 'Shots at the police', text: 'You pull the gun. There is no taking that back.', enemyIds: [], cops: { at: 0.6, n: 2 }, zone: null, civilians: 2 }); return { ok: true, text: 'You pull the gun.' };
+  }
   if (what === 'surrender') { bust(sim, auto ? 'after dithering' : 'on the spot', false); return { ok: true, text: 'You put your hands up. Possession, probably.' }; }
   return { ok: false, text: 'Unknown action.' };
 }
@@ -2932,9 +3306,9 @@ function crimeAction(sim, what, id, n) {
   const p = sim.player, U = sim.under, C = p.crime, say = (text, ok = true) => ({ ok, text });
   if (!U) return say('There is nothing going on in this town. Yet.', false);
   if (JOB_KINDS.has(what)) return crimeJob(sim, what, id, n);
-  if (what === 'run' || what === 'surrender') return chaseAction(sim, what);
+  if (what === 'run' || what === 'surrender' || what === 'fight') return chaseAction(sim, what);
   if (p.age < 16) return say('You are a child.', false);
-  if (what === 'start') { if (C) return say('You are in already.', false); if (p.arrested) return say('Not from a cell.', false); p.crime = { rank: 1, stock: 0, rev: 0, heat: 0, crew: [], dealers: {}, stand: { fam: 0, rival: 0, police: 0, town: 0 }, sup: { fixer: 0, smuggler: 0, chemist: 0 }, loans: [], den: false, bribe: 0, sting: null, job: null, lab: 0, q: 1, hostile: false }; return say('A man outside the gym says there is money in carrying things. You nod. You are a runner now.'); }
+  if (what === 'start') { if (C) return say('You are in already.', false); if (p.arrested) return say('Not from a cell.', false); p.crime = { rank: 1, stock: 0, rev: 0, heat: 0, crew: [], dealers: {}, stand: { fam: 0, rival: 0, police: 0, town: 0 }, sup: { fixer: 0, smuggler: 0, chemist: 0 }, ships: [], loans: [], den: false, bribe: 0, sting: null, job: null, lab: 0, q: 1, hostile: false }; return say('A man outside the gym says there is money in carrying things. You nod. You are a runner now.'); }
   if (!C) return say('You are not in the trade.', false);
   if (p.arrested) return say('Not from a cell.', false);
   if (what === 'buy') {
@@ -2987,7 +3361,8 @@ function crimeAction(sim, what, id, n) {
 
 
 
-const JOB_KINDS = new Set(['pickpocket', 'burgle', 'scam', 'heist', 'collect', 'loan', 'den', 'hit', 'declinehit', 'bribe', 'meet', 'assign', 'pay', 'push', 'sample', 'train', 'contacts', 'escape', 'meetbuyer', 'declinebuyer']);
+
+const JOB_KINDS = new Set(['pickpocket', 'burgle', 'scam', 'heist', 'collect', 'loan', 'den', 'hit', 'declinehit', 'bribe', 'meet', 'assign', 'pay', 'push', 'sample', 'train', 'contacts', 'escape', 'meetbuyer', 'declinebuyer', 'raid']);
 const BRIBE_COP = 300, BRIBE_JUDGE = 800, MEET_FEE = 80, PUSH_COST = 200, DEN_COST = 1500, SCAM_COST = 100;
 const lawful = n => n.job && SAFE.has(n.job.role);
 const out = (ok, text) => ({ ok, text });
@@ -3015,6 +3390,12 @@ function crimeJob(sim, what, id, n) {
   if (what === 'bribe' && id === 'judge') { return bribeJudge(sim, p, n); }
   if (!C && what !== 'sample') return out(false, 'You are not in the trade.');
   if (p.age < 16) return out(false, 'You are a child.');
+  if (what === 'raid') {
+    const z = id; if (!U.turf[z]) return out(false, 'Raid where?'); if (!p.gun || p.gun.ammo < 6) return out(false, 'You need a gun and some ammunition.'); if (sim.encounter) return out(false, 'Not now.');
+    const owner = U.turf[z].owner, foes = owner && owner !== 'player' ? sideMembers(sim, owner).filter(n => !n.arrested).slice(0, 3) : sideMembers(sim, 'rival').filter(n => !n.arrested).slice(0, 2);
+    if (!foes.length) return out(false, 'Nobody there to raid.'); C.heat += 6;
+    startEncounter(sim, { kind: 'raid', title: `Raid on ${ZONES[z].name}`, text: `You hit their place in ${ZONES[z].name}.`, enemyIds: foes.map(n => n.id), zone: z, civilians: 2, loot: rng.int(6, 16) }); return out(true, 'You go in.');
+  }
   if (what === 'pickpocket') {
     if (p.in != null) return out(false, 'Be outside, in a crowd.');
     const t = sim.npcs.filter(m => m !== p && !m.arrested && m.in == null && Math.hypot(m.x - p.x, m.y - p.y) < 6 && m.money > 15 && !lawful(m))[0]; if (!t) return out(false, 'Nobody worth lifting is close.');
@@ -3290,7 +3671,7 @@ function skipTime(sim, days) {
   days = Math.max(1, Math.min(3650 * 3, Math.round(days)));
   const p = sim.player, c0 = (sim.chronicle || []).length, s0 = { ...sim.stats }, pop0 = sim.npcs.length, p0 = { money: p.money, age: p.age };
   const hr = myHearing(sim, days * DAY); if (hr) return { ok: false, text: `You have a hearing on ${whenText(hr.t)}. Attend it first.` };
-  let day = dayOf(sim.t), done = 0;
+  let day = dayOf(sim.t), done = 0; sim.skipping = true;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
     bizRoll(sim, true);
@@ -3300,6 +3681,7 @@ function skipTime(sim, days) {
     pl.money = Math.max(-1000, pl.money);
     landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); policeTick(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); underDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
+  sim.skipping = false;
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;
   for (const n of sim.npcs) {
@@ -3590,7 +3972,7 @@ function seedSecrets(sim) {
 
 // ---------------- time step ----------------
 function tick(sim) {
-  if (sim.player.dead) return;                       // the player has died: time waits for the choice of an heir
+  if (sim.player.dead || sim.encounter) return;      // the player has died (time waits for an heir), or is in a fight
   sim.t++;
   const h = hourOf(sim.t), m = sim.t % 60;
   for (const n of sim.npcs) {
@@ -5542,7 +5924,102 @@ class Studio {
   }
 }
 
+// ---- arena_view.js ----
+// The arena on screen: a modal with a canvas, a keyboard-and-pointer (or touch) control scheme, and flat top-down drawing.
+// When the fight ends it sends the result back as one command, so a saved game replays the same outcome.
+
+
+const INK = '#2a1a21';
+class ArenaView {
+  constructor(game) {
+    this.g = game; this.A = null; this.open_ = false; this.keys = new Set(); this.aim = null; this.firing = false; this.last = 0; this.endAt = 0;
+    const el = this.el = document.createElement('div'); el.id = 'arena'; el.className = 'hidden'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Gunfight');
+    el.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(20,12,24,.86);display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box';
+    el.innerHTML = `<div class="plate" style="max-width:min(98vw,880px);width:100%;padding:10px 12px;background:var(--paper,#fcf3df);border:3px solid ${INK};border-radius:10px;box-sizing:border-box">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b id="ar-title" style="font-size:18px"></b><span id="ar-hud" style="font-size:13px;font-weight:700"></span></div>
+      <div id="ar-text" style="font-size:13px;margin:2px 0 6px"></div>
+      <canvas id="ar-cv" width="${AW}" height="${AH}" style="width:100%;height:auto;max-height:62vh;aspect-ratio:${AW}/${AH};background:#6b6f7a;border:3px solid ${INK};border-radius:6px;touch-action:none;display:block;image-rendering:auto"></canvas>
+      <div id="ar-pad" style="display:none;gap:6px;margin-top:6px;justify-content:space-between"><div style="display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,44px);gap:4px"><span></span><button class="btn" data-k="w" aria-label="Up">▲</button><span></span><button class="btn" data-k="a" aria-label="Left">◀</button><button class="btn" data-k="s" aria-label="Down">▼</button><button class="btn" data-k="d" aria-label="Right">▶</button></div><div style="display:flex;gap:6px;align-items:stretch"><button class="btn dim" data-k="r" style="min-width:64px">Reload</button><button class="btn" data-k="fire" style="min-width:90px">FIRE</button></div></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="ar-auto">Leave it to chance</button><button class="btn dim" id="ar-flee">Run for it</button><small id="ar-help" style="flex:1;min-width:200px">Move: W A S D or arrows. Aim: mouse. Fire: click or Space. Reload: R. Reach the left or right edge to run.</small></div></div>`;
+    document.body.appendChild(el);
+    this.cv = el.querySelector('#ar-cv'); this.ctx = this.cv.getContext('2d');
+    const pt = e => { const r = this.cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * AW, (e.clientY - r.top) / r.height * AH]; };
+    this.cv.addEventListener('pointermove', e => { this.aim = pt(e); });
+    this.cv.addEventListener('pointerdown', e => { this.aim = pt(e); this.firing = true; this.cv.setPointerCapture && this.cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+    const up = () => { this.firing = false; }; this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up);
+    el.querySelector('#ar-auto').addEventListener('click', () => this.finish('auto')); el.querySelector('#ar-flee').addEventListener('click', () => this.finish('flee'));
+    for (const b of el.querySelectorAll('[data-k]')) { const k = b.dataset.k, on = e => { this.keys.add(k); e.preventDefault(); }, off = () => this.keys.delete(k); b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); }
+    window.addEventListener('keydown', e => { if (!this.open_) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'r'].includes(k)) { this.keys.add(k === ' ' ? 'fire' : k.replace('arrow', '')); e.preventDefault(); } });
+    window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); this.keys.delete(k === ' ' ? 'fire' : k.replace('arrow', '')); });
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) { el.querySelector('#ar-pad').style.display = 'flex'; el.querySelector('#ar-help').textContent = 'Use the pad to move. Tap the field to aim and shoot. Reach a side edge to run.'; }
+  }
+  get isOpen() { return this.open_; }
+  open(enc) {
+    const sim = this.g.sim, spec = arenaSpec(sim, enc); this.enc = enc; this.spec = spec;
+    this.A = makeArena(spec.seed, spec); this.open_ = true; this.over = false; this.keys.clear(); this.firing = false; this.aim = null; this.last = performance.now();
+    this.el.classList.remove('hidden'); this.el.querySelector('#ar-title').textContent = enc.title; this.el.querySelector('#ar-text').textContent = enc.text;
+    const armed = !!spec.player.gun; this.el.querySelector('#ar-help').style.opacity = armed ? 1 : .6;
+    if (!armed) { this.el.querySelector('#ar-text').textContent = enc.text + ' You have no gun: you can only run or take your chances.'; }
+    this.g.setSpeed && this.g.setSpeed(0); requestAnimationFrame(t => this.loop(t));
+  }
+  close() { this.open_ = false; this.A = null; this.el.classList.add('hidden'); }
+  finish(mode) {
+    if (!this.open_) return; const A = this.A, res = A && A.over ? A.over.result : null; this.close();
+    const r = this.g.exec({ k: 'fight', mode: mode === 'play' ? 'play' : mode, result: mode === 'play' ? res : undefined });
+    if (r && r.text) this.g.ui.toast(r.text, 7000); this.g.ui.renderNeeds && this.g.ui.renderNeeds(true); this.g.ui.update(true);
+  }
+  loop(now) {
+    if (!this.open_) return; const A = this.A, dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    const K = this.keys, input = { mx: (K.has('d') || K.has('right') ? 1 : 0) - (K.has('a') || K.has('left') ? 1 : 0), my: (K.has('s') || K.has('down') ? 1 : 0) - (K.has('w') || K.has('up') ? 1 : 0), fire: this.firing || K.has('fire'), reload: K.has('r') };
+    if (this.aim) { input.ax = this.aim[0]; input.ay = this.aim[1]; }
+    if (this.spec.player.gun === null) input.fire = false;
+    stepArena(A, input, dt); this.draw(); this.hud();
+    if (A.over && !this.over) { this.over = true; this.endAt = now + 1600; const o = A.over.outcome; this.banner = o === 'won' ? 'Clear.' : o === 'down' ? 'You are down.' : 'You got out.'; }
+    if (this.over && now >= this.endAt) { this.finish('play'); return; }
+    requestAnimationFrame(t => this.loop(t));
+  }
+  hud() {
+    const A = this.A, P = A.player, g = P.gun, foes = A.units.filter(u => !u.dead && (u.team === 'e' || u.team === 'cop')).length;
+    this.el.querySelector('#ar-hud').textContent = `HP ${Math.max(0, Math.round(P.hp))}  ·  ${g ? WEAPONS[g.kind].name + ' ' + g.clip + '/' + Math.max(0, g.reserve - g.clip) + (g.rl > 0 ? ' reloading' : '') : 'unarmed'}  ·  ${foes} left${A.stats.civHit ? '  ·  bystanders hit ' + A.stats.civHit : ''}`;
+  }
+  draw() {
+    const A = this.A, c = this.ctx; c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.fillStyle = '#6b6f7a'; c.fillRect(0, 0, AW, AH);
+    c.fillStyle = '#7d818d'; c.fillRect(0, 138, AW, 150); c.strokeStyle = '#f6c91c'; c.setLineDash([14, 12]); c.lineWidth = 2; c.beginPath(); c.moveTo(0, 213); c.lineTo(AW, 213); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#9a8e84'; c.fillRect(0, 130, AW, 8); c.fillRect(0, 288, AW, 8);
+    for (const w of A.walls) {
+      if (w.k === 'building') { c.fillStyle = 'rgba(30,20,40,.28)'; c.fillRect(w.x + 5, w.y + 6, w.w, w.h); c.fillStyle = ['#c8905a', '#b86a5a', '#8a9ab8', '#c8b070'][(w.x + w.y) % 4 | 0]; c.fillRect(w.x, w.y, w.w, w.h); c.strokeStyle = INK; c.lineWidth = 3; c.strokeRect(w.x, w.y, w.w, w.h); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(w.x + 8, w.y + 8, w.w - 16, w.h - 16); c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1; for (let x = w.x + 20; x < w.x + w.w - 10; x += 26) { c.beginPath(); c.moveTo(x, w.y + 8); c.lineTo(x, w.y + w.h - 8); c.stroke(); } }
+      else if (w.k === 'car') { c.fillStyle = 'rgba(30,20,40,.3)'; c.fillRect(w.x + 3, w.y + 4, w.w, w.h); c.fillStyle = ['#d9402a', '#3a78c8', '#f6c91c', '#3fa59a'][w.c % 4]; c.fillRect(w.x, w.y, w.w, w.h); c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(w.x, w.y, w.w, w.h); c.fillStyle = '#a8d8f0'; if (w.w > w.h) c.fillRect(w.x + w.w * 0.3, w.y + 3, w.w * 0.4, w.h - 6); else c.fillRect(w.x + 3, w.y + w.h * 0.3, w.w - 6, w.h * 0.4); }
+      else { c.fillStyle = '#a8763a'; c.fillRect(w.x, w.y, w.w, w.h); c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(w.x, w.y, w.w, w.h); c.beginPath(); c.moveTo(w.x, w.y); c.lineTo(w.x + w.w, w.y + w.h); c.moveTo(w.x + w.w, w.y); c.lineTo(w.x, w.y + w.h); c.stroke(); }
+    }
+    for (const f of A.fx) if (f.k === 'blood') { c.fillStyle = `rgba(140,20,30,${Math.min(0.7, f.t / 4)})`; c.beginPath(); c.arc(f.x, f.y, 4.5, 0, 7); c.fill(); } else { c.fillStyle = '#ffe8a0'; c.fillRect(f.x - 1.5, f.y - 1.5, 3, 3); }
+    const order = A.units.slice().sort((a, b) => (a.dead ? 0 : 1) - (b.dead ? 0 : 1) || a.y - b.y);
+    for (const u of order) this.unit(c, u, A);
+    c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 1.5; for (const b of A.bullets) { c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - b.vx * 0.02, b.y - b.vy * 0.02); c.strokeStyle = b.team === 'p' ? '#fff3a0' : '#ffb0a0'; c.lineWidth = 2; c.stroke(); }
+    if (this.aim && !A.over && A.player.gun) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(this.aim[0], this.aim[1], 7, 0, 7); c.moveTo(this.aim[0] - 11, this.aim[1]); c.lineTo(this.aim[0] + 11, this.aim[1]); c.moveTo(this.aim[0], this.aim[1] - 11); c.lineTo(this.aim[0], this.aim[1] + 11); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(0, 0, 6, AH); c.fillRect(AW - 6, 0, 6, AH);                           // the way out
+    if (A.msgs.length) { c.font = '700 14px Trebuchet MS, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 4; const m = A.msgs[A.msgs.length - 1]; c.strokeText(m, AW / 2, 22); c.fillText(m, AW / 2, 22); }
+    if (this.over) { c.font = '800 34px Trebuchet MS, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#f6c91c'; c.strokeStyle = INK; c.lineWidth = 6; c.strokeText(this.banner, AW / 2, AH / 2); c.fillText(this.banner, AW / 2, AH / 2); }
+    c.restore();
+  }
+  unit(c, u, A) {
+    const L = u.look || { skin: '#e8b88f', hair: '#2a1a21', jacket: '#888' };
+    if (u.dead) { c.fillStyle = 'rgba(30,20,40,.4)'; c.beginPath(); c.ellipse(u.x, u.y + 2, 10, 5, 0, 0, 7); c.fill(); c.fillStyle = L.jacket; c.globalAlpha = 0.55; c.beginPath(); c.arc(u.x, u.y, 6.5, 0, 7); c.fill(); c.globalAlpha = 1; c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); return; }
+    c.fillStyle = 'rgba(30,20,40,.35)'; c.beginPath(); c.ellipse(u.x + 2, u.y + 3, 8, 4.5, 0, 0, 7); c.fill();
+    const ring = u.team === 'p' ? (u === A.player ? '#f6c91c' : '#3fa59a') : u.team === 'e' ? '#d9402a' : u.team === 'cop' ? '#3a78c8' : null;
+    if (ring) { c.strokeStyle = ring; c.lineWidth = 2; c.beginPath(); c.arc(u.x, u.y, 10, 0, 7); c.stroke(); }
+    if (u.gun) { c.save(); c.translate(u.x, u.y); c.rotate(u.ang); c.fillStyle = '#3a3f52'; c.strokeStyle = INK; c.lineWidth = 1.5; const len = u.gun.kind === 'pistol' ? 9 : 13; c.fillRect(4, -1.8, len, 3.6); c.strokeRect(4, -1.8, len, 3.6); if (u.flash > 0) { c.fillStyle = '#fff3a0'; c.beginPath(); c.arc(4 + len + 3, 0, 4.5, 0, 7); c.fill(); } c.restore(); }
+    c.fillStyle = u.hit > 0 ? '#fff' : L.jacket; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(u.x, u.y, 6.6, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = L.skin; c.beginPath(); c.arc(u.x + Math.cos(u.ang) * 1.5, u.y + Math.sin(u.ang) * 1.5 - 1.5, 3.8, 0, 7); c.fill(); c.stroke(); c.fillStyle = L.hair; c.beginPath(); c.arc(u.x - Math.cos(u.ang) * 0.5, u.y - Math.sin(u.ang) * 0.5 - 2.4, 3.2, Math.PI, 0); c.fill();
+    if (u.team !== 'civ' && u.hp < u.maxhp) { c.fillStyle = '#2b3042'; c.fillRect(u.x - 8, u.y - 15, 16, 3); c.fillStyle = u.team === 'p' ? '#3fa59a' : '#d9402a'; c.fillRect(u.x - 8, u.y - 15, 16 * Math.max(0, u.hp / u.maxhp), 3); }
+  }
+}
+
 // ---- ui.js ----
+
+
+
+
 
 
 
@@ -5606,8 +6083,11 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew]'); if (!t) return;
       const d = t.dataset;
+      if (d.ship) { const [route, esc] = d.ship.split(':'), r = this.g.exec({ k: 'ship', route, escort: esc === '1' }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.gun) { const [what, id] = d.gun.split(':'), r = this.g.exec({ k: 'gun', what, id }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.crew) { const [what, id] = d.crew.split(':'), r = this.g.exec({ k: 'crew', what, id }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.net) { this.netMode = d.net === 'graph'; this.person = null; this.renderPanel(); return; }
       if (d.crime) { const [what, id, cid] = d.crime.split(':'), r = this.g.exec({ k: 'crime', what, id: what === 'bribe' && id === 'judge' ? 'judge' : id, n: what === 'bribe' && id === 'judge' ? +cid : d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.rescue !== undefined) { const r = this.g.exec({ k: 'rescue', id: +d.rescue }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -5663,6 +6143,8 @@ class UI {
   // ----- per-frame update (cheap; rebuilds only on change) -----
   update(force) {
     const sim = this.sim, p = sim.player, t = sim.t;
+    if (!this.arenaView) this.arenaView = new ArenaView(this.g);
+    if (sim.encounter && !this.arenaView.isOpen) this.arenaView.open(sim.encounter);
     this.$('dt').textContent = `${fmtDate(t)} ${fmtTime(t)}`;
     const h = hourOf(t); this.$('sun').classList.toggle('moon', h < 6 || h >= 19.5);
     document.querySelectorAll('.speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === this.g.speed));
@@ -6029,17 +6511,21 @@ class UI {
     const ch = sim.chase, bt = (w, l, extra = '', dis = false, id = '') => `<button class="btn dim" data-crime="${w}${id !== '' ? ':' + id : ''}" ${extra} ${dis ? 'disabled' : ''}>${l}</button>`, next = RANK_AT[Math.min(5, C.rank + 1)];
     const nm2 = id => { const n = sim.byId[id]; return n ? esc(n.name) : 'someone'; }, zn = z => esc((ZONES[z] || { name: z }).name), FAC = { fam: 'the Family', rival: 'the rival mob', player: 'you' };
     let h = `<div class="sec">The trade: ${RANKS[C.rank]}</div>`;
-    if (ch) h += `<div class="lead"><p><b>The police are on you</b> <small>choose now</small></p><div class="btns"><button class="btn" data-crime="run">Run</button><button class="btn dim" data-crime="surrender">Surrender</button></div></div>`;
+    if (ch) h += `<div class="lead"><p><b>The police are on you</b> <small>choose now</small></p><div class="btns"><button class="btn" data-crime="run">Run</button><button class="btn dim" data-crime="surrender">Surrender</button>${p.gun && p.gun.ammo > 0 ? '<button class="btn dim" data-crime="fight">Draw</button>' : ''}</div></div>`;
     if (C.sting && sim.t >= C.sting.t && sim.t <= C.sting.until) h += `<div class="lead"><p><b>A new buyer</b> <small>30 units, cash, at the gym</small></p><div class="btns"><button class="btn" data-crime="meetbuyer">Meet him</button><button class="btn dim" data-crime="declinebuyer">Walk away</button></div><p class="hint">He could be a trap.</p></div>`;
     if (U.contract) { const t = sim.byId[U.contract.target]; h += `<div class="lead"><p><b>A job from the Family</b> <small>${t ? esc(t.name) : 'someone'}, $${U.contract.pay}</small></p><div class="btns"><button class="btn" data-crime="hit">Do it</button><button class="btn dim" data-crime="declinehit">Say no</button></div><p class="hint">It is a killing. Odds depend on your fitness and heat.</p></div>`; }
     h += `<div class="kv"><span>Stock</span><b>${C.stock} units</b></div><div class="kv"><span>Street price (quality ${C.q || 1})</span><b>$${streetPrice(sim, C)}</b></div><div class="kv"><span>Share of the market</span><b>${Math.round(shareOf(sim, C) * 100)}%</b></div><div class="kv"><span>Heat</span><b>${Math.round(C.heat)}${C.heat > 45 ? ' (raids likely)' : ''}${C.bribe > sim.t ? ' · cop paid' : ''}</b></div><div class="kv"><span>Earned</span><b>$${Math.round(C.rev)}${C.rank < 5 ? ' of $' + next : ''}</b></div>`;
     h += this.meter('The Family', C.stand.fam, '#7a4ad0', -100, 100) + this.meter('Police (bought)', C.stand.police, '#3a78c8', -100, 100) + this.meter('The town', C.stand.town, '#3fa59a', -100, 100);
     h += '<div class="btns">' + bt('buy', `Buy 10 ($${Math.round(DRUG_COST * (1 - C.sup.fixer / 250) * 10)})`, 'data-n="10"') + bt('sell', 'Sell on the street') + bt('cook', 'Cook at home', '', !C.lab) + '</div>';
     h += '<div class="btns">' + bt('lab', C.lab >= 3 ? 'Lab: best' : C.lab ? `Upgrade lab ($${LAB_COST[C.lab + 1]})` : `Build a lab ($${LAB_COST[1]})`, '', C.rank < 2 || C.lab >= 3) + bt('smuggle', `Smuggle run ($${SMUGGLE_COST})`, '', C.rank < 2 || !!C.job) + bt('hire', `Hire a runner ($${HIRE_COST})`, '', C.rank < 2) + bt('launder', `Launder ($${LAUNDER_COST})`) + bt('quit', 'Walk away', '', C.rank >= 4) + '</div>';
+    const gn = p.gun, WS = Object.entries(WEAPONS);
+    h += `<div class="sec">Armoury</div><div class="kv"><span>You carry</span><b>${gn ? WEAPONS[gn.kind].name + ', ' + gn.ammo + ' rounds' : 'nothing'}</b></div><div class="btns">` + WS.map(([k, w]) => `<button class="btn dim" data-gun="buy:${k}" ${(gn && gn.kind === k) || C.sup.fixer < w.need ? 'disabled' : ''}>${w.name} $${Math.round(w.price * (1 - C.sup.fixer / 300) * (p.gang ? 0.85 : 1))}${C.sup.fixer < w.need ? ' (fixer ' + w.need + ')' : ''}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo +${AMMO_PACK} $${AMMO_COST}</button></div><p class="hint">Carrying a gun when you are caught adds days to a sentence. Gunfights happen in the streets, and you can play them or leave them to chance.</p>`;
+    h += '<div class="sec">Shipments</div>' + (C.ships && C.ships.length ? C.ships.map(s => `<div class="ev">${ROUTES[s.route].name}: ${s.units} units, in ${Math.max(0, Math.ceil((s.eta - sim.t) / 1440))} days${s.esc ? ', escorted' : ''}</div>`).join('') : '') + '<div class="btns">' + Object.entries(ROUTES).map(([k, R]) => `<button class="btn dim" data-ship="${k}:0" ${C.rank < R.rank || (C.ships || []).length >= 2 ? 'disabled' : ''} title="customs ${Math.round(customsOdds(sim, C, R) * 100)}%, hijack ${Math.round(hijackOdds(sim, C, R, 0) * 100)}%">${R.name} $${R.cost}</button>`).join('') + '</div><div class="btns">' + Object.entries(ROUTES).map(([k, R]) => `<button class="btn dim" data-ship="${k}:1" ${C.rank < R.rank || (C.ships || []).length >= 2 || !C.crew.length ? 'disabled' : ''}>+ escort $${R.cost + ESCORT_FEE}</button>`).join('') + `</div><p class="hint">Customs looks for it and rivals hijack it. A paid cop, a good smuggler and an escort all help. Scarcity pushes the street price up.</p>`;
+    h += '<div class="sec">Belonging</div>' + (p.mob ? `<p class="hint">You are in the Family. No tribute, and they can ask you anything.</p>` : p.gang ? `<p class="hint">You run with ${esc(U.gangs[p.gang - 1].name)}.</p>` : '') + '<div class="btns">' + (!p.gang && !p.mob ? U.gangs.map((g, i) => `<button class="btn dim" data-crew="joingang:${i + 1}">Join ${esc(g.name)}</button>`).join('') : '') + (!p.mob && C.rank >= 3 && C.stand.fam >= 40 ? '<button class="btn" data-crew="joinfamily">Join the Family</button>' : '') + (p.gang || p.mob ? '<button class="btn dim" data-crew="leave">Leave (it costs)</button>' : '') + '</div>';
     h += '<div class="sec">Your contacts</div>' + [['fixer', 'The fixer', 'cheaper stock, bigger loads'], ['smuggler', 'The smuggler', 'safer runs'], ['chemist', 'The chemist', 'better product from a full lab']].map(([k, l, d]) => `<div class="row" style="cursor:default"><span><b>${l}</b><small>${d} · ${Math.round(C.sup[k])}/100</small></span><span class="r">${bt('meet', 'Meet $' + MEET_FEE, '', false, k)}</span></div>`).join('');
     const dl = C.crew.map(id => sim.byId[id]).filter(Boolean);
     if (dl.length) h += '<div class="sec">Your people</div>' + dl.map(n => { const d = C.dealers[n.id] || { zone: '', loyalty: 50, cut: 0.3 }; return `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${zn(d.zone)} · loyalty ${Math.round(d.loyalty)} · keeps ${Math.round(d.cut * 100)}%</small></span><span class="r">${bt('assign', 'Move', '', false, n.id)}${bt('pay', 'Raise', '', false, n.id)}</span></div>`; }).join('');
-    h += '<div class="sec">Districts</div>' + Object.entries(U.turf).map(([z, T]) => `<div class="row" style="cursor:default"><span><b>${zn(z)}</b><small>${T.owner ? 'held by ' + FAC[T.owner] : 'contested'} · you ${Math.round(T.inf.player)} · Family ${Math.round(T.inf.fam)} · rival ${Math.round(T.inf.rival)}</small></span><span class="r">${bt('push', 'Push $' + PUSH_COST, '', C.rank < 2, z)}</span></div>`).join('');
+    h += '<div class="sec">Districts</div>' + Object.entries(U.turf).map(([z, T]) => `<div class="row" style="cursor:default"><span><b>${zn(z)}</b><small>${T.owner ? 'held by ' + FAC[T.owner] : 'contested'} · you ${Math.round(T.inf.player)} · Family ${Math.round(T.inf.fam)} · rival ${Math.round(T.inf.rival)}</small></span><span class="r">${bt('push', 'Push $' + PUSH_COST, '', C.rank < 2, z)}${bt('raid', 'Raid', '', !(p.gun && p.gun.ammo >= 6), z)}</span></div>`).join('');
     const mine = Object.values(U.cust || {}).filter(c => c.sup === 'player').sort((a, b) => b.loyalty - a.loyalty);
     h += `<div class="sec">Your customers (${mine.length} of ${Object.keys(U.cust || {}).length})</div>` + (mine.length ? mine.slice(0, 8).map(c => `<button class="row" data-person="${c.id}"><span><b>${nm2(c.id)}</b><small>needs ${Math.round(c.addict)} · loyalty ${Math.round(c.loyalty)} · wants quality ${c.taste}</small></span></button>`).join('') : '<p class="hint">None yet. Open a person card, More, Offer a sample. Happy customers tell their friends.</p>');
     h += '<div class="sec">Other work</div><div class="btns">' + bt('pickpocket', 'Pick a pocket') + bt('burgle', 'Burgle a house') + bt('scam', `Run a scam ($${SCAM_COST})`) + bt('heist', 'Plan a heist', '', C.rank < 3 || C.crew.length < 2) + bt('collect', 'Collect from shops') + bt('den', C.den ? 'Den: running' : `Open a den ($${DEN_COST})`, '', C.rank < 3 || C.den) + bt('bribe', `Pay off a cop ($${BRIBE_COP})`, '', false, 'cop') + '</div>';
@@ -6120,6 +6606,8 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -6155,7 +6643,7 @@ class Game {
   }
   undoEdit() { if (!this.edits.length) return 'Nothing to undo.'; this.edits.pop(); this.applyConfig(this.config()); return 'Undid the last edit.'; }
   boot(seed, cmds = [], upto = null, size = this.size, theme = this.theme) {
-    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.cmds = [];
+    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.sim.manualFights = true; this.cmds = [];
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
@@ -6183,6 +6671,10 @@ class Game {
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'fight': return fightAction(sim, cmd.mode, cmd.result);
+      case 'gun': return gunAction(sim, cmd.what, cmd.id);
+      case 'crew': return crewAction(sim, cmd.what, cmd.id);
+      case 'ship': return shipAction(sim, cmd.route, cmd.escort);
       case 'crime': return crimeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'rescue': return rescueAction(sim, cmd.id);
       case 'mob': return mafiaAction(sim, cmd.what);

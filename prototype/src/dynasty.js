@@ -167,7 +167,7 @@ export function skipTime(sim, days) {
   days = Math.max(1, Math.min(3650 * 3, Math.round(days)));
   const p = sim.player, c0 = (sim.chronicle || []).length, s0 = { ...sim.stats }, pop0 = sim.npcs.length, p0 = { money: p.money, age: p.age };
   const hr = myHearing(sim, days * DAY); if (hr) return { ok: false, text: `You have a hearing on ${whenText(hr.t)}. Attend it first.` };
-  let day = dayOf(sim.t), done = 0;
+  let day = dayOf(sim.t), done = 0; sim.skipping = true;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
     bizRoll(sim, true);
@@ -177,6 +177,7 @@ export function skipTime(sim, days) {
     pl.money = Math.max(-1000, pl.money);
     landlordDaily(sim, day); courtDaily(sim, day); courtResolve(sim); policeTick(sim); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, day); underDaily(sim, day); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
   }
+  sim.skipping = false;
   // wake the town at 7 AM: everyone home, rested, nothing half-done
   sim.t = day * DAY + 7 * 60;
   for (const n of sim.npcs) {
