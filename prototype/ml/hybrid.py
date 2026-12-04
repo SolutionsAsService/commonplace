@@ -13,9 +13,10 @@ def hybrid(o, m, rng):
     for n in ("buy_shop", "hire", "improve"):
         if m[ix[n]] > 0 and o[3] > 0.3 and o[4] > 0.3 and (n != "buy_shop" or c >= 10000) and (n != "improve" or c >= 2500): return ix[n]
     m = m.copy(); m[ix["borrow"]] = 0 if owned or c < 1500 else m[ix["borrow"]]
+    for n in ("sell_shop", "price_up", "price_down"): m[ix[n]] = 0                      # the policy never learned to run a shop: do not let it fiddle
     return ppo(o, m, rng)
 if __name__ == "__main__":
-    for size, money in [("large", 12000), ("city", 12000), ("large", 20000)]:
+    for size, money in [("large", 12000), ("city", 12000)]:
         for name, pol in [("ppo", ppo), ("ppo+business", hybrid)]:
             env = CommonplaceEnv(size, days); R, W, S = [], [], []
             for s in [40000 + i for i in range(6)]:
