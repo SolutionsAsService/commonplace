@@ -88,6 +88,7 @@ export class Renderer {
         if (pet.bubble && pet.bubble.until > sim.t) drawBubble(ctx, v, pet.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
     }
+    if (this.fight && this.fight.active) this.fight.overlay(items, v, mp, ctx, now);
     items.sort((a, b) => a.k - b.k);
     const T3 = performance.now(); const byL = {}; for (const it of items) { const a = performance.now(); it.f(); const d = performance.now() - a; const key = (it.L || '?').split(':')[0] + (it.L && it.L.startsWith('bld:') && d > 4 ? ':' + it.L.slice(4) : ''); byL[key] = (byL[key] || 0) + d; } this.byL = byL; const T4 = performance.now();
     this.lighting(ctx, env, dk, h); const T5 = performance.now();
@@ -97,6 +98,7 @@ export class Renderer {
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
     if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
     if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
+    if (this.fight && this.fight.active) this.fight.banner(ctx, this.cw, this.ch, v, mp);
     this.lastEnv = env;
   }
   playerScreen(alpha) { const p = this.sim.player, w = this.sim.world; const [x, y] = rotPt(this.rot, p.px + (p.x - p.px) * alpha, p.py + (p.y - p.py) * alpha, w.W, w.H); return [(x - y) * 32, (x + y) * 16]; }

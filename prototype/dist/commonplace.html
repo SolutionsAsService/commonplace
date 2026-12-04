@@ -2843,16 +2843,19 @@ const hyp = Math.hypot;
 
 function makeArena(seed, spec) {
   const rng = new RNG(seed), A = { w: AW, h: AH, t: 0, rng, walls: [], units: [], bullets: [], fx: [], msgs: [], ev: [], over: null, stats: { shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civHit: 0 }, nextId: 1, copTimer: spec.cops ? spec.cops.at : null, spec, limit: spec.limit || 100 };
+  const LY = spec.layout; if (LY) { A.w = LY.w; A.h = LY.h; A.walls = LY.walls.map(w => ({ ...w })); A.inWorld = true; }
   // a crossroads: four blocks of buildings, a few cars and crates for cover
   const j = () => rng.int(-10, 10);
+  if (!LY) {
   for (const b of [[18 + j(), 18, 235, 112 + j()], [392 + j(), 18, 232, 108 + j()], [18, 292 + j(), 205, 108], [418 + j(), 290 + j(), 204, 110]]) A.walls.push({ x: b[0], y: b[1], w: b[2], h: b[3], k: 'building' });
   for (let i = 0; i < 3; i++) { const horiz = rng.chance(0.5), x = rng.int(40, AW - 90), y = rng.int(140, 262); A.walls.push({ x, y, w: horiz ? 44 : 22, h: horiz ? 22 : 44, k: 'car', c: i }); }
   for (let i = 0; i < 2; i++) A.walls.push({ x: rng.int(60, AW - 90), y: rng.int(150, 250), w: 24, h: 24, k: 'crate' });
   A.walls = A.walls.filter((w, i) => i < 4 || !A.walls.some((o, j2) => j2 < i && overlap(w, o)));
+  }
   const free = (x, y, rad = UR + 3) => !A.walls.some(w => circleRect(x, y, rad, w)) && !A.units.some(u => hyp(u.x - x, u.y - y) < 22);
-  const place = (xr, yr) => { for (let k = 0; k < 80; k++) { const x = rng.int(xr[0], xr[1]), y = rng.int(yr[0], yr[1]); if (free(x, y)) return [x, y]; } return [rng.int(xr[0], xr[1]), rng.int(yr[0], yr[1])]; };
+  const place = (xr, yr) => { if (LY) { const sx = A.w / AW, sy = A.h / AH, c = LY.spots.filter(([x, y]) => x >= xr[0] * sx && x <= xr[1] * sx && y >= yr[0] * sy && y <= yr[1] * sy && free(x, y)); const pool = c.length ? c : LY.spots.filter(([x, y]) => free(x, y)); if (pool.length) return pool[rng.int(0, pool.length - 1)]; } for (let k = 0; k < 80; k++) { const x = rng.int(xr[0], xr[1]), y = rng.int(yr[0], yr[1]); if (free(x, y)) return [x, y]; } return [rng.int(xr[0], xr[1]), rng.int(yr[0], yr[1])]; };
   const add = (u) => { const o = { id: A.nextId++, r: UR, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, ai: { t: rng.range(0, 1), dir: rng.chance(0.5) ? 1 : -1, seen: 0, retreat: 0 }, ...u }; A.units.push(o); return o; };
-  const p = spec.player, [px, py] = place([AW / 2 - 60, AW / 2 + 60], [AH - 44, AH - 24]);
+  const p = spec.player, [px, py] = LY && LY.player ? LY.player : place([AW / 2 - 60, AW / 2 + 60], [AH - 44, AH - 24]);
   if (spec.spectate) {
     A.player = { id: 0, team: 'obs', x: -200, y: -200, r: 0, hp: 100, maxhp: 100, dead: true, gun: null, ang: 0, ai: {} };
     for (const [side, list, y0, y1] of [['a', spec.sideA || [], AH - 140, AH - 30], ['e', spec.sideB || [], 26, 130]]) for (const e of list) { const [x, y] = place([40, AW - 40], [y0, y1]); add({ team: side, npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: side === 'a' ? -Math.PI / 2 : Math.PI / 2 }); }
@@ -2860,20 +2863,21 @@ function makeArena(seed, spec) {
   A.player = add({ team: 'p', x: px, y: py, hp: p.hp, maxhp: 100, gun: gunOf(p.gun, p.ammo), look: p.look, name: p.name, ang: -Math.PI / 2 });
   for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
   for (const al of spec.allies || []) { const [x, y] = place([AW / 2 - 90, AW / 2 + 90], [AH - 60, AH - 30]); add({ team: 'p', npcId: al.npcId, x, y, hp: 70, maxhp: 70, gun: gunOf('pistol', 999), look: al.look, name: al.name, skill: 0.55, ang: -Math.PI / 2 }); }
-  for (let i = 0; i < (spec.civilians || 0); i++) { const [x, y] = place([30, AW - 30], [140, 270]); add({ team: 'civ', x, y, hp: 30, maxhp: 30, look: { skin: pickc(rng, ['#f1c9a5', '#c68a62', '#8a5a3c', '#fde0c8']), hair: pickc(rng, ['#2a1a21', '#6b4226', '#a8a8b0']), jacket: pickc(rng, ['#3a78c8', '#e8788a', '#3fa59a', '#f6c91c', '#fb9045']) }, name: 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } }); }
+  if (LY && LY.civs) for (const c of LY.civs) add({ team: 'civ', npcId: c.npcId, x: c.x, y: c.y, hp: 30, maxhp: 30, look: c.look, name: c.name || 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } });
+  for (let i = 0; i < (LY ? 0 : (spec.civilians || 0)); i++) { const [x, y] = place([30, AW - 30], [140, 270]); add({ team: 'civ', x, y, hp: 30, maxhp: 30, look: { skin: pickc(rng, ['#f1c9a5', '#c68a62', '#8a5a3c', '#fde0c8']), hair: pickc(rng, ['#2a1a21', '#6b4226', '#a8a8b0']), jacket: pickc(rng, ['#3a78c8', '#e8788a', '#3fa59a', '#f6c91c', '#fb9045']) }, name: 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } }); }
   return A;
 }
 const pickc = (rng, a) => a[Math.floor(rng.next() * a.length)];
 function gunOf(kind, ammo) { const w = WEAPONS[kind]; return w ? { kind, reserve: ammo, clip: Math.min(w.clip, ammo), cd: 0, rl: 0 } : null; }
 function overlap(a, b) { return a.x < b.x + b.w + 6 && a.x + a.w + 6 > b.x && a.y < b.y + b.h + 6 && a.y + a.h + 6 > b.y; }
 function circleRect(x, y, r, w) { const cx = Math.max(w.x, Math.min(x, w.x + w.w)), cy = Math.max(w.y, Math.min(y, w.y + w.h)); return (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r; }
-function pushOut(u, walls) {
+function pushOut(u, walls, A) {
   for (const w of walls) if (circleRect(u.x, u.y, u.r, w)) {
     const cx = Math.max(w.x, Math.min(u.x, w.x + w.w)), cy = Math.max(w.y, Math.min(u.y, w.y + w.h)); let dx = u.x - cx, dy = u.y - cy, d = hyp(dx, dy);
     if (d < 0.001) { dx = u.x - (w.x + w.w / 2); dy = u.y - (w.y + w.h / 2); d = hyp(dx, dy) || 1; }
     u.x += dx / d * (u.r - d + 0.5); u.y += dy / d * (u.r - d + 0.5);
   }
-  u.x = Math.max(u.r, Math.min(AW - u.r, u.x)); u.y = Math.max(u.r, Math.min(AH - u.r, u.y));
+  const W_ = A ? A.w : AW, H_ = A ? A.h : AH; u.x = Math.max(u.r, Math.min(W_ - u.r, u.x)); u.y = Math.max(u.r, Math.min(H_ - u.r, u.y));
 }
 function los(A, x0, y0, x1, y1) { const d = hyp(x1 - x0, y1 - y0), n = Math.ceil(d / 8); for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (A.walls.some(w => x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h)) return false; } return true; }
 const hasLos = los;
@@ -2894,11 +2898,11 @@ function stepArena(A, input, dt) {
   // the player
   if (!P.dead && !A.spec.spectate) {
     let mx = input.mx || 0, my = input.my || 0; const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; }
-    const sp = 78 * (P.slow ? 0.6 : 1); P.vx = mx * sp; P.vy = my * sp; P.x += P.vx * dt; P.y += P.vy * dt; pushOut(P, A.walls);
+    const sp = 78 * (P.slow ? 0.6 : 1); P.vx = mx * sp; P.vy = my * sp; P.x += P.vx * dt; P.y += P.vy * dt; pushOut(P, A.walls, A);
     if (input.ax != null) P.ang = Math.atan2(input.ay - P.y, input.ax - P.x);
     if (input.reload || (P.gun && P.gun.clip <= 0)) { const was = P.gun && P.gun.rl; reload(P); if (P.gun && P.gun.rl > 0 && !(was > 0)) A.ev.push({ k: 'reload' }); }
     if (input.fire && P.gun) { if (!fireGun(A, P, P.x + Math.cos(P.ang) * 100, P.y + Math.sin(P.ang) * 100, 1)) { if (P.gun.clip <= 0) reload(P); } }
-    if (P.x <= P.r + 1 || P.x >= AW - P.r - 1) { A.over = { outcome: 'fled' }; }
+    if (P.x <= P.r + 1 || P.x >= A.w - P.r - 1) { A.over = { outcome: 'fled' }; }
   }
   // the others
   for (const u of A.units) {
@@ -2912,18 +2916,18 @@ function stepArena(A, input, dt) {
     let dx = tgt.x - u.x, dy = tgt.y - u.y; const d = hyp(dx, dy) || 1; dx /= d; dy /= d; let mx = 0, my = 0;
     if (ai.retreat > 0) { mx = -dx; my = -dy; } else if (!seen || d > pref * 1.2) { mx = dx; my = dy; } else if (d < pref * 0.6) { mx = -dx * 0.7; my = -dy * 0.7; } else { mx = -dy * ai.dir; my = dx * ai.dir; }
     if (ai.t <= 0) { ai.dir = rng.chance(0.5) ? 1 : -1; ai.t = rng.range(0.8, 2.2); }
-    const sp = u.team === 'cop' ? 66 : 56; const ox = u.x, oy = u.y; u.x += mx * sp * dt; u.y += my * sp * dt; pushOut(u, A.walls); if (hyp(u.x - ox, u.y - oy) < sp * dt * 0.2 && rng.chance(0.1)) ai.dir *= -1;
+    const sp = u.team === 'cop' ? 66 : 56; const ox = u.x, oy = u.y; u.x += mx * sp * dt; u.y += my * sp * dt; pushOut(u, A.walls, A); if (hyp(u.x - ox, u.y - oy) < sp * dt * 0.2 && rng.chance(0.1)) ai.dir *= -1;
     u.ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
     if (seen && ai.seen > 0.7 && d < W.range && ai.retreat <= 0) fireGun(A, u, tgt.x, tgt.y, 0.5 + (u.skill ?? 0.5) * 0.8);
   }
   // reinforcements: the police arrive
-  if (A.copTimer != null && A.t >= A.copTimer) { A.copTimer = null; for (let i = 0; i < ((A.spec.cops && A.spec.cops.n) || 2); i++) { const x = rng.chance(0.5) ? 24 : AW - 24, y = rng.int(150, 260); const u = { id: A.nextId++, team: 'cop', x, y, r: UR, hp: 80, maxhp: 80, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, skill: 0.55, gun: gunOf('pistol', 999), look: { skin: '#e8b88f', hair: '#2a1a21', jacket: '#2f4a7a' }, name: 'Officer', ai: { t: 1, dir: 1, seen: 0, retreat: 0 } }; A.units.push(u); } A.msgs.push('Sirens. The police are here.'); A.ev.push({ k: 'siren' }); }
+  if (A.copTimer != null && A.t >= A.copTimer) { A.copTimer = null; for (let i = 0; i < ((A.spec.cops && A.spec.cops.n) || 2); i++) { const x = rng.chance(0.5) ? 24 : A.w - 24, y = rng.int(A.h * 0.35, A.h * 0.62); const u = { id: A.nextId++, team: 'cop', x, y, r: UR, hp: 80, maxhp: 80, ang: 0, vx: 0, vy: 0, cd: 0, rl: 0, flash: 0, dead: false, hit: 0, skill: 0.55, gun: gunOf('pistol', 999), look: { skin: '#e8b88f', hair: '#2a1a21', jacket: '#2f4a7a' }, name: 'Officer', ai: { t: 1, dir: 1, seen: 0, retreat: 0 } }; A.units.push(u); } A.msgs.push('Sirens. The police are here.'); A.ev.push({ k: 'siren' }); }
   if (A.stats.civHit >= 2 && A.copTimer == null && !A.units.some(u => u.team === 'cop') && !A.spec.noCops) A.copTimer = A.t + 6;
   // bullets
   for (const b of A.bullets) {
     const steps = 3; for (let s = 0; s < steps && b.life > 0; s++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
-      if (A.walls.some(w => b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) || b.x < 0 || b.x > AW || b.y < 0 || b.y > AH) { b.life = 0; A.fx.push({ k: 'spark', x: b.x, y: b.y, t: 0.15 }); break; }
+      if (A.walls.some(w => b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) || b.x < 0 || b.x > A.w || b.y < 0 || b.y > A.h) { b.life = 0; A.fx.push({ k: 'spark', x: b.x, y: b.y, t: 0.15 }); break; }
       for (const u of A.units) if (!u.dead && u.id !== b.from && hyp(u.x - b.x, u.y - b.y) < u.r + 1.5 && (b.team !== u.team || false)) {
         if (u.team === 'civ' && b.team === 'civ') continue; u.hp -= b.dmg; u.hit = 0.15; A.ev.push({ k: 'hit' }); b.life = 0; A.fx.push({ k: 'blood', x: u.x, y: u.y, t: 4 }); if (b.team === 'p') A.stats.hits++;
         if (u.team === 'civ') { A.stats.civHit++; if (b.team === 'p') A.msgs.push('Bystander hit!'); }
@@ -2950,15 +2954,16 @@ function civAI(A, u, dt) {
   const ai = u.ai, danger = A.units.find(o => !o.dead && o.gun && o.team !== 'civ' && o.flash > 0 && hyp(o.x - u.x, o.y - u.y) < 220) || A.bullets.find(b => hyp(b.x - u.x, b.y - u.y) < 90);
   if (danger) { ai.panic = 3; ai.fy = danger.y; } if (ai.panic > 0) ai.panic -= dt;
   let mx = 0, my = 0;
-  if (ai.panic > 0) { const ex = u.x < AW / 2 ? 0 : AW, dx = ex - u.x; mx = Math.sign(dx); my = (ai.fy !== undefined ? Math.sign(u.y - ai.fy) * 0.4 : 0); u.run = true; }
+  if (ai.panic > 0) { const ex = u.x < A.w / 2 ? 0 : A.w, dx = ex - u.x; mx = Math.sign(dx); my = (ai.fy !== undefined ? Math.sign(u.y - ai.fy) * 0.4 : 0); u.run = true; }
   else { if (ai.t <= 0) { ai.dir = A.rng.range(0, 6.28); ai.t = A.rng.range(1, 3); ai.idle = A.rng.chance(0.4); } if (!ai.idle) { mx = Math.cos(ai.dir) * 0.4; my = Math.sin(ai.dir) * 0.4; } }
-  u.x += mx * (ai.panic > 0 ? 70 : 24) * dt; u.y += my * (ai.panic > 0 ? 70 : 24) * dt; pushOut(u, A.walls);
-  if (ai.panic > 0 && (u.x <= u.r + 1 || u.x >= AW - u.r - 1)) { u.dead = true; u.left = true; }       // out of the picture, unhurt
+  u.x += mx * (ai.panic > 0 ? 70 : 24) * dt; u.y += my * (ai.panic > 0 ? 70 : 24) * dt; pushOut(u, A.walls, A);
+  if (ai.panic > 0 && (u.x <= u.r + 1 || u.x >= A.w - u.r - 1)) { u.dead = true; u.left = true; }       // out of the picture, unhurt
 }
 function resultOf(A) {
   const P = A.player, dead = [], hurt = [], civDead = A.units.filter(u => u.team === 'civ' && u.dead && !u.left).length, civHurt = A.units.filter(u => u.team === 'civ' && !u.dead && u.hp < u.maxhp).length;
-  for (const u of A.units) if (u.npcId != null) { if (u.dead && !u.left) dead.push(u.npcId); else if (u.hp < u.maxhp * 0.7) hurt.push(u.npcId); }
-  return { outcome: A.over.outcome, hp: Math.max(0, Math.round(P.hp)), shots: A.stats.shots, hits: A.stats.hits, kills: { ...A.stats.kills }, civDead, civHurt, dead, hurt, ammoLeft: P.gun ? P.gun.reserve : 0, copsKilled: A.stats.kills.cop, secs: Math.round(A.t) };
+  const civDeadIds = [], civHurtIds = [];
+  for (const u of A.units) if (u.npcId != null) { if (u.team === 'civ') { if (u.dead && !u.left) civDeadIds.push(u.npcId); else if (!u.dead && u.hp < u.maxhp) civHurtIds.push(u.npcId); } else if (u.dead && !u.left) dead.push(u.npcId); else if (u.hp < u.maxhp * 0.7) hurt.push(u.npcId); }
+  return { civDeadIds, civHurtIds, outcome: A.over.outcome, hp: Math.max(0, Math.round(P.hp)), shots: A.stats.shots, hits: A.stats.hits, kills: { ...A.stats.kills }, civDead, civHurt, dead, hurt, ammoLeft: P.gun ? P.gun.reserve : 0, copsKilled: A.stats.kills.cop, secs: Math.round(A.t) };
 }
 
 // A fight resolved without playing it: odds from the player's weapon, health, fitness and numbers against the enemy's.
@@ -3054,7 +3059,8 @@ function fightAction(sim, mode, res) {
   else r = autoFight(sim.rng, arenaSpec(sim, enc));
   sim.encounter = null; return resolveFight(sim, enc, r);
 }
-function sanitize(r, watch) { const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
+function sanitize(r, watch) {
+  const ids = a => (Array.isArray(a) ? a : []).map(Number).filter(Number.isFinite).slice(0, 12); const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), civDeadIds: ids(r.civDeadIds), civHurtIds: ids(r.civHurtIds), dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
 
 function resolveFight(sim, enc, res) {
   const p = sim.player, C = p.crime, rng = sim.rng; let text = '';
@@ -3062,7 +3068,11 @@ function resolveFight(sim, enc, res) {
   const killers = liveIds(sim, enc.enemyIds || []);
   for (const id of res.dead || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) { killShot(sim, n, p, 'shot dead in a gunfight', false); } }
   for (const id of res.hurt || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) hurt(sim, n, rng.int(4, 9), 'a gunfight'); }
-  const civs = collateral(sim, enc.zone, res.civDead || 0, res.civHurt || 0, p, killers[0] || null, true);
+  let civs = 0;
+  if ((res.civDeadIds && res.civDeadIds.length) || (res.civHurtIds && res.civHurtIds.length)) {
+    for (const id of res.civDeadIds || []) { const v = sim.byId[id]; if (v && v.alive !== false && !v.isPlayer) { civs++; const nm = v.name; killShot(sim, v, p, 'caught in the crossfire', true); log(sim, 'murder', `${nm} was killed by a stray bullet.`, [v.id], true); } }
+    for (const id of res.civHurtIds || []) { const v = sim.byId[id]; if (v && v.alive !== false && !v.isPlayer) { hurt(sim, v, rng.int(3, 7), 'a stray bullet'); log(sim, 'fight', `${v.name} was hit by a stray bullet.`, [v.id], nearPlayer(sim, v)); } }
+  } else civs = collateral(sim, enc.zone, res.civDead || 0, res.civHurt || 0, p, killers[0] || null, true);
   const kills = (res.dead || []).length, cash = kills * 90;
   if (res.outcome === 'won' && (p.gang || p.mob)) addRespect(sim, 5 + kills * 2);
   if (enc.stashBid != null && C && res.outcome !== 'won') C.stash[enc.stashBid] = Math.floor((C.stash[enc.stashBid] || 0) * 0.3);
@@ -5984,6 +5994,7 @@ class Renderer {
         if (pet.bubble && pet.bubble.until > sim.t) drawBubble(ctx, v, pet.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
     }
+    if (this.fight && this.fight.active) this.fight.overlay(items, v, mp, ctx, now);
     items.sort((a, b) => a.k - b.k);
     const T3 = performance.now(); const byL = {}; for (const it of items) { const a = performance.now(); it.f(); const d = performance.now() - a; const key = (it.L || '?').split(':')[0] + (it.L && it.L.startsWith('bld:') && d > 4 ? ':' + it.L.slice(4) : ''); byL[key] = (byL[key] || 0) + d; } this.byL = byL; const T4 = performance.now();
     this.lighting(ctx, env, dk, h); const T5 = performance.now();
@@ -5993,6 +6004,7 @@ class Renderer {
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
     if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
     if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
+    if (this.fight && this.fight.active) this.fight.banner(ctx, this.cw, this.ch, v, mp);
     this.lastEnv = env;
   }
   playerScreen(alpha) { const p = this.sim.player, w = this.sim.world; const [x, y] = rotPt(this.rot, p.px + (p.x - p.px) * alpha, p.py + (p.y - p.py) * alpha, w.W, w.H); return [(x - y) * 32, (x + y) * 16]; }
@@ -6290,7 +6302,139 @@ class ArenaView {
   }
 }
 
+// ---- world_fight.js ----
+// Fights played IN the world. The same rules as the arena (src/arena.js), but the arena is a 20 x 13 tile window of the real
+// town around you: real buildings are the walls, the people in the fight are the real people (they run, duck and shoot in the
+// isometric street), real passers-by are the bystanders, and the camera never leaves the street. When it ends, the result goes
+// back as the same single `fight` command, so saves replay identically whichever way you played it.
+
+
+
+
+
+const TILE = 32, WIN_W = 20, WIN_H = 13;
+const WF_INK = '#2a1a21';
+
+function buildLayout(sim, spec) {
+  const w = sim.world, p = sim.player, W = Math.min(WIN_W, w.W), H = Math.min(WIN_H, w.H);
+  const ox = Math.max(0, Math.min(w.W - W, Math.round(p.x) - Math.floor(W / 2))), oy = Math.max(0, Math.min(w.H - H, Math.round(p.y) - Math.floor(H / 2)));
+  const walls = [], blocked = new Set(), px = t => t * TILE;
+  const addTile = (x, y, k) => { blocked.add(x + ',' + y); };
+  for (const b of w.bldgs) {
+    const x0 = Math.max(b.x, ox), y0 = Math.max(b.y, oy), x1 = Math.min(b.x + b.w, ox + W), y1 = Math.min(b.y + b.h, oy + H); if (x1 <= x0 || y1 <= y0) continue;
+    walls.push({ x: px(x0 - ox), y: px(y0 - oy), w: px(x1 - x0), h: px(y1 - y0), k: 'building', bid: b.id }); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) addTile(x, y);
+  }
+  for (let y = oy; y < oy + H; y++) { let run = -1; for (let x = ox; x <= ox + W; x++) { const bad = x < ox + W && !blocked.has(x + ',' + y) && !walkable(w, x, y); if (bad && run < 0) run = x; if ((!bad || x === ox + W) && run >= 0) { walls.push({ x: px(run - ox), y: px(y - oy), w: px(x - run), h: TILE, k: 'water' }); for (let q = run; q < x; q++) addTile(q, y); run = -1; } } }
+  for (const t of w.trees || []) { if (t.x < ox || t.x >= ox + W || t.y < oy || t.y >= oy + H) continue; walls.push({ x: px(t.x - ox) + 10, y: px(t.y - oy) + 10, w: 12, h: 12, k: 'tree' }); }
+  const spots = []; for (let y = oy; y < oy + H; y++) for (let x = ox; x < ox + W; x++) if (walkable(w, x, y) && !blocked.has(x + ',' + y)) spots.push([px(x - ox) + 16, px(y - oy) + 16]);
+  const inWin = n => n.x >= ox && n.x < ox + W && n.y >= oy && n.y < oy + H;
+  const used = new Set([p.id, ...(spec.enemies || []).map(e => e.npcId), ...(spec.allies || []).map(e => e.npcId), ...(spec.sideA || []).map(e => e.npcId), ...(spec.sideB || []).map(e => e.npcId)]);
+  const civs = sim.npcs.filter(n => !used.has(n.id) && !n.isPlayer && n.in == null && !n.arrested && n.alive !== false && inWin(n) && n.age >= 6 && !n.mob && !n.gang && !n.crew).slice(0, spec.civilians ? Math.max(2, spec.civilians + 2) : 4).map(n => ({ npcId: n.id, x: px(n.x - ox), y: px(n.y - oy), name: n.name, look: { skin: n.look.skin, hair: n.look.hairCol, jacket: n.look.jacket } }));
+  let pp = [px(p.x - ox), px(p.y - oy)]; if (!(pp[0] > 8 && pp[0] < W * TILE - 8 && pp[1] > 8 && pp[1] < H * TILE - 8) || walls.some(q => pp[0] > q.x && pp[0] < q.x + q.w && pp[1] > q.y && pp[1] < q.y + q.h)) { const near = spots.sort((a, b) => Math.hypot(a[0] - pp[0], a[1] - pp[1]) - Math.hypot(b[0] - pp[0], b[1] - pp[1]))[0]; if (near) pp = near; }
+  return { ox, oy, w: W * TILE, h: H * TILE, walls, spots, player: pp, civs };
+}
+
+class WorldFight {
+  constructor(game) {
+    this.g = game; this.active = false; this.keys = new Set(); this.aim = null; this.firing = false; this.fast = false; this.over = false; this.shots = 0;
+    const el = this.bar = document.createElement('div'); el.id = 'wfbar'; el.className = 'hidden'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:60;background:rgba(252,243,223,.94);border:3px solid ' + WF_INK + ';border-radius:10px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:96vw;box-shadow:0 4px 0 rgba(0,0,0,.3)';
+    el.innerHTML = '<b id="wf-title"></b><span id="wf-hud" style="font-weight:700;font-size:13px"></span><button class="btn" id="wf-auto">Leave it to chance</button><button class="btn dim" id="wf-flee">Run for it</button><button class="btn dim" id="wf-fast" style="display:none">Speed x3</button><small id="wf-help" style="flex-basis:100%"></small>';
+    document.body.appendChild(el);
+    el.querySelector('#wf-auto').addEventListener('click', () => this.finish('auto')); el.querySelector('#wf-flee').addEventListener('click', () => this.finish('flee'));
+    el.querySelector('#wf-fast').addEventListener('click', () => { this.fast = !this.fast; el.querySelector('#wf-fast').textContent = this.fast ? 'Speed x1' : 'Speed x3'; });
+    window.addEventListener('keydown', e => { if (!this.active || this.spectate) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd', 'r'].includes(k)) { this.keys.add(k === ' ' ? 'fire' : k.replace('arrow', '')); e.preventDefault(); } });
+    window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); this.keys.delete(k === ' ' ? 'fire' : k.replace('arrow', '')); });
+    const cv = game.cv, pt = e => { const b = cv.getBoundingClientRect(), s = game.renderer.dpr; return [(e.clientX - b.left) * s, (e.clientY - b.top) * s]; };
+    cv.addEventListener('pointermove', e => { if (this.active) this.aim = pt(e); });
+    cv.addEventListener('pointerdown', e => { if (!this.active || this.spectate || e.button > 0) return; this.aim = pt(e); this.firing = true; });
+    const up = () => { this.firing = false; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  }
+  start(enc) {
+    const g = this.g, sim = g.sim, r = g.renderer; this.enc = enc; this.spectate = enc.kind === 'watch';
+    const spec = arenaSpec(sim, enc), L = buildLayout(sim, spec); spec.layout = L; this.spec = spec; this.L = L;
+    this.A = makeArena(spec.seed, spec); this.active = true; this.over = false; this.keys.clear(); this.firing = false; this.aim = null; this.fast = false; this.prev = new Map();
+    if (r.rot) r.rotateBy(-r.rot); this.saved = { tz: r.cam.tz, follow: r.follow }; r.cam.tz = this.spectate ? 1.1 : 1.3; r.follow = !this.spectate; r.fight = this;
+    for (const u of this.A.units) { const n = u.team === 'obs' ? null : sim.byId[u.npcId]; if (n && !n.isPlayer) { n.in = null; n.path = []; n.plan = []; n.pi = 0; n.bubble = null; } }
+    const p = sim.player, pu = this.A.player; if (!this.spectate) { p.path = []; p.plan = []; p.pending = null; p.driving = false; }
+    this.sync(true);
+    const bar = this.bar; bar.classList.remove('hidden'); bar.querySelector('#wf-title').textContent = enc.title; bar.querySelector('#wf-help').textContent = this.spectate ? 'You are watching from the corner. Skip ahead if you would rather not.' : 'Move: W A S D. Aim with the mouse, click or Space to fire, R to reload. Reach the edge of the block to run.';
+    bar.querySelector('#wf-fast').style.display = this.spectate ? '' : 'none'; bar.querySelector('#wf-flee').style.display = this.spectate ? 'none' : ''; bar.querySelector('#wf-auto').textContent = this.spectate ? 'Skip ahead' : 'Leave it to chance';
+    g.setSpeed && g.setSpeed(0);
+  }
+  toWorld(ax, ay) { const r = this.g.renderer, [rx, ry] = r.view.inv(ax, ay), [x, y] = rotPt((4 - r.rot) % 4, rx, ry, r.rw.W, r.rw.H); return [(x - this.L.ox) * TILE, (y - this.L.oy) * TILE]; }
+  input() {
+    const K = this.keys, sx = (K.has('d') || K.has('right') ? 1 : 0) - (K.has('a') || K.has('left') ? 1 : 0), sy = (K.has('s') || K.has('down') ? 1 : 0) - (K.has('w') || K.has('up') ? 1 : 0);
+    let mx = (sx / 32 + sy / 16) / 2, my = (sy / 16 - sx / 32) / 2; const m = Math.hypot(mx, my) || 1; mx /= m; my /= m; if (!sx && !sy) { mx = 0; my = 0; }
+    const inp = { mx, my, fire: this.firing || K.has('fire'), reload: K.has('r') };
+    if (this.aim) { const [ax, ay] = this.toWorld(this.aim[0], this.aim[1]); inp.ax = ax; inp.ay = ay; }
+    if (!this.spec.player.gun) inp.fire = false; return inp;
+  }
+  step(dt) {
+    if (!this.active) return; const A = this.A, reps = this.fast ? 3 : 1;
+    for (let i = 0; i < reps; i++) stepArena(A, this.spectate ? {} : this.input(), Math.min(0.05, dt));
+    for (const e of A.ev.splice(0)) { if (e.k === 'shot') sfx(e.mine ? 'shot' : 'enemyshot', e.gun); else if (e.k === 'hit') sfx('hit'); else if (e.k === 'siren') sfx('siren'); else if (e.k === 'reload') sfx('reload'); }
+    this.sync(false); this.hud();
+    if (A.over && !this.over) { this.over = true; this.endAt = performance.now() + 1500; }
+    if (this.over && performance.now() >= this.endAt) this.finish('play');
+  }
+  // the real people take the arena's positions
+  sync(first) {
+    const sim = this.g.sim, A = this.A, L = this.L;
+    for (const u of A.units) {
+      if (u.team === 'obs') continue; const n = u.npcId != null ? sim.byId[u.npcId] : (u === A.player ? sim.player : null); if (!n) continue;
+      const wx = L.ox + u.x / TILE, wy = L.oy + u.y / TILE; n.px = first ? wx : n.x; n.py = first ? wy : n.y; n.x = wx; n.y = wy; n.in = null;
+      const moving = Math.hypot(n.x - n.px, n.y - n.py) > 0.004; n.st = moving ? 'moving' : 'idle'; n.hidden = !!u.dead && !u.left && false;
+    }
+    if (!this.spectate) { const pu = A.player; const p = sim.player; p.x = L.ox + pu.x / TILE; p.y = L.oy + pu.y / TILE; }
+    else { const live = A.units.filter(u => !u.dead && u.team !== 'obs'); if (live.length) { const cx = live.reduce((a, u) => a + u.x, 0) / live.length, cy = live.reduce((a, u) => a + u.y, 0) / live.length, r = this.g.renderer, [sx, sy] = [(L.ox + cx / TILE - (L.oy + cy / TILE)) * 32, (L.ox + cx / TILE + L.oy + cy / TILE) * 16]; r.cam.x += (sx - r.cam.x) * 0.1; r.cam.y += (sy - 20 - r.cam.y) * 0.1; } }
+  }
+  hud() {
+    const A = this.A, P = A.player, g = P.gun, foes = A.units.filter(u => !u.dead && (u.team === 'e' || u.team === 'cop')).length;
+    this.bar.querySelector('#wf-hud').textContent = this.spectate ? `Blue ${A.units.filter(u => u.team === 'a' && !u.dead).length}  ·  Red ${foes}` : `HP ${Math.max(0, Math.round(P.hp))}  ·  ${g ? WEAPONS[g.kind].name + ' ' + g.clip + '/' + Math.max(0, g.reserve - g.clip) + (g.rl > 0 ? ' reloading' : '') : 'unarmed'}  ·  ${foes} left${A.stats.civHit ? '  ·  bystanders hit ' + A.stats.civHit : ''}`;
+  }
+  finish(mode) {
+    if (!this.active) return; const A = this.A, res = A.over ? A.over.result : null, sim = this.g.sim, r = this.g.renderer;
+    this.active = false; r.fight = null; r.cam.tz = this.saved.tz; r.follow = this.saved.follow || true; this.bar.classList.add('hidden');
+    for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) { n.st = 'idle'; n.path = []; n.plan = []; n.pi = 0; n.px = n.x; n.py = n.y; n.nextDecide = sim.t + 3; } }
+    const p = sim.player; p.st = 'idle'; p.px = p.x; p.py = p.y;
+    const out = this.g.exec({ k: 'fight', mode: mode === 'play' ? 'play' : mode, result: mode === 'play' ? res : undefined });
+    if (out && out.text) this.g.ui.toast(out.text, 7000); this.g.ui.renderNeeds && this.g.ui.renderNeeds(true); this.g.ui.update(true);
+  }
+  // drawn on top of the street, in the renderer's depth order
+  overlay(items, v, mp, ctx, now) {
+    const A = this.A, L = this.L, W = (px, py) => mp(L.ox + px / TILE, L.oy + py / TILE), z = v.zoom, ink = Math.max(1.5, v.ink || 2);
+    for (const f of A.fx) if (f.k === 'blood') { const [x, y] = W(f.x, f.y); items.push({ k: x + y - 0.2, f: () => { const [sx, sy] = v.p(x, y); ctx.fillStyle = `rgba(140,20,30,${Math.min(0.75, f.t / 4)})`; ctx.beginPath(); ctx.ellipse(sx, sy, 5 * z, 2.6 * z, 0, 0, 7); ctx.fill(); } }); }
+    for (const u of A.units) {
+      if (u.team === 'obs') continue; const [x, y] = W(u.x, u.y);
+      if (u.dead && !u.left) items.push({ k: x + y + 0.6, f: () => { const [sx, sy] = v.p(x, y); ctx.fillStyle = 'rgba(30,20,40,.35)'; ctx.beginPath(); ctx.ellipse(sx, sy, 9 * z, 4 * z, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#7a1c22'; ctx.fillRect(sx - 4 * z, sy - 1.5 * z, 8 * z, 3 * z); } });
+      if (u.dead) continue;
+      items.push({ k: x + y + 0.45, f: () => {
+        if (u.gun) { const dx = Math.cos(u.ang), dy = Math.sin(u.ang), [ax, ay] = v.p(x, y, 15), [bx, by] = v.p(x + dx * 0.6, y + dy * 0.6, 15); ctx.strokeStyle = WF_INK; ctx.lineWidth = 4 * z * 0.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.strokeStyle = '#3a3f52'; ctx.lineWidth = 2.4 * z * 0.6; ctx.stroke(); if (u.flash > 0) { ctx.fillStyle = '#fff3a0'; ctx.strokeStyle = WF_INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bx, by, 5 * z * 0.7, 0, 7); ctx.fill(); ctx.stroke(); } }
+        if (u.team !== 'civ' && u.hp < u.maxhp) { const [hx, hy] = v.p(x, y, 40); ctx.fillStyle = '#2b3042'; ctx.fillRect(hx - 8 * z, hy - 2 * z, 16 * z, 3 * z); ctx.fillStyle = u.team === 'p' ? '#3fa59a' : '#d9402a'; ctx.fillRect(hx - 8 * z, hy - 2 * z, 16 * z * Math.max(0, u.hp / u.maxhp), 3 * z); }
+        const ring = u.team === 'p' ? (u === A.player ? '#f6c91c' : '#3fa59a') : u.team === 'e' ? '#d9402a' : u.team === 'a' ? '#3fa59a' : u.team === 'cop' ? '#3a78c8' : null; if (ring) { const [sx, sy] = v.p(x, y); ctx.strokeStyle = ring; ctx.lineWidth = 2 * z * 0.7; ctx.beginPath(); ctx.ellipse(sx, sy + 1 * z, 11 * z, 5.5 * z, 0, 0, 7); ctx.stroke(); }
+      } });
+    }
+    for (const b of A.bullets) { const [x, y] = W(b.x, b.y), [x2, y2] = W(b.x - b.vx * 0.025, b.y - b.vy * 0.025); items.push({ k: x + y + 0.5, f: () => { const [ax, ay] = v.p(x, y, 15), [bx, by] = v.p(x2, y2, 15); ctx.strokeStyle = b.team === 'p' ? '#fff3a0' : '#ffb0a0'; ctx.lineWidth = 2.2 * z * 0.7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); } }); }
+    if (!this.spectate && this.aim && !A.over && A.player.gun) { const [ax, ay] = this.toWorld(this.aim[0], this.aim[1]), [x, y] = W(ax, ay); items.push({ k: x + y + 3, f: () => { const [sx, sy] = v.p(x, y); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy, 10 * z, 5 * z, 0, 0, 7); ctx.moveTo(sx - 14 * z, sy); ctx.lineTo(sx + 14 * z, sy); ctx.moveTo(sx, sy - 7 * z); ctx.lineTo(sx, sy + 7 * z); ctx.stroke(); } }); }
+  }
+  banner(ctx, cw, ch, v, mp) {
+    const A = this.A; if (!A) return;
+    // markers over everything, so nobody is lost behind a building
+    if (v && mp) for (const u of A.units) {
+      if (u.team === 'obs' || u.dead) continue; const L = this.L, [x, y] = mp(L.ox + u.x / TILE, L.oy + u.y / TILE), [sx, sy] = v.p(x, y, 44), z = v.zoom;
+      const col = u === A.player ? '#f6c91c' : u.team === 'p' ? '#3fa59a' : u.team === 'e' ? '#d9402a' : u.team === 'a' ? '#3fa59a' : u.team === 'cop' ? '#3a78c8' : null; if (!col) continue;
+      ctx.fillStyle = col; ctx.strokeStyle = WF_INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 5 * z, sy - 8 * z); ctx.lineTo(sx + 5 * z, sy - 8 * z); ctx.lineTo(sx, sy); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    const A0 = A;
+    if (A.msgs.length && !this.over) { ctx.font = '700 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = WF_INK; ctx.lineWidth = 4; const m = A.msgs[A.msgs.length - 1]; ctx.strokeText(m, cw / 2, 130); ctx.fillText(m, cw / 2, 130); }
+    if (A.player && A.player.hp < 40 && !this.spectate) { const g = ctx.createRadialGradient(cw / 2, ch / 2, ch * 0.3, cw / 2, ch / 2, ch * 0.8); g.addColorStop(0, 'rgba(180,0,20,0)'); g.addColorStop(1, `rgba(180,0,20,${0.5 * (1 - A.player.hp / 40)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch); }
+    if (this.over) { ctx.font = '800 38px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f6c91c'; ctx.strokeStyle = WF_INK; ctx.lineWidth = 7; const o = A.over.outcome, t = o === 'won' ? 'Clear.' : o === 'down' ? 'You are down.' : o === 'watched' ? 'It is over.' : 'You got out.'; ctx.strokeText(t, cw / 2, ch / 2 - 60); ctx.fillText(t, cw / 2, ch / 2 - 60); }
+  }
+}
+
 // ---- ui.js ----
+
 
 
 
@@ -6423,7 +6567,10 @@ class UI {
   update(force) {
     const sim = this.sim, p = sim.player, t = sim.t;
     if (!this.arenaView) this.arenaView = new ArenaView(this.g);
-    if (sim.encounter && !this.arenaView.isOpen) this.arenaView.open(sim.encounter);
+    if (sim.encounter && !this.arenaView.isOpen && !(this.g.worldFight && this.g.worldFight.active)) {
+      if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g);
+      if (this.g.fightMode === 'world' && p.in == null && !this.g.ui.state.title) this.g.worldFight.start(sim.encounter); else this.arenaView.open(sim.encounter);
+    }
     if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else engineStop();
     this.$('dt').textContent = `${fmtDate(t)} ${fmtTime(t)}`;
     const h = hourOf(t); this.$('sun').classList.toggle('moon', h < 6 || h >= 19.5);
@@ -6885,6 +7032,7 @@ class UI {
     return `<div class="btns"><button class="btn" data-set="save">Save</button><button class="btn dim" data-set="load">Load</button><button class="btn alt" data-set="new">New world</button></div>
       <div class="sec">Camera</div><div class="btns"><button class="btn dim" data-set="cam-city">City</button><button class="btn dim" data-set="cam-hood">Neighbourhood</button><button class="btn dim" data-set="cam-street">Street</button><button class="btn dim" data-set="follow">${g.renderer.follow ? 'Following you' : 'Follow you'}</button></div>
       <div class="sec">Share this world</div><textarea class="stbox" rows="3" readonly aria-label="Share code" onfocus="this.select()">${encodeShare(g.config())}</textarea>
+      <div class="sec">Fights</div><div class="btns"><button class="btn ${g.fightMode === 'world' ? '' : 'dim'}" data-set="fight-world">In the world</button><button class="btn ${g.fightMode === 'arena' ? '' : 'dim'}" data-set="fight-arena">Separate arena</button></div><p class="hint">In the world: the shooting happens in the street you are standing in, with the people who are really there. Separate arena: a top-down scene, like the first GTA. The rules and results are the same.</p>
       <div class="sec">Sound</div><div class="btns"><button class="btn dim" data-set="mute">${soundState().muted ? 'Unmute' : 'Mute'}</button><button class="btn dim" data-set="vol-">Quieter</button><button class="btn dim" data-set="vol+">Louder</button></div><p class="hint">Volume ${Math.round(soundState().vol * 100)}%. All sounds are made in your browser.</p>
       <div class="sec">World</div><div class="kv"><span>Seed</span><b>${g.seed}</b></div><div class="kv"><span>Replay hash</span><b>${g.hash()}</b></div>
       <p class="hint">The simulation is deterministic: the same seed and the same commands give the same town. Saving stores the seed and your commands, and loading replays them.</p>`;
@@ -6895,6 +7043,7 @@ const short = s => (s.length > 42 ? s.slice(0, 40) + '…' : s);
 const p_in = sim => sim.player.in != null;
 
 // ---- main.js ----
+
 
 
 
@@ -6929,6 +7078,7 @@ class Game {
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
     document.getElementById('tpop').textContent = this.sim.npcs.length; this.townCard();
+    this.fightMode = (() => { try { return localStorage.getItem('cp_fightmode') || 'world'; } catch (e) { return 'world'; } })();
     this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
@@ -7043,6 +7193,7 @@ class Game {
     else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
     else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }
     else if (s === 'follow') r.follow = !r.follow;
+    else if (s === 'fight-world' || s === 'fight-arena') { this.fightMode = s === 'fight-world' ? 'world' : 'arena'; try { localStorage.setItem('cp_fightmode', this.fightMode); } catch (e) { /* private mode */ } }
     else if (s === 'mute') setMuted(!soundState().muted);
     else if (s === 'vol+') setVolume(soundState().vol + 0.1);
     else if (s === 'vol-') setVolume(soundState().vol - 0.1);
@@ -7052,6 +7203,7 @@ class Game {
     const dt = Math.min(250, now - this.last); this.last = now;
     const ms = MS[this.speed]; let alpha = 1;
     if (ms) { this.acc += dt; let n = 0; while (this.acc >= ms && n < 40) { this.acc -= ms; tick(this.sim); n++; } if (n >= 40) this.acc = 0; alpha = Math.min(1, this.acc / ms); }
+    if (this.worldFight && this.worldFight.active) this.worldFight.step(dt / 1000);
     this.renderer.frame(now, alpha, this.ui.state); this.renderer.tune(dt, now);
     if (!this._u || now - this._u > 140) { this._u = now; this.ui.update(); }
     requestAnimationFrame(t => this.loop(t));
@@ -7059,14 +7211,17 @@ class Game {
   bindInput() {
     const cv = this.cv, r = this.renderer, ui = this.ui; let drag = null;
     const pos = e => { const b = cv.getBoundingClientRect(), s = r.dpr; return [(e.clientX - b.left) * s, (e.clientY - b.top) * s]; };
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, btn: e.button }; });
+    const inFight = () => !!(this.worldFight && this.worldFight.active);
+    cv.addEventListener('pointerdown', e => { if (inFight()) return; cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, btn: e.button }; });
     cv.addEventListener('pointermove', e => {
+      if (inFight()) return;
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
       ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && (this.playing || (this.studio.open && this.studio.tool === 'select')) ? h.id : (this.studio.open && this.studio.sel != null ? this.studio.sel : null); ui.state.hoverExit = h.type === 'exit';
       cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
+      if (inFight()) { drag = null; return; }
       const d = drag; drag = null; if (!d || d.moved || d.btn > 0) return;
       if (!this.playing && this.studio.open) { const [sx, sy] = pos(e); this.studio.canvasClick(r.pick(sx, sy)); return; }
       if (!this.playing) return;

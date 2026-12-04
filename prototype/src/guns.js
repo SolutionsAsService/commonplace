@@ -81,7 +81,8 @@ export function fightAction(sim, mode, res) {
   else r = autoFight(sim.rng, arenaSpec(sim, enc));
   sim.encounter = null; return resolveFight(sim, enc, r);
 }
-function sanitize(r, watch) { const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
+function sanitize(r, watch) {
+  const ids = a => (Array.isArray(a) ? a : []).map(Number).filter(Number.isFinite).slice(0, 12); const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), civDeadIds: ids(r.civDeadIds), civHurtIds: ids(r.civHurtIds), dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
 
 export function resolveFight(sim, enc, res) {
   const p = sim.player, C = p.crime, rng = sim.rng; let text = '';
@@ -89,7 +90,11 @@ export function resolveFight(sim, enc, res) {
   const killers = liveIds(sim, enc.enemyIds || []);
   for (const id of res.dead || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) { killShot(sim, n, p, 'shot dead in a gunfight', false); } }
   for (const id of res.hurt || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) hurt(sim, n, rng.int(4, 9), 'a gunfight'); }
-  const civs = collateral(sim, enc.zone, res.civDead || 0, res.civHurt || 0, p, killers[0] || null, true);
+  let civs = 0;
+  if ((res.civDeadIds && res.civDeadIds.length) || (res.civHurtIds && res.civHurtIds.length)) {
+    for (const id of res.civDeadIds || []) { const v = sim.byId[id]; if (v && v.alive !== false && !v.isPlayer) { civs++; const nm = v.name; killShot(sim, v, p, 'caught in the crossfire', true); log(sim, 'murder', `${nm} was killed by a stray bullet.`, [v.id], true); } }
+    for (const id of res.civHurtIds || []) { const v = sim.byId[id]; if (v && v.alive !== false && !v.isPlayer) { hurt(sim, v, rng.int(3, 7), 'a stray bullet'); log(sim, 'fight', `${v.name} was hit by a stray bullet.`, [v.id], nearPlayer(sim, v)); } }
+  } else civs = collateral(sim, enc.zone, res.civDead || 0, res.civHurt || 0, p, killers[0] || null, true);
   const kills = (res.dead || []).length, cash = kills * 90;
   if (res.outcome === 'won' && (p.gang || p.mob)) addRespect(sim, 5 + kills * 2);
   if (enc.stashBid != null && C && res.outcome !== 'won') C.stash[enc.stashBid] = Math.floor((C.stash[enc.stashBid] || 0) * 0.3);

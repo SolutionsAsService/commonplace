@@ -15,6 +15,7 @@ import { fightAction, gunAction, crewAction } from './guns.js';
 import { shipAction } from './smuggle.js';
 import { carAction } from './vehicle.js';
 import { setMuted, setVolume, soundState } from './sound.js';
+import { WorldFight } from './world_fight.js';
 import { rescueAction } from './emergency.js';
 import { Studio, loadLibrary } from './studio.js';
 import { applyEdit, EDIT_PHASE } from './worldedit.js';
@@ -33,6 +34,7 @@ class Game {
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
     document.getElementById('tpop').textContent = this.sim.npcs.length; this.townCard();
+    this.fightMode = (() => { try { return localStorage.getItem('cp_fightmode') || 'world'; } catch (e) { return 'world'; } })();
     this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
@@ -147,6 +149,7 @@ class Game {
     else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
     else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }
     else if (s === 'follow') r.follow = !r.follow;
+    else if (s === 'fight-world' || s === 'fight-arena') { this.fightMode = s === 'fight-world' ? 'world' : 'arena'; try { localStorage.setItem('cp_fightmode', this.fightMode); } catch (e) { /* private mode */ } }
     else if (s === 'mute') setMuted(!soundState().muted);
     else if (s === 'vol+') setVolume(soundState().vol + 0.1);
     else if (s === 'vol-') setVolume(soundState().vol - 0.1);
@@ -156,6 +159,7 @@ class Game {
     const dt = Math.min(250, now - this.last); this.last = now;
     const ms = MS[this.speed]; let alpha = 1;
     if (ms) { this.acc += dt; let n = 0; while (this.acc >= ms && n < 40) { this.acc -= ms; tick(this.sim); n++; } if (n >= 40) this.acc = 0; alpha = Math.min(1, this.acc / ms); }
+    if (this.worldFight && this.worldFight.active) this.worldFight.step(dt / 1000);
     this.renderer.frame(now, alpha, this.ui.state); this.renderer.tune(dt, now);
     if (!this._u || now - this._u > 140) { this._u = now; this.ui.update(); }
     requestAnimationFrame(t => this.loop(t));
@@ -163,14 +167,17 @@ class Game {
   bindInput() {
     const cv = this.cv, r = this.renderer, ui = this.ui; let drag = null;
     const pos = e => { const b = cv.getBoundingClientRect(), s = r.dpr; return [(e.clientX - b.left) * s, (e.clientY - b.top) * s]; };
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, btn: e.button }; });
+    const inFight = () => !!(this.worldFight && this.worldFight.active);
+    cv.addEventListener('pointerdown', e => { if (inFight()) return; cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, btn: e.button }; });
     cv.addEventListener('pointermove', e => {
+      if (inFight()) return;
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
       ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && (this.playing || (this.studio.open && this.studio.tool === 'select')) ? h.id : (this.studio.open && this.studio.sel != null ? this.studio.sel : null); ui.state.hoverExit = h.type === 'exit';
       cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
+      if (inFight()) { drag = null; return; }
       const d = drag; drag = null; if (!d || d.moved || d.btn > 0) return;
       if (!this.playing && this.studio.open) { const [sx, sy] = pos(e); this.studio.canvasClick(r.pick(sx, sy)); return; }
       if (!this.playing) return;
