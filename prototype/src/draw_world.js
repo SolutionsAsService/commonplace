@@ -2,6 +2,7 @@ import { C, mix, shade, hash, skyAt, darkness } from './theme.js';
 import { poly, wpoly, box, onFace, halftone, rr } from './iso.js';
 import { T } from './world.js';
 import { drawTower } from './draw_tower.js';
+import { themeOf } from './themes.js';
 
 const FL = 30; // px per storey
 const TREE_COL = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
@@ -54,16 +55,46 @@ export function drawSky(ctx, cw, ch, h, view, t) {
   return floorY;
 }
 
+// ---------- theme backdrops: drawn outside the map along its two back edges ----------
+function drawBackdrop(ctx, view, w, TH, t) {
+  if (!TH.backdrop || TH.backdrop === 'sea') return;
+  const ink = view.ink, z = view.zoom, kind = TH.backdrop;
+  const draw = (ax, ay, dx, dy, n) => {
+    for (let i = -1; i < n; i++) {
+      const u = i * 5 + 1, hh = hash(Math.round(ax + dx * u), Math.round(ay + dy * u), 17), px = ax + dx * u, py = ay + dy * u, off = -2 - hh * 2;
+      const ox = dx ? 0 : off, oy = dx ? off : 0;                      // push outward from the map
+      if (kind === 'peaks') {
+        const ht = 70 + hh * 110, a = view.p(px, py, 0), b = view.p(px + dx * 7, py + dy * 7, 0), c = view.p(px + dx * 3.5 + ox, py + dy * 3.5 + oy, ht);
+        ctx.fillStyle = mix('#8d93ab', '#6f6a8a', hh); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.4; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.lineTo(...b); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const k = 0.72, sa = [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k], sb = [b[0] + (c[0] - b[0]) * k, b[1] + (c[1] - b[1]) * k];
+        ctx.fillStyle = C.paper; ctx.beginPath(); ctx.moveTo(...sa); ctx.lineTo(...c); ctx.lineTo(...sb); ctx.lineTo(sb[0] - 3 * z, sb[1] + 3 * z); ctx.lineTo((sa[0] + sb[0]) / 2, sa[1] + 5 * z); ctx.lineTo(sa[0] + 3 * z, sa[1] + 3 * z); ctx.closePath(); ctx.fill();
+      } else if (kind === 'dunes') {
+        const ht = 22 + hh * 26, a = view.p(px, py, 0), b = view.p(px + dx * 8, py + dy * 8, 0), c = view.p(px + dx * 4 + ox * 0.5, py + dy * 4 + oy * 0.5, ht);
+        ctx.fillStyle = mix('#e8c68a', '#d6a766', hh); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.2; ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(c[0] - 6 * z, c[1] - 4 * z, c[0], c[1]); ctx.quadraticCurveTo(c[0] + 8 * z, c[1] + 3 * z, b[0], b[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (kind === 'stacks' && i % 2 === 0) {
+        const ht = 60 + hh * 50, a = view.p(px + ox * 0.5, py + oy * 0.5, 0), c = view.p(px + ox * 0.5, py + oy * 0.5, ht);
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 7 * z + ink * 2; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
+        ctx.strokeStyle = '#a2584a'; ctx.lineWidth = 7 * z; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
+        ctx.strokeStyle = '#f0e6d2'; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.moveTo(c[0], c[1] + 6 * z); ctx.lineTo(c[0], c[1] + 12 * z); ctx.stroke();
+        for (let k = 0; k < 4; k++) { const ph = ((t * 0.00025 + hh + k * 0.25) % 1), r = (5 + ph * 11) * z; ctx.fillStyle = `rgba(150,140,160,${(0.55 * (1 - ph)).toFixed(2)})`; ctx.beginPath(); ctx.arc(c[0] + ph * 14 * z, c[1] - ph * 40 * z, r, 0, 7); ctx.fill(); }
+      }
+    }
+  };
+  draw(0, 0, 1, 0, Math.ceil(w.W / 5) + 1);          // along the back-left edge (y = 0)
+  draw(0, 0, 0, 1, Math.ceil(w.H / 5) + 1);          // along the back-right edge (x = 0)
+}
+
 // ---------- ground ----------
 const tileCls = t => (t === T.ROAD || t === T.BRIDGE ? 1 : t === T.WATER ? 2 : 0);
 export function drawGround(ctx, view, sim, t, cull) {
-  const w = sim.world, ink = view.ink, W = w.W, H = w.H;
+  const w = sim.world, ink = view.ink, W = w.W, H = w.H, TH = themeOf(w);
+  drawBackdrop(ctx, view, w, TH, t);
   // earth slab (the "miniature" edge)
   const slab = 26 * view.zoom, sl = [view.p(0, H), view.p(W, H), [view.p(W, H)[0], view.p(W, H)[1] + slab], [view.p(0, H)[0], view.p(0, H)[1] + slab]];
-  poly(ctx, sl, '#c98a56', view);
+  poly(ctx, sl, TH.slab[0], view);
   const sr = [view.p(W, H), view.p(W, 0), [view.p(W, 0)[0], view.p(W, 0)[1] + slab], [view.p(W, H)[0], view.p(W, H)[1] + slab]];
-  poly(ctx, sr, '#a86e42', view);
-  ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
+  poly(ctx, sr, TH.slab[1], view);
+  ctx.strokeStyle = TH.slab[2]; ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
   // only the tiles on screen: a metropolis has 11,000 of them
   let gx0 = 1e9, gx1 = -1e9, gy0 = 1e9, gy1 = -1e9; const cwid = ctx.canvas.width, chei = ctx.canvas.height;
   for (const [qx, qy] of [[0, 0], [cwid, 0], [0, chei + 200], [cwid, chei + 200]]) { const [wx, wy] = view.inv(qx, qy); gx0 = Math.min(gx0, wx); gx1 = Math.max(gx1, wx); gy0 = Math.min(gy0, wy); gy1 = Math.max(gy1, wy); }
@@ -73,21 +104,22 @@ export function drawGround(ctx, view, sim, t, cull) {
     if (cull(a, b, c, d)) continue;
     let col;
     switch (tt) {
-      case T.WATER: col = C.water; break;
+      case T.WATER: col = TH.water; break;
+      case T.SAND: col = hash(x, y, 3) > 0.7 ? shade(TH.sand, -0.06) : TH.sand; break;
       case T.ROAD: col = C.road; break;
       case T.BRIDGE: col = C.bridge; break;
       case T.PLAZA: col = C.plaza[(x + y) & 1]; break;
       case T.WALK: col = C.walk[(x * 3 + y) % 7 === 0 ? 1 : 0]; break;
       case T.PARK: col = C.park; break;
       case T.BLDG: col = C.walk[0]; break;
-      default: col = C.grass[hash(x, y) > 0.55 ? 1 : 0];
+      default: col = TH.ground[hash(x, y) > 0.55 ? 1 : 0];
     }
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
     if (tt === T.WATER) {
-      ctx.strokeStyle = C.waterHi; ctx.lineWidth = ink * 0.8; ctx.lineCap = 'round';
+      ctx.strokeStyle = TH.waterHi; ctx.lineWidth = ink * 0.8; ctx.lineCap = 'round';
       for (let k = 0; k < 2; k++) { const u = hash(x, y, k + 1), v = hash(y, x, k + 3), ph = Math.sin(t * 0.0016 + u * 9 + x * 0.7), p0 = view.p(x + 0.15 + u * 0.4 + ph * 0.08, y + 0.2 + v * 0.5); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(p0[0] + 5 * view.zoom, p0[1] - 3 * view.zoom, p0[0] + 10 * view.zoom, p0[1]); ctx.stroke(); }
     } else if (tt === T.GRASS || tt === T.PARK) {
-      ctx.strokeStyle = '#5c6a37'; ctx.lineWidth = ink * 0.6; ctx.lineCap = 'round';
+      ctx.strokeStyle = TH.tuft; ctx.lineWidth = ink * 0.6; ctx.lineCap = 'round';
       for (let k = 0; k < 2; k++) { const p0 = view.p(x + hash(x, y, k + 7), y + hash(y, x, k + 11)); ctx.beginPath(); ctx.moveTo(p0[0] - 2 * view.zoom, p0[1]); ctx.lineTo(p0[0], p0[1] - 4 * view.zoom); ctx.lineTo(p0[0] + 2 * view.zoom, p0[1]); ctx.stroke(); }
       if (hash(x, y, 5) < 0.18) { const p0 = view.p(x + hash(x, y, 2), y + hash(x, y, 4)); ctx.fillStyle = hash(x, y, 8) < 0.5 ? '#e09e4d' : '#bb4d24'; ctx.beginPath(); ctx.moveTo(p0[0], p0[1] - 2 * view.zoom); ctx.lineTo(p0[0] + 2.5 * view.zoom, p0[1]); ctx.lineTo(p0[0], p0[1] + 2 * view.zoom); ctx.lineTo(p0[0] - 2.5 * view.zoom, p0[1]); ctx.fill(); }
     } else if (tt === T.WALK || tt === T.PLAZA) {
@@ -320,6 +352,7 @@ function drawLighthouse(ctx, view, sim, env, b) {
 
 // ---------- trees, lamps, props ----------
 export function drawTree(ctx, view, tr, env) {
+  if (tr.style && tr.style !== 'round') return drawTreeStyled(ctx, view, tr);
   const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, base = ['#6b8a4e', '#6b8a4e'].includes(tr.hue) ? '#5fb05a' : (((tr.x * 7 + tr.y * 3) % 3 === 0) ? '#7fc45a' : (TREE_COL.includes(tr.hue) ? tr.hue : '#e09e4d'));
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.1; ctx.fillStyle = '#5a3a2c';
   ctx.beginPath(); ctx.moveTo(p[0] - 3 * z, p[1]); ctx.lineTo(p[0] - 2 * z, p[1] - 24 * z); ctx.lineTo(p[0] + 2 * z, p[1] - 24 * z); ctx.lineTo(p[0] + 3 * z, p[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -368,4 +401,28 @@ export function drawCar(ctx, view, c) {
   const cw = c.bus ? w : w * 0.55, cd = c.bus ? d : d * 0.55, cx = c.bus ? c.x : c.x + (w - cw) / 2, cy = c.bus ? c.y : c.y + (d - cd) / 2;
   if (!c.bus) box(ctx, view, cx, cy, cw, cd, 7, 2 + h, { top: shade(c.col, 0.1), l: '#a6c0cf', r: '#6f8794' }, { lw: 0.7 });
   else { ctx.fillStyle = C.paper; }
+}
+
+// pines, palms and cacti for the themed towns (round trees stay in drawTree)
+function drawTreeStyled(ctx, view, tr) {
+  const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, st = tr.style, h = hash(tr.x, tr.y, 5);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink;
+  if (st === 'pine') {
+    ctx.lineWidth = ink * 1.1; ctx.fillStyle = '#5a3a2c'; ctx.fillRect(p[0] - 2 * z, p[1] - 12 * z, 4 * z, 12 * z); ctx.strokeRect(p[0] - 2 * z, p[1] - 12 * z, 4 * z, 12 * z);
+    const g = mix('#3f7a50', '#2f6a58', h);
+    for (let k = 0; k < 3; k++) { const y = p[1] - (8 + k * 16) * z, w = (20 - k * 5) * z; ctx.fillStyle = k % 2 ? shade(g, 0.08) : g; ctx.lineWidth = ink * 1.8; ctx.beginPath(); ctx.moveTo(p[0] - w, y); ctx.lineTo(p[0], y - 26 * z); ctx.lineTo(p[0] + w, y); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = shade(g, -0.25); ctx.beginPath(); ctx.moveTo(p[0] + w * 0.15, y - 20 * z); ctx.lineTo(p[0] + w, y); ctx.lineTo(p[0] + w * 0.1, y); ctx.closePath(); ctx.fill(); }
+  } else if (st === 'palm') {
+    ctx.lineWidth = ink * 2.2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[0] + 6 * z, p[1] - 22 * z, p[0] + 2 * z, p[1] - 42 * z); ctx.stroke();
+    ctx.strokeStyle = '#a77a4c'; ctx.lineWidth = ink * 1.1 + 2 * z; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[0] + 6 * z, p[1] - 22 * z, p[0] + 2 * z, p[1] - 42 * z); ctx.stroke();
+    const tx = p[0] + 2 * z, ty = p[1] - 42 * z;
+    for (let k = 0; k < 6; k++) { const a = k * 1.05 + h * 2, ex = tx + Math.cos(a) * 22 * z, ey = ty + Math.sin(a) * 9 * z + 8 * z; ctx.strokeStyle = C.ink; ctx.fillStyle = k % 2 ? '#4f9a4a' : '#5fb05a'; ctx.lineWidth = ink * 1.4; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo((tx + ex) / 2, Math.min(ty, ey) - 10 * z, ex, ey); ctx.quadraticCurveTo((tx + ex) / 2, Math.min(ty, ey) - 3 * z, tx, ty + 1 * z); ctx.fill(); ctx.stroke(); }
+  } else if (st === 'cactus') {
+    const g = mix('#5fa05a', '#4f8f62', h);
+    const limb = (x0, y0, x1, y1, w) => { ctx.strokeStyle = C.ink; ctx.lineCap = 'round'; ctx.lineWidth = w * z + ink * 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = g; ctx.lineWidth = w * z; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+    limb(p[0], p[1], p[0], p[1] - 34 * z, 8);
+    limb(p[0], p[1] - 14 * z, p[0] - 9 * z, p[1] - 14 * z, 5); limb(p[0] - 9 * z, p[1] - 14 * z, p[0] - 9 * z, p[1] - 26 * z, 5);
+    if (h > 0.4) { limb(p[0], p[1] - 20 * z, p[0] + 9 * z, p[1] - 20 * z, 5); limb(p[0] + 9 * z, p[1] - 20 * z, p[0] + 9 * z, p[1] - 30 * z, 5); }
+    ctx.strokeStyle = shade(g, 0.4); ctx.lineWidth = ink * 0.6; ctx.beginPath(); ctx.moveTo(p[0] - 1.5 * z, p[1] - 4 * z); ctx.lineTo(p[0] - 1.5 * z, p[1] - 30 * z); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
 }

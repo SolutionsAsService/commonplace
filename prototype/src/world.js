@@ -1,9 +1,10 @@
 import { RNG } from './rng.js';
 import { ZONES } from './data.js';
+import { WTHEMES, tintWall, treeStyle } from './themes.js';
 
-export const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8 };
-export const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK]);
-export const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2 };
+export const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8, SAND: 9 };
+export const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);
+export const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2, [T.SAND]: 1.8 };
 export const SIZES = {
   hamlet: { W: 40, H: 34, pop: 34, name: 'Hamlet', label: 'Hamlet', nc: 3, nr: 2 },
   small: { W: 56, H: 42, pop: 62, name: 'Small Town', label: 'Small town', nc: 3, nr: 3 },
@@ -35,24 +36,24 @@ const FILL = {
 const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'Rowan Lofts', 'Maple Mews'];
 const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
-export function genWorld(seed, sizeKey = 'small') {
+export function genWorld(seed, sizeKey = 'small', theme = 'river') {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const w = build(seed + attempt * 7919, sizeKey);
+    const w = build(seed + attempt * 7919, sizeKey, theme);
     if (w && validate(w).ok) { w.seed = seed; return w; }
   }
   throw new Error('world generation failed for seed ' + seed);
 }
 
 const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
-export function build(seed, sizeKey) {
-  const S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
+export function build(seed, sizeKey, theme = 'river') {
+  const TH = WTHEMES[theme] || WTHEMES.river, S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
   const tiles = new Uint8Array(W * H).fill(T.GRASS);
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
   const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
   // ---- 1. river with a gentle meander, bridges where roads cross ----
-  const rw = sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
+  const rw = TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
   for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
   const landR = Math.min(...xr) - 2;            // last interior x for blocks
   // ---- 2. street grid ----
@@ -138,7 +139,7 @@ export function build(seed, sizeKey) {
       const s = SPEC[o.k], d = Math.min(r.d, s.d[1]), y = r.yb - d + 1, z = ZONES[r.zone];
       const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
         door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d }, side: 'S',
-        wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
+        wall: tintWall(rng.pick(z.wall), TH), wall2: tintWall(rng.pick(z.wall), TH), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
         roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
       if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
       if (b.zone === 'downtown' && (b.kind === 'cafe' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'apts')) b.floors = Math.max(b.floors, rng.int(1, 3));
@@ -169,9 +170,10 @@ export function build(seed, sizeKey) {
     const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
     const edge = x < 3 || y < 2 || y >= H - 3 || x > xr[y] + rw;
     const bank = x > xr[y] + rw - 1 || x < xr[y] && x > xr[y] - 3;
-    const p = edge ? 0.62 : t === T.PARK ? 0.2 : 0.12;
-    if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15) }); }
+    const p = (edge ? 0.62 : t === T.PARK ? 0.2 : 0.12) * TH.tree;
+    if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15), style: treeStyle(TH, x, y) }); }
   }
+  if (TH.beach) for (let y = 0; y < H; y++) for (let x = Math.max(0, xr[y] - TH.beach); x < xr[y]; x++) if (get(x, y) === T.GRASS) set(x, y, T.SAND);
   for (const y of hr) for (let x = 3; x < landR; x += 5) { if (!nearDoor(x, y - 1)) lamps.push({ x, y: y - 1 }); if (!nearDoor(x + 2, y + 2)) lamps.push({ x: x + 2, y: y + 2 }); }
   for (const b of blocks) {
     if (b.park) { benches.push({ x: Math.round(b.cx) + 2, y: Math.round(b.cy) + 1 }, { x: Math.round(b.cx) - 3, y: Math.round(b.cy) - 2 }); for (let i = 0; i < 4; i++) spots.push({ x: b.x0 + 1 + i * Math.max(1, (b.w - 3) / 3), y: Math.round(b.cy) + 1 }); }
@@ -183,13 +185,13 @@ export function build(seed, sizeKey) {
   if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
   // lighthouse on the far bank
   const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
-  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: TH.light || 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
   // crosswalks at every intersection, lane marks along the streets between them
   const cross = [], marks = [];
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 export function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }

@@ -82,6 +82,10 @@ gantt
 - **Simulation tiers (§21):** tier 1 within 20 tiles of the player at full detail; tier 2 districts on schedules with teleport travel; tier 3 statistical (employment, births, finances). Test: a 450 person day runs in under 600 ms headless and the same seed replays to the same hash.
 - **Acceptance:** `tools/sizes.mjs` rows for city and metropolis (0 invalid, 0 stuck); a skyline screenshot; people-to-jobs ratio printed.
 
+## Slice 8: themes and history (built)
+
+Five world themes as data (`src/themes.js`), a `SAND` tile, themed trees and backdrops, and generated history with plaques and a town-hall archive (`src/history.js`). Tests: `tools/themes.mjs`, `tools/scenario4.mjs`. Gaps: no theme-specific buildings or jobs (a harbour master, a miner), no weather, no history-driven NPC memory.
+
 ## Slice 7: pets
 
 - `sim.pets`: dog, cat, bird, fish; each with owner, needs (food, play, rest), a name, a look (coat colours, ears, tail). Dogs follow the owner outdoors on a leash radius of 2 tiles; cats keep to home and the yard; birds and fish stay in rooms.

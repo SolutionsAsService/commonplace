@@ -419,6 +419,27 @@ function darkness(h) {
   return 0;
 }
 
+// ---- themes.js ----
+
+// World themes. The default (river) keeps the original generator output byte for byte; the others change the
+// water body, the ground, the planting, the wall palette and the backdrop. Rules are data, so a mod can add one.
+const WTHEMES = {
+  river: { name: 'River town', blurb: 'A river with bridges, round trees and warm walls.', ground: ['#8cc45a', '#97cf63'], tuft: '#5c6a37', sand: '#f0dca8', water: '#5fb3d6', waterHi: '#d4f0fa', slab: ['#c98a56', '#a86e42', '#8a5a34'], backdrop: null, tree: 1, styles: null, tint: null, beach: 0 },
+  coastal: { name: 'Coastal', blurb: 'A harbour town on a wide sea, with beaches and palms.', rw: n => (n === 'hamlet' ? 6 : 7), ground: ['#9ccf6a', '#a6d874'], tuft: '#5f7a3c', sand: '#f2e0b0', water: '#4fb0d8', waterHi: '#e2f6fb', slab: ['#d9a066', '#b87c4a', '#946236'], backdrop: 'sea', tree: 0.8, styles: [['palm', 0.5], ['round', 0.5]], tint: ['#9fd8e0', 0.18], beach: 3, light: 'Harbour Light' },
+  mountain: { name: 'Mountain', blurb: 'A valley under peaks: narrow stream, pines, stone and slate.', rw: () => 3, ground: ['#7aa870', '#85b27a'], tuft: '#4a6a3e', sand: '#cfc8b8', water: '#6fb0cc', waterHi: '#e0f2f6', slab: ['#8d8a96', '#6f6c7a', '#55525e'], backdrop: 'peaks', tree: 1.5, styles: [['pine', 0.8], ['round', 0.2]], tint: ['#9aa6b8', 0.22], beach: 0, light: 'Summit Beacon' },
+  desert: { name: 'Desert', blurb: 'A canal town in the sand: adobe walls, cacti, long shadows.', rw: () => 3, ground: ['#e3c07a', '#ebca86'], tuft: '#a9854a', sand: '#f2d896', water: '#46b3a8', waterHi: '#d8f5ee', slab: ['#d29a5e', '#b27a44', '#8e5e32'], backdrop: 'dunes', tree: 0.5, styles: [['cactus', 0.65], ['palm', 0.35]], tint: ['#e8b070', 0.3], beach: 0, light: 'Dune Watchtower' },
+  industrial: { name: 'Industrial', blurb: 'A foundry town: grey ground, chimneys, brick and haze.', rw: () => 4, ground: ['#8a9a72', '#94a47c'], tuft: '#56603f', sand: '#bdb6a8', water: '#6c9aae', waterHi: '#cfe0e6', slab: ['#9a7a62', '#7a5e4a', '#5a4434'], backdrop: 'stacks', tree: 0.55, styles: [['round', 0.6], ['pine', 0.4]], tint: ['#a8967e', 0.25], beach: 0, light: 'Signal Tower' },
+};
+const THEME_KEYS = Object.keys(WTHEMES);
+const themeOf = w => WTHEMES[(w && w.theme) || 'river'] || WTHEMES.river;
+const tintWall = (c, th) => (th.tint ? mix(c, th.tint[0], th.tint[1]) : c);
+function treeStyle(th, x, y) {
+  if (!th.styles) return undefined;
+  let u = hash(x, y, 91);
+  for (const [s, w] of th.styles) { u -= w; if (u <= 0) return s; }
+  return th.styles[0][0];
+}
+
 // ---- iso.js ----
 
 const TW = 64, TH = 32;
@@ -468,9 +489,10 @@ function rr(ctx, x, y, w, h, r = 0) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx
 // ---- world.js ----
 
 
-const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8 };
-const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK]);
-const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2 };
+
+const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8, SAND: 9 };
+const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);
+const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2, [T.SAND]: 1.8 };
 const SIZES = {
   hamlet: { W: 40, H: 34, pop: 34, name: 'Hamlet', label: 'Hamlet', nc: 3, nr: 2 },
   small: { W: 56, H: 42, pop: 62, name: 'Small Town', label: 'Small town', nc: 3, nr: 3 },
@@ -502,24 +524,24 @@ const FILL = {
 const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'Rowan Lofts', 'Maple Mews'];
 const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
-function genWorld(seed, sizeKey = 'small') {
+function genWorld(seed, sizeKey = 'small', theme = 'river') {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const w = build(seed + attempt * 7919, sizeKey);
+    const w = build(seed + attempt * 7919, sizeKey, theme);
     if (w && validate(w).ok) { w.seed = seed; return w; }
   }
   throw new Error('world generation failed for seed ' + seed);
 }
 
 const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
-function build(seed, sizeKey) {
-  const S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
+function build(seed, sizeKey, theme = 'river') {
+  const TH = WTHEMES[theme] || WTHEMES.river, S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
   const tiles = new Uint8Array(W * H).fill(T.GRASS);
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
   const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
   // ---- 1. river with a gentle meander, bridges where roads cross ----
-  const rw = sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
+  const rw = TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
   for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
   const landR = Math.min(...xr) - 2;            // last interior x for blocks
   // ---- 2. street grid ----
@@ -605,7 +627,7 @@ function build(seed, sizeKey) {
       const s = SPEC[o.k], d = Math.min(r.d, s.d[1]), y = r.yb - d + 1, z = ZONES[r.zone];
       const b = { id: id++, kind: o.k, x, y, w: o.w, h: d, floors: rng.int(s.f[0], s.f[1]), zone: r.zone, name: null,
         door: { x: x + Math.floor(o.w / 2), y: y + d - 1 }, front: { x: x + Math.floor(o.w / 2), y: y + d }, side: 'S',
-        wall: rng.pick(z.wall), wall2: rng.pick(z.wall), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
+        wall: tintWall(rng.pick(z.wall), TH), wall2: tintWall(rng.pick(z.wall), TH), accent: rng.chance(0.5) ? z.a : z.b, accent2: rng.chance(0.5) ? z.b : z.a,
         roof: o.k === 'hall' ? 'clock' : o.k === 'mill' ? 'saw' : rng.pick(['flat', 'gable', 'flat', 'cornice']), seed: rng.int(1, 1e6) };
       if (b.kind === 'apts') { b.units = []; b.name = COURTS[apt++ % COURTS.length]; }
       if (b.zone === 'downtown' && (b.kind === 'cafe' || b.kind === 'bakery' || b.kind === 'hardware' || b.kind === 'apts')) b.floors = Math.max(b.floors, rng.int(1, 3));
@@ -636,9 +658,10 @@ function build(seed, sizeKey) {
     const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
     const edge = x < 3 || y < 2 || y >= H - 3 || x > xr[y] + rw;
     const bank = x > xr[y] + rw - 1 || x < xr[y] && x > xr[y] - 3;
-    const p = edge ? 0.62 : t === T.PARK ? 0.2 : 0.12;
-    if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15) }); }
+    const p = (edge ? 0.62 : t === T.PARK ? 0.2 : 0.12) * TH.tree;
+    if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15), style: treeStyle(TH, x, y) }); }
   }
+  if (TH.beach) for (let y = 0; y < H; y++) for (let x = Math.max(0, xr[y] - TH.beach); x < xr[y]; x++) if (get(x, y) === T.GRASS) set(x, y, T.SAND);
   for (const y of hr) for (let x = 3; x < landR; x += 5) { if (!nearDoor(x, y - 1)) lamps.push({ x, y: y - 1 }); if (!nearDoor(x + 2, y + 2)) lamps.push({ x: x + 2, y: y + 2 }); }
   for (const b of blocks) {
     if (b.park) { benches.push({ x: Math.round(b.cx) + 2, y: Math.round(b.cy) + 1 }, { x: Math.round(b.cx) - 3, y: Math.round(b.cy) - 2 }); for (let i = 0; i < 4; i++) spots.push({ x: b.x0 + 1 + i * Math.max(1, (b.w - 3) / 3), y: Math.round(b.cy) + 1 }); }
@@ -650,13 +673,13 @@ function build(seed, sizeKey) {
   if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
   // lighthouse on the far bank
   const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
-  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: TH.light || 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
   // crosswalks at every intersection, lane marks along the streets between them
   const cross = [], marks = [];
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
@@ -1677,7 +1700,85 @@ function petAction(sim, what, id, extra) {
   return { ok: false, text: '' };
 }
 
+// ---- history.js ----
+
+
+
+// Generated town history: a founding story, dated events tied to real buildings, and a build year for every building.
+// It has its own RNG stream (never sim.rng), so it cannot change who lives where or how the first day plays out.
+const ORIGIN = {
+  river: ['a ferry crossing where the road met the river', 'a mill race and a ford'],
+  coastal: ['a fishing harbour and a salt works', 'a landing for coastal steamers'],
+  mountain: ['a lumber camp at the foot of the pass', 'a silver claim and a toll road'],
+  desert: ['a well and a railway water stop', 'an irrigation canal dug by hand'],
+  industrial: ['a foundry beside a railway yard', 'a brickworks and a company store'],
+};
+const COMMON = [
+  ['fire', 'The Great Fire', y => `A fire in ${y} took a whole row of timber shopfronts. The town rebuilt in brick and made a rule about chimneys.`, ['hall', 'diner', 'books']],
+  ['election', 'The Close Vote', y => `The ${y} mayoral vote was settled by eleven ballots. Both candidates kept their grudge for thirty years.`, ['hall']],
+  ['school', 'The School Opens', y => `Lessons began in ${y} with forty children and one stove. Half the town can still name the first teacher.`, ['school']],
+  ['boom', 'The Boom Years', y => `After ${y} the population doubled in a decade and the main streets were paved.`, ['market']],
+  ['closure', 'The Closing', y => `A big employer shut its doors in ${y}. A third of the town left; the rest learned to open small shops.`, ['mill']],
+  ['festival', 'The First Lantern Night', y => `In ${y} residents hung lanterns along the streets to light a stranded wedding party home. They have done it every autumn since.`, ['hall', 'bar']],
+  ['clinic', 'The Fever Winter', y => `A fever winter in ${y} filled the schoolroom with cots. The clinic was founded the next spring.`, ['clinic']],
+  ['library', 'The Bookshop Bequest', y => `In ${y} a retired teacher left her whole library to the town, and the bookshop grew round it.`, ['books']],
+];
+const BY_THEME = {
+  river: [['flood', 'The Spring Flood', y => `The river rose over the promenade in ${y}. The bridges held; the lower streets were rebuilt a metre higher.`, ['mill']]],
+  coastal: [['storm', 'The Great Storm', y => `A gale in ${y} wrecked half the fishing fleet. The lighthouse stood, and the harbour wall was rebuilt twice as high.`, ['light']], ['harbour', 'The Harbour Dredged', y => `Dredging in ${y} let larger boats reach the quay, and the town trade tripled.`, ['market']]],
+  mountain: [['slide', 'The Rockslide', y => `A slide in ${y} closed the pass for a winter. The town lived on stored flour and the school stove.`, ['hall']], ['pass', 'The Pass Road Opens', y => `The road over the pass opened in ${y}. Strangers arrived the same month.`, ['market']]],
+  desert: [['drought', 'The Long Dry', y => `In ${y} the canal ran thin for two summers. Water rights became the only subject at the town hall.`, ['hall']], ['rail', 'The Railway Comes', y => `The railway reached the water stop in ${y} and the well became a market.`, ['market']]],
+  industrial: [['strike', 'The Foundry Strike', y => `A strike in ${y} lasted nine weeks. The mill kept its doors shut and the diner fed the picket for free.`, ['mill', 'diner']], ['smog', 'The Grey Winter', y => `A windless winter in ${y} sat soot on the whole town. Chimney rules followed.`, ['clinic']]],
+};
+const BUILT = { hall: [0, 14], mill: [8, 30], school: [14, 45], clinic: [40, 90], police: [50, 110], bar: [10, 80], diner: [30, 100], books: [20, 100], market: [25, 90], ledger: [30, 100], cafe: [70, 160], bakery: [10, 90], hardware: [10, 80], shelter: [140, 170], tower: [150, 185], hotel: [100, 170], bank: [20, 120], apts: [90, 175] };
+
+function genHistory(sim) {
+  const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;
+  const founded = 1840 + rng.int(0, 56), pick = a => a[rng.int(0, a.length - 1)];
+  const founders = [pick(FIRST_F) + ' ' + pick(LAST), pick(FIRST_M) + ' ' + pick(LAST)];
+  const origin = pick(ORIGIN[th] || ORIGIN.river);
+  const first = bk => w.bldgs.find(b => b.kind === bk);
+  const pool = (COMMON.concat(BY_THEME[th] || [])).slice(); rng.shuffle(pool);
+  const picks = pool.slice(0, Math.min(pool.length, 7)).map(e => ({ ...e })), span = now - founded - 14;
+  const events = picks.map((e, i) => {
+    const year = founded + 8 + Math.round((i + rng.next() * 0.8) * span / picks.length), kinds = e[3], tgt = kinds.map(first).find(Boolean);
+    return { id: e[0], year, title: e[1], text: e[2](year), bid: tgt ? tgt.id : null };
+  }).sort((a, b) => a.year - b.year);
+  events.unshift({ id: 'founding', year: founded, title: 'The Founding', text: `${founders[0]} and ${founders[1]} settled beside ${origin}. The town takes ${founded} as its year one.`, bid: first('hall') ? first('hall').id : null });
+  const built = {};
+  for (const b of w.bldgs) {
+    const r = BUILT[b.kind], zoneOld = b.zone === 'founders' ? 0 : b.zone === 'oldtown' ? 0.15 : b.zone === 'core' ? 0.8 : 0.4;
+    let y;
+    if (b.kind === 'light') y = founded + 25 + rng.int(0, 30);
+    else if (b.kind === 'house') y = Math.round(founded + 10 + (now - founded - 30) * Math.min(1, zoneOld + rng.next() * 0.55));
+    else if (r) y = Math.min(now - 1, founded + r[0] + rng.int(0, Math.max(1, r[1] - r[0])));
+    else y = founded + rng.int(20, 120);
+    built[b.id] = Math.min(now - 1, y);
+  }
+  for (const e of events) if (e.bid != null && e.id !== 'founding') built[e.bid] = Math.min(built[e.bid], e.year > built[e.bid] ? built[e.bid] : e.year - 1);   // a building that "happened" must exist
+  const byBuilding = {}; for (const e of events) if (e.bid != null) (byBuilding[e.bid] = byBuilding[e.bid] || []).push(e.id);
+  return { theme: th, founded, founders, origin, events, built, byBuilding, read: [] };
+}
+
+const plaqueOf = (sim, b) => {
+  const h = sim.history; if (!h || b == null) return null;
+  const ev = (h.byBuilding[b.id] || []).map(id => h.events.find(e => e.id === id)).filter(Boolean);
+  return { built: h.built[b.id], events: ev };
+};
+
+// Reading the archive at the town hall: one entry per visit, a little writing practice each, and a lead for a story.
+function historyAction(sim, what) {
+  const p = sim.player, h = sim.history, hall = sim.world.bldgs.find(b => b.kind === 'hall');
+  if (what !== 'archive') return { ok: false, text: 'Unknown history action.' };
+  if (!hall || p.in !== hall.id) return { ok: false, text: `Go to ${hall ? hall.name || hall.title : 'the town hall'} to read the archive.` };
+  const next = h.events.find(e => !h.read.includes(e.id));
+  if (!next) return { ok: true, text: 'You have read the whole archive.' };
+  h.read.push(next.id); p.skills.writing = Math.min(100, p.skills.writing + 1);
+  return { ok: true, text: `${next.title} (${next.year}): ${next.text}` };
+}
+
 // ---- sim.js ----
+
 
 
 
@@ -1696,8 +1797,9 @@ function createSim(seed = 1842, opts = {}) {
   const size = opts.size || 'small';
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
     results: [], couples: {}, nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
-  sim.size = size; sim.world = genWorld(seed, size);
+  sim.size = size; sim.theme = opts.theme || 'river'; sim.world = genWorld(seed, size, sim.theme);
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
+  sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
   seedSecrets(sim); initCouples(sim); genPets(sim);
@@ -2705,6 +2807,7 @@ function drawTower(ctx, view, sim, env, b, opts, drawSignFn) {
 
 
 
+
 const FL = 30; // px per storey
 const TREE_COL = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
 
@@ -2756,16 +2859,46 @@ function drawSky(ctx, cw, ch, h, view, t) {
   return floorY;
 }
 
+// ---------- theme backdrops: drawn outside the map along its two back edges ----------
+function drawBackdrop(ctx, view, w, TH, t) {
+  if (!TH.backdrop || TH.backdrop === 'sea') return;
+  const ink = view.ink, z = view.zoom, kind = TH.backdrop;
+  const draw = (ax, ay, dx, dy, n) => {
+    for (let i = -1; i < n; i++) {
+      const u = i * 5 + 1, hh = hash(Math.round(ax + dx * u), Math.round(ay + dy * u), 17), px = ax + dx * u, py = ay + dy * u, off = -2 - hh * 2;
+      const ox = dx ? 0 : off, oy = dx ? off : 0;                      // push outward from the map
+      if (kind === 'peaks') {
+        const ht = 70 + hh * 110, a = view.p(px, py, 0), b = view.p(px + dx * 7, py + dy * 7, 0), c = view.p(px + dx * 3.5 + ox, py + dy * 3.5 + oy, ht);
+        ctx.fillStyle = mix('#8d93ab', '#6f6a8a', hh); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.4; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.lineTo(...b); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const k = 0.72, sa = [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k], sb = [b[0] + (c[0] - b[0]) * k, b[1] + (c[1] - b[1]) * k];
+        ctx.fillStyle = C.paper; ctx.beginPath(); ctx.moveTo(...sa); ctx.lineTo(...c); ctx.lineTo(...sb); ctx.lineTo(sb[0] - 3 * z, sb[1] + 3 * z); ctx.lineTo((sa[0] + sb[0]) / 2, sa[1] + 5 * z); ctx.lineTo(sa[0] + 3 * z, sa[1] + 3 * z); ctx.closePath(); ctx.fill();
+      } else if (kind === 'dunes') {
+        const ht = 22 + hh * 26, a = view.p(px, py, 0), b = view.p(px + dx * 8, py + dy * 8, 0), c = view.p(px + dx * 4 + ox * 0.5, py + dy * 4 + oy * 0.5, ht);
+        ctx.fillStyle = mix('#e8c68a', '#d6a766', hh); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.2; ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(c[0] - 6 * z, c[1] - 4 * z, c[0], c[1]); ctx.quadraticCurveTo(c[0] + 8 * z, c[1] + 3 * z, b[0], b[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (kind === 'stacks' && i % 2 === 0) {
+        const ht = 60 + hh * 50, a = view.p(px + ox * 0.5, py + oy * 0.5, 0), c = view.p(px + ox * 0.5, py + oy * 0.5, ht);
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 7 * z + ink * 2; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
+        ctx.strokeStyle = '#a2584a'; ctx.lineWidth = 7 * z; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
+        ctx.strokeStyle = '#f0e6d2'; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.moveTo(c[0], c[1] + 6 * z); ctx.lineTo(c[0], c[1] + 12 * z); ctx.stroke();
+        for (let k = 0; k < 4; k++) { const ph = ((t * 0.00025 + hh + k * 0.25) % 1), r = (5 + ph * 11) * z; ctx.fillStyle = `rgba(150,140,160,${(0.55 * (1 - ph)).toFixed(2)})`; ctx.beginPath(); ctx.arc(c[0] + ph * 14 * z, c[1] - ph * 40 * z, r, 0, 7); ctx.fill(); }
+      }
+    }
+  };
+  draw(0, 0, 1, 0, Math.ceil(w.W / 5) + 1);          // along the back-left edge (y = 0)
+  draw(0, 0, 0, 1, Math.ceil(w.H / 5) + 1);          // along the back-right edge (x = 0)
+}
+
 // ---------- ground ----------
 const tileCls = t => (t === T.ROAD || t === T.BRIDGE ? 1 : t === T.WATER ? 2 : 0);
 function drawGround(ctx, view, sim, t, cull) {
-  const w = sim.world, ink = view.ink, W = w.W, H = w.H;
+  const w = sim.world, ink = view.ink, W = w.W, H = w.H, TH = themeOf(w);
+  drawBackdrop(ctx, view, w, TH, t);
   // earth slab (the "miniature" edge)
   const slab = 26 * view.zoom, sl = [view.p(0, H), view.p(W, H), [view.p(W, H)[0], view.p(W, H)[1] + slab], [view.p(0, H)[0], view.p(0, H)[1] + slab]];
-  poly(ctx, sl, '#c98a56', view);
+  poly(ctx, sl, TH.slab[0], view);
   const sr = [view.p(W, H), view.p(W, 0), [view.p(W, 0)[0], view.p(W, 0)[1] + slab], [view.p(W, H)[0], view.p(W, H)[1] + slab]];
-  poly(ctx, sr, '#a86e42', view);
-  ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
+  poly(ctx, sr, TH.slab[1], view);
+  ctx.strokeStyle = TH.slab[2]; ctx.lineWidth = ink * 0.6; for (const f of [0.4, 0.7]) { ctx.beginPath(); ctx.moveTo(sl[0][0], sl[0][1] + slab * f); ctx.lineTo(sl[1][0], sl[1][1] + slab * f); ctx.lineTo(sr[1][0], sr[1][1] + slab * f); ctx.stroke(); }
   // only the tiles on screen: a metropolis has 11,000 of them
   let gx0 = 1e9, gx1 = -1e9, gy0 = 1e9, gy1 = -1e9; const cwid = ctx.canvas.width, chei = ctx.canvas.height;
   for (const [qx, qy] of [[0, 0], [cwid, 0], [0, chei + 200], [cwid, chei + 200]]) { const [wx, wy] = view.inv(qx, qy); gx0 = Math.min(gx0, wx); gx1 = Math.max(gx1, wx); gy0 = Math.min(gy0, wy); gy1 = Math.max(gy1, wy); }
@@ -2775,21 +2908,22 @@ function drawGround(ctx, view, sim, t, cull) {
     if (cull(a, b, c, d)) continue;
     let col;
     switch (tt) {
-      case T.WATER: col = C.water; break;
+      case T.WATER: col = TH.water; break;
+      case T.SAND: col = hash(x, y, 3) > 0.7 ? shade(TH.sand, -0.06) : TH.sand; break;
       case T.ROAD: col = C.road; break;
       case T.BRIDGE: col = C.bridge; break;
       case T.PLAZA: col = C.plaza[(x + y) & 1]; break;
       case T.WALK: col = C.walk[(x * 3 + y) % 7 === 0 ? 1 : 0]; break;
       case T.PARK: col = C.park; break;
       case T.BLDG: col = C.walk[0]; break;
-      default: col = C.grass[hash(x, y) > 0.55 ? 1 : 0];
+      default: col = TH.ground[hash(x, y) > 0.55 ? 1 : 0];
     }
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
     if (tt === T.WATER) {
-      ctx.strokeStyle = C.waterHi; ctx.lineWidth = ink * 0.8; ctx.lineCap = 'round';
+      ctx.strokeStyle = TH.waterHi; ctx.lineWidth = ink * 0.8; ctx.lineCap = 'round';
       for (let k = 0; k < 2; k++) { const u = hash(x, y, k + 1), v = hash(y, x, k + 3), ph = Math.sin(t * 0.0016 + u * 9 + x * 0.7), p0 = view.p(x + 0.15 + u * 0.4 + ph * 0.08, y + 0.2 + v * 0.5); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(p0[0] + 5 * view.zoom, p0[1] - 3 * view.zoom, p0[0] + 10 * view.zoom, p0[1]); ctx.stroke(); }
     } else if (tt === T.GRASS || tt === T.PARK) {
-      ctx.strokeStyle = '#5c6a37'; ctx.lineWidth = ink * 0.6; ctx.lineCap = 'round';
+      ctx.strokeStyle = TH.tuft; ctx.lineWidth = ink * 0.6; ctx.lineCap = 'round';
       for (let k = 0; k < 2; k++) { const p0 = view.p(x + hash(x, y, k + 7), y + hash(y, x, k + 11)); ctx.beginPath(); ctx.moveTo(p0[0] - 2 * view.zoom, p0[1]); ctx.lineTo(p0[0], p0[1] - 4 * view.zoom); ctx.lineTo(p0[0] + 2 * view.zoom, p0[1]); ctx.stroke(); }
       if (hash(x, y, 5) < 0.18) { const p0 = view.p(x + hash(x, y, 2), y + hash(x, y, 4)); ctx.fillStyle = hash(x, y, 8) < 0.5 ? '#e09e4d' : '#bb4d24'; ctx.beginPath(); ctx.moveTo(p0[0], p0[1] - 2 * view.zoom); ctx.lineTo(p0[0] + 2.5 * view.zoom, p0[1]); ctx.lineTo(p0[0], p0[1] + 2 * view.zoom); ctx.lineTo(p0[0] - 2.5 * view.zoom, p0[1]); ctx.fill(); }
     } else if (tt === T.WALK || tt === T.PLAZA) {
@@ -3022,6 +3156,7 @@ function drawLighthouse(ctx, view, sim, env, b) {
 
 // ---------- trees, lamps, props ----------
 function drawTree(ctx, view, tr, env) {
+  if (tr.style && tr.style !== 'round') return drawTreeStyled(ctx, view, tr);
   const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, base = ['#6b8a4e', '#6b8a4e'].includes(tr.hue) ? '#5fb05a' : (((tr.x * 7 + tr.y * 3) % 3 === 0) ? '#7fc45a' : (TREE_COL.includes(tr.hue) ? tr.hue : '#e09e4d'));
   ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.1; ctx.fillStyle = '#5a3a2c';
   ctx.beginPath(); ctx.moveTo(p[0] - 3 * z, p[1]); ctx.lineTo(p[0] - 2 * z, p[1] - 24 * z); ctx.lineTo(p[0] + 2 * z, p[1] - 24 * z); ctx.lineTo(p[0] + 3 * z, p[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -3070,6 +3205,30 @@ function drawCar(ctx, view, c) {
   const cw = c.bus ? w : w * 0.55, cd = c.bus ? d : d * 0.55, cx = c.bus ? c.x : c.x + (w - cw) / 2, cy = c.bus ? c.y : c.y + (d - cd) / 2;
   if (!c.bus) box(ctx, view, cx, cy, cw, cd, 7, 2 + h, { top: shade(c.col, 0.1), l: '#a6c0cf', r: '#6f8794' }, { lw: 0.7 });
   else { ctx.fillStyle = C.paper; }
+}
+
+// pines, palms and cacti for the themed towns (round trees stay in drawTree)
+function drawTreeStyled(ctx, view, tr) {
+  const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, st = tr.style, h = hash(tr.x, tr.y, 5);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink;
+  if (st === 'pine') {
+    ctx.lineWidth = ink * 1.1; ctx.fillStyle = '#5a3a2c'; ctx.fillRect(p[0] - 2 * z, p[1] - 12 * z, 4 * z, 12 * z); ctx.strokeRect(p[0] - 2 * z, p[1] - 12 * z, 4 * z, 12 * z);
+    const g = mix('#3f7a50', '#2f6a58', h);
+    for (let k = 0; k < 3; k++) { const y = p[1] - (8 + k * 16) * z, w = (20 - k * 5) * z; ctx.fillStyle = k % 2 ? shade(g, 0.08) : g; ctx.lineWidth = ink * 1.8; ctx.beginPath(); ctx.moveTo(p[0] - w, y); ctx.lineTo(p[0], y - 26 * z); ctx.lineTo(p[0] + w, y); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = shade(g, -0.25); ctx.beginPath(); ctx.moveTo(p[0] + w * 0.15, y - 20 * z); ctx.lineTo(p[0] + w, y); ctx.lineTo(p[0] + w * 0.1, y); ctx.closePath(); ctx.fill(); }
+  } else if (st === 'palm') {
+    ctx.lineWidth = ink * 2.2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[0] + 6 * z, p[1] - 22 * z, p[0] + 2 * z, p[1] - 42 * z); ctx.stroke();
+    ctx.strokeStyle = '#a77a4c'; ctx.lineWidth = ink * 1.1 + 2 * z; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[0] + 6 * z, p[1] - 22 * z, p[0] + 2 * z, p[1] - 42 * z); ctx.stroke();
+    const tx = p[0] + 2 * z, ty = p[1] - 42 * z;
+    for (let k = 0; k < 6; k++) { const a = k * 1.05 + h * 2, ex = tx + Math.cos(a) * 22 * z, ey = ty + Math.sin(a) * 9 * z + 8 * z; ctx.strokeStyle = C.ink; ctx.fillStyle = k % 2 ? '#4f9a4a' : '#5fb05a'; ctx.lineWidth = ink * 1.4; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo((tx + ex) / 2, Math.min(ty, ey) - 10 * z, ex, ey); ctx.quadraticCurveTo((tx + ex) / 2, Math.min(ty, ey) - 3 * z, tx, ty + 1 * z); ctx.fill(); ctx.stroke(); }
+  } else if (st === 'cactus') {
+    const g = mix('#5fa05a', '#4f8f62', h);
+    const limb = (x0, y0, x1, y1, w) => { ctx.strokeStyle = C.ink; ctx.lineCap = 'round'; ctx.lineWidth = w * z + ink * 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = g; ctx.lineWidth = w * z; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+    limb(p[0], p[1], p[0], p[1] - 34 * z, 8);
+    limb(p[0], p[1] - 14 * z, p[0] - 9 * z, p[1] - 14 * z, 5); limb(p[0] - 9 * z, p[1] - 14 * z, p[0] - 9 * z, p[1] - 26 * z, 5);
+    if (h > 0.4) { limb(p[0], p[1] - 20 * z, p[0] + 9 * z, p[1] - 20 * z, 5); limb(p[0] + 9 * z, p[1] - 20 * z, p[0] + 9 * z, p[1] - 30 * z, 5); }
+    ctx.strokeStyle = shade(g, 0.4); ctx.lineWidth = ink * 0.6; ctx.beginPath(); ctx.moveTo(p[0] - 1.5 * z, p[1] - 4 * z); ctx.lineTo(p[0] - 1.5 * z, p[1] - 30 * z); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
 }
 
 // ---- draw_interior.js ----
@@ -3465,6 +3624,8 @@ class Renderer {
 
 
 
+
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -3503,8 +3664,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist]'); if (!t) return;
       const d = t.dataset;
+      if (d.hist) { const r = this.g.exec({ k: 'hist', what: d.hist }); this.toast(r && r.text, 7000); this.renderPanel(); return; }
       if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
       if (d.cam) { this.g.camera(d.cam); return; }
       if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
@@ -3568,7 +3730,7 @@ class UI {
   // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
   openCreator() {
     const p = this.sim.player;
-    this.cr = this.cr || { name: p.name, look: { ...defaultLook(), ...p.look }, seed: this.g.seed, size: this.g.size, tab: 'face', turn: 0, walk: true };
+    this.cr = this.cr || { name: p.name, look: { ...defaultLook(), ...p.look }, seed: this.g.seed, size: this.g.size, theme: this.g.theme, tab: 'face', turn: 0, walk: true };
     this.$('creator').classList.remove('hidden'); this.renderCreator();
     clearInterval(this._crT); this._crT = setInterval(() => this.drawCrPreview(), 60);
   }
@@ -3579,6 +3741,7 @@ class UI {
     else if (k === 'walk') c.walk = !c.walk;
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
     else if (k === 'size') c.size = v;
+    else if (k === 'theme') c.theme = v;
     else if (k === 'pet') c.pet = v;
     else if (k === 'dice') c.seed = Math.floor(Math.random() * 90000) + 1000;
     else if (k === 'rand') { c.look = { ...c.look, ...randomLook({ next: Math.random }, Math.random() < 0.5 ? 'f' : 'm', 28), outfit: L.outfit, h: 1, wide: 1 }; }
@@ -3611,7 +3774,7 @@ class UI {
       body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
       outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
       extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
-      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
+      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD THEME', `<div class="sw-row">${THEME_KEYS.map(v => `<button class="sw-b ${(c.theme || 'river') === v ? 'on' : ''}" data-cr="theme:${v}">${WTHEMES[v].name}</button>`).join('')}</div><small>${esc(WTHEMES[c.theme || 'river'].blurb)}</small>`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
     };
     const saved = this.crSaved();
     el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div class="crside"><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas>
@@ -3633,7 +3796,8 @@ class UI {
     if (key === this._xk) return; this._xk = key;
     if (id == null || p_in(sim)) { el.classList.add('hidden'); return; }
     const b = sim.world.bldgs[id], who = sim.npcs.filter(n => n.in === id && !n.isPlayer);
-    el.innerHTML = `<h3>${esc(b.name || b.title)}</h3><div class="who2">${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${who.length} inside${who.length ? ': ' + who.slice(0, 8).map(n => esc(first(n.name)) + ' <i>(' + esc((n.label || n.act || '').toLowerCase()) + ')</i>').join(', ') + (who.length > 8 ? '…' : '') : ''}</div><div class="btns"><button class="btn" data-cmd="xenter">Go in</button><button class="btn dim" data-cmd="xclose">Close</button></div>`;
+    const pq = plaqueOf(sim, b), plaque = pq ? `<div class="who2">Built ${pq.built}${pq.events.length ? ' · ' + pq.events.map(e => esc(e.title) + ' (' + e.year + ')').join(', ') : ''}</div>` : '';
+    el.innerHTML = `<h3>${esc(b.name || b.title)}</h3>${plaque}<div class="who2">${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${who.length} inside${who.length ? ': ' + who.slice(0, 8).map(n => esc(first(n.name)) + ' <i>(' + esc((n.label || n.act || '').toLowerCase()) + ')</i>').join(', ') + (who.length > 8 ? '…' : '') : ''}</div><div class="btns"><button class="btn" data-cmd="xenter">Go in</button><button class="btn dim" data-cmd="xclose">Close</button></div>`;
     el.classList.remove('hidden');
   }
   nearZone() { return null; }
@@ -3819,8 +3983,16 @@ class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
+    h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
     for (const [id, z] of Object.entries(ZONES)) { const bs = sim.world.bldgs.filter(b => b.zone === id), res = sim.npcs.filter(n => n.home.zone === id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:linear-gradient(${z.a} 50%,${z.b} 50%)"></span><span><b>${z.name}</b><small>${bs.length} buildings · ${res} residents</small></span></div>`; }
+    return h;
+  }
+  historyBlock() {
+    const sim = this.sim, H = sim.history, p = sim.player, hall = sim.world.bldgs.find(b => b.kind === 'hall'), here = hall && p.in === hall.id, th = WTHEMES[sim.theme || 'river'];
+    let h = `<div class="sec">${esc(th.name)} town · founded ${H.founded}</div><p class="hint">${esc(H.events[0].text)}</p>`;
+    h += H.events.slice(1).map(e => { const known = H.read.includes(e.id); return `<div class="ev"><time>${e.year}</time>${known ? `<b>${esc(e.title)}</b> ${esc(e.text)}` : `<b>${esc(e.title)}</b> <i>(read the archive at the hall to learn more)</i>`}</div>`; }).join('');
+    h += `<div class="btns"><button class="btn" data-hist="archive" ${here ? '' : 'disabled title="Go to the town hall first"'}>Read the archive (${H.read.length}/${H.events.length})</button></div>`;
     return h;
   }
   journal() {
@@ -3847,12 +4019,13 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
 class Game {
   constructor() {
-    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small';
+    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small'; this.theme = new URLSearchParams(location.search).get('theme') || 'river';
     this.cmds = []; this.speed = 2; this.prevSpeed = 1; this.acc = 0; this.playing = false;
     this.cv = document.getElementById('cv');
     this.boot(this.seed);
@@ -3864,8 +4037,8 @@ class Game {
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
   }
-  boot(seed, cmds = [], upto = null, size = this.size) {
-    this.seed = seed; this.size = size; this.sim = createSim(seed, { size }); this.cmds = [];
+  boot(seed, cmds = [], upto = null, size = this.size, theme = this.theme) {
+    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme }); this.cmds = [];
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
@@ -3892,6 +4065,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
+      case 'hist': return historyAction(sim, cmd.what);
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
     }
   }
@@ -3903,11 +4077,11 @@ class Game {
   hash() { return snapshotHash(this.sim); }
   townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
-  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
     let s; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
     if (!s) { this.ui.toast('No save found.'); return false; }
-    this.boot(s.seed, s.cmds, s.t, s.size || 'small'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
+    this.boot(s.seed, s.cmds, s.t, s.size || 'small', s.theme || 'river'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
@@ -3922,7 +4096,7 @@ class Game {
     else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
   }
   startWithLook(cr) {
-    if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size);
+    if ((cr.seed && cr.seed !== this.seed) || (cr.size && cr.size !== this.size) || (cr.theme && cr.theme !== this.theme)) this.boot(cr.seed || this.seed, [], null, cr.size || this.size, cr.theme || this.theme);
     this.styled = true;
     this.exec({ k: 'look', look: cr.look, name: cr.name });
     if (cr.pet && cr.pet !== 'none') this.exec({ k: 'pet', what: 'starter', id: cr.pet, extra: cr.petName });
@@ -3990,7 +4164,7 @@ class Game {
       else if (k === 'q' || k === 'Q') this.camera('left'); else if (k === 'e' || k === 'E') this.camera('right'); else if (k === 'x' || k === 'X') this.camera('xray');
       else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
     });
-    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
+    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
   }
 }
 new Game();

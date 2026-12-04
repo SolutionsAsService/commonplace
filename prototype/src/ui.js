@@ -7,6 +7,8 @@ import { storyValue } from './player.js';
 import { SKILLS, vacancies, odds, canStartShift, JOB_REQ } from './career.js';
 import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
+import { plaqueOf } from './history.js';
+import { WTHEMES, THEME_KEYS } from './themes.js';
 import { SKINS, HAIR_COLS, EYE_COLS, CLOTH_COLS, HAIR_STYLES, FACE_SHAPES, EYE_SHAPES, BROWS, NOSES, MOUTHS, FACIAL, GLASSES, HATS, EARRINGS, NECK, BAGS, SHOES, BOTTOMS, SLEEVES, OUTFIT_LIST, BODIES, defaultLook, randomLook } from './looks.js';
 
 const ICON = {
@@ -47,8 +49,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist]'); if (!t) return;
       const d = t.dataset;
+      if (d.hist) { const r = this.g.exec({ k: 'hist', what: d.hist }); this.toast(r && r.text, 7000); this.renderPanel(); return; }
       if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
       if (d.cam) { this.g.camera(d.cam); return; }
       if (d.job) { const r = this.g.exec({ k: 'job', what: d.job, a: isNaN(+d.a) ? d.a : +d.a, b: d.b !== undefined ? +d.b : undefined }); this.toast(r && r.text); this.renderPanel(); this.renderNeeds(); return; }
@@ -112,7 +115,7 @@ export class UI {
   // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
   openCreator() {
     const p = this.sim.player;
-    this.cr = this.cr || { name: p.name, look: { ...defaultLook(), ...p.look }, seed: this.g.seed, size: this.g.size, tab: 'face', turn: 0, walk: true };
+    this.cr = this.cr || { name: p.name, look: { ...defaultLook(), ...p.look }, seed: this.g.seed, size: this.g.size, theme: this.g.theme, tab: 'face', turn: 0, walk: true };
     this.$('creator').classList.remove('hidden'); this.renderCreator();
     clearInterval(this._crT); this._crT = setInterval(() => this.drawCrPreview(), 60);
   }
@@ -123,6 +126,7 @@ export class UI {
     else if (k === 'walk') c.walk = !c.walk;
     else if (k === 'body') { const [h, w] = v.split(','); L.h = +h; L.wide = +w; }
     else if (k === 'size') c.size = v;
+    else if (k === 'theme') c.theme = v;
     else if (k === 'pet') c.pet = v;
     else if (k === 'dice') c.seed = Math.floor(Math.random() * 90000) + 1000;
     else if (k === 'rand') { c.look = { ...c.look, ...randomLook({ next: Math.random }, Math.random() < 0.5 ? 'f' : 'm', 28), outfit: L.outfit, h: 1, wide: 1 }; }
@@ -155,7 +159,7 @@ export class UI {
       body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
       outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
       extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
-      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
+      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD THEME', `<div class="sw-row">${THEME_KEYS.map(v => `<button class="sw-b ${(c.theme || 'river') === v ? 'on' : ''}" data-cr="theme:${v}">${WTHEMES[v].name}</button>`).join('')}</div><small>${esc(WTHEMES[c.theme || 'river'].blurb)}</small>`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
     };
     const saved = this.crSaved();
     el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div class="crside"><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas>
@@ -177,7 +181,8 @@ export class UI {
     if (key === this._xk) return; this._xk = key;
     if (id == null || p_in(sim)) { el.classList.add('hidden'); return; }
     const b = sim.world.bldgs[id], who = sim.npcs.filter(n => n.in === id && !n.isPlayer);
-    el.innerHTML = `<h3>${esc(b.name || b.title)}</h3><div class="who2">${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${who.length} inside${who.length ? ': ' + who.slice(0, 8).map(n => esc(first(n.name)) + ' <i>(' + esc((n.label || n.act || '').toLowerCase()) + ')</i>').join(', ') + (who.length > 8 ? '…' : '') : ''}</div><div class="btns"><button class="btn" data-cmd="xenter">Go in</button><button class="btn dim" data-cmd="xclose">Close</button></div>`;
+    const pq = plaqueOf(sim, b), plaque = pq ? `<div class="who2">Built ${pq.built}${pq.events.length ? ' · ' + pq.events.map(e => esc(e.title) + ' (' + e.year + ')').join(', ') : ''}</div>` : '';
+    el.innerHTML = `<h3>${esc(b.name || b.title)}</h3>${plaque}<div class="who2">${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${who.length} inside${who.length ? ': ' + who.slice(0, 8).map(n => esc(first(n.name)) + ' <i>(' + esc((n.label || n.act || '').toLowerCase()) + ')</i>').join(', ') + (who.length > 8 ? '…' : '') : ''}</div><div class="btns"><button class="btn" data-cmd="xenter">Go in</button><button class="btn dim" data-cmd="xclose">Close</button></div>`;
     el.classList.remove('hidden');
   }
   nearZone() { return null; }
@@ -363,8 +368,16 @@ export class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
+    h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
     for (const [id, z] of Object.entries(ZONES)) { const bs = sim.world.bldgs.filter(b => b.zone === id), res = sim.npcs.filter(n => n.home.zone === id).length; h += `<div class="row" style="cursor:default"><span class="sw" style="background:linear-gradient(${z.a} 50%,${z.b} 50%)"></span><span><b>${z.name}</b><small>${bs.length} buildings · ${res} residents</small></span></div>`; }
+    return h;
+  }
+  historyBlock() {
+    const sim = this.sim, H = sim.history, p = sim.player, hall = sim.world.bldgs.find(b => b.kind === 'hall'), here = hall && p.in === hall.id, th = WTHEMES[sim.theme || 'river'];
+    let h = `<div class="sec">${esc(th.name)} town · founded ${H.founded}</div><p class="hint">${esc(H.events[0].text)}</p>`;
+    h += H.events.slice(1).map(e => { const known = H.read.includes(e.id); return `<div class="ev"><time>${e.year}</time>${known ? `<b>${esc(e.title)}</b> ${esc(e.text)}` : `<b>${esc(e.title)}</b> <i>(read the archive at the hall to learn more)</i>`}</div>`; }).join('');
+    h += `<div class="btns"><button class="btn" data-hist="archive" ${here ? '' : 'disabled title="Go to the town hall first"'}>Read the archive (${H.read.length}/${H.events.length})</button></div>`;
     return h;
   }
   journal() {
