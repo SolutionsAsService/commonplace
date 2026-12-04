@@ -19,7 +19,7 @@ export class MacroEnv {
   }
   worth() {
     const s = this.sim, p = s.player; let w = p.money - (p.debt || 0);
-    for (const id of ownedBy(s, p)) w += 0.85 * bizPrice(s, s.world.bldgs[id]);
+    for (const id of ownedBy(s, p)) w += 1.0 * bizPrice(s, s.world.bldgs[id]);
     return w;
   }
   wellbeing() { const n = this.sim.player.needs; return (n.energy + n.hunger + n.hygiene + n.social + n.fun) / 5; }
