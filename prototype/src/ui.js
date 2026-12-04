@@ -9,6 +9,7 @@ import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
 import { treeOf } from './family.js';
+import { heirCandidates, SKIP_CHOICES } from './dynasty.js';
 import { encodeShare } from './worldedit.js';
 import { WTHEMES, THEME_KEYS } from './themes.js';
 import { SKINS, HAIR_COLS, EYE_COLS, CLOTH_COLS, HAIR_STYLES, FACE_SHAPES, EYE_SHAPES, BROWS, NOSES, MOUTHS, FACIAL, GLASSES, HATS, EARRINGS, NECK, BAGS, SHOES, BOTTOMS, SLEEVES, OUTFIT_LIST, BODIES, defaultLook, randomLook } from './looks.js';
@@ -51,8 +52,13 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life]'); if (!t) return;
       const d = t.dataset;
+      if (d.life) {
+        const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
+        if (what === 'succeed' || what === 'retire') { if (r && r.ok) { this.state.selected = null; this.state.selPet = null; this.person = null; this.$('modal').classList.add('hidden'); this.succKey = null; this.g.renderer.follow = true; this.g.setSpeed(1); this.sig = null; } }
+        this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return;
+      }
       if (d.fam) { const [what, id] = d.fam.split(':'), nmEl = this.$('babyname'), r = this.g.exec({ k: 'fam', what, id: id !== undefined ? +id : undefined, extra: nmEl ? nmEl.value : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.hist) { const r = this.g.exec({ k: 'hist', what: d.hist }); this.toast(r && r.text, 7000); this.renderPanel(); return; }
       if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
@@ -112,7 +118,8 @@ export class UI {
     const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
-    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || a.title || 'Notice', a.text); }
+    if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
+    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); if (a.kind === 'succession') return; this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || a.title || 'Notice', a.text); }
     if (!this.$('panel').classList.contains('hidden') && (t - this.lastPanel >= 20 || force)) this.renderPanel();
   }
   // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
@@ -190,6 +197,23 @@ export class UI {
   }
   nearZone() { return null; }
   nearBuilding(p) { const sim = this.sim; for (const b of sim.world.bldgs) if (Math.abs(p.x - (b.x + b.w / 2)) < b.w / 2 + 2 && Math.abs(p.y - (b.y + b.h / 2)) < b.h / 2 + 1.6 && b.kind !== 'light') return `Outside ${b.name || b.title}`; return null; }
+  successionModal() {
+    const sim = this.sim, p = sim.player, c = heirCandidates(sim, p), last = (sim.chronicle || []).slice(-3);
+    this.g.prevSpeed = this.g.speed || 1; this.g.setSpeed(0);
+    const row = x => { const n = x.n, inh = (n.age < 18 ? 'grows up first, ' : '') + 'carries $' + Math.max(0, Math.round(p.money)); return `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${x.label} · ${n.age} · ${esc(n.role || '')} · ${inh}</small></span><span class="r"><button class="btn" data-life="succeed:${n.id}">Play</button></span></div>`; };
+    const m = this.$('modal'); m.querySelector('.plate').innerHTML = `<h2>${esc(p.name)} has died</h2><p>Aged ${p.age}. Generation ${sim.generation || 1} of the line ends. Choose who you are next; they keep your money, houses, pets and part of your skill and standing. The town goes on.</p>${c.map(row).join('')}${last.length ? '<div class="sec">The chronicle</div>' + last.map(e => `<div class="ev">${esc(e.text)}</div>`).join('') : ''}`;
+    m.classList.remove('hidden');
+  }
+  dynastyBlock() {
+    const sim = this.sim, p = sim.player, gen = sim.generation || 1, chr = (sim.chronicle || []).slice(-6).reverse();
+    let h = `<div class="sec">Your line</div><div class="kv"><span>Generation</span><b>${gen}</b></div>`;
+    h += (sim.line || []).map(l => `<div class="kv"><span>${esc(l.name)}</span><b>${l.how}, ${l.age}</b></div>`).join('');
+    h += '<div class="sec">Let time pass</div><div class="btns">' + SKIP_CHOICES.map(([d, l]) => `<button class="btn dim" data-life="skip" data-n="${d}">${l}</button>`).join('') + '</div><p class="hint">The town lives on while you skip: jobs change, couples marry, children are born and grow, people grow old. You wake at 7 AM at home.</p>';
+    const adult = (p.children || []).map(i => sim.byId[i]).filter(x => x && x.alive !== false && x.age >= 18);
+    if (p.age >= 50 && adult.length) h += '<div class="sec">Hand over</div>' + adult.map(k => `<div class="row" style="cursor:default"><span><b>${esc(k.name)}</b><small>${k.age} · carries on from you</small></span><span class="r"><button class="btn dim" data-life="retire:${k.id}">Hand over</button></span></div>`).join('') + '<p class="hint">You stay in town, retired, with 40% of your money.</p>';
+    if (chr.length) h += '<div class="sec">Chronicle</div>' + chr.map(e => `<div class="ev"><time>${new Date(Date.UTC(2026, 9, 13 + Math.floor(e.t / 1440))).toISOString().slice(0, 10)}</time>${esc(e.text)}</div>`).join('');
+    return h;
+  }
   modal(title, text) { this.g.prevSpeed = this.g.speed; this.g.setSpeed(0); const m = this.$('modal'); m.querySelector('.plate').innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="btns"><button class="btn" data-close="modal">Continue</button></div>`; m.classList.remove('hidden'); }
 
   // ----- left column -----
@@ -319,6 +343,7 @@ export class UI {
     if (exp) { const d = Math.max(0, Math.ceil((exp.due - sim.t) / 1440)); h += `<div class="kv"><span>${exp.age ? 'Adoption' : 'Expecting'}</span><b>about ${d} days</b></div>`; }
     else if (sp && sp.alive !== false) h += `<div class="chips"><input id="babyname" type="text" maxlength="14" placeholder="Baby's first name (optional)" aria-label="Baby's name" style="flex:1;min-width:0"></div><div class="btns"><button class="btn" data-fam="try">Start a family</button></div><p class="hint">Needs a spouse who lives with you. A child is born after nine months, or adopted for $400 when neither of you can carry one.</p>`;
     for (const bid of p.inherited || []) { const b = sim.world.bldgs[bid]; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>Inherited${p.home === b ? ' · you live here' : ''}</small></span><span class="r">${p.home === b ? '' : `<button class="btn" data-fam="house:${bid}">Move in</button>`}</span></div>`; }
+    h += this.dynastyBlock();
     return h;
   }
   petsBlock() {

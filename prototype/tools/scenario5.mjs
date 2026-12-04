@@ -21,7 +21,7 @@ const jump = (sim, days) => { for (let i = 0; i < days; i++) { sim.t += DAY; fam
   const grew = s.npcs.filter(n => before.has(n.id)).every(n => n.age === before.get(n.id) + 1);
   ok(grew, 'everyone alive is exactly one year older after 366 days');
   ok(s.npcs.every(n => n.stage === (n.age < 3 ? 'infant' : n.age < 13 ? 'child' : n.age < 18 ? 'teen' : n.age < 30 ? 'young adult' : n.age < 50 ? 'adult' : n.age < 65 ? 'middle-aged' : 'senior')), 'life stage always matches age');
-  ok(s.npcs.filter(n => n.age >= 66 && !n.cast).every(n => !n.job), 'nobody over 66 still works (except the key cast)');
+  ok(s.npcs.filter(n => n.age >= 72 && !n.cast).every(n => !n.job), 'nobody over 72 still works (owners retire at 72, everyone else at 66)');
   ok(s.npcs.filter(n => before.get(n.id) === 17 && n.age === 18).every(n => n.role === 'Between jobs' || n.job), 'new adults look for work');
 }
 { // twenty years of demographics

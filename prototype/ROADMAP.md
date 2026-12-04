@@ -113,3 +113,7 @@ Five world themes as data (`src/themes.js`), a `SAND` tile, themed trees and bac
 - `node tools/build.mjs` refuses to build if two modules declare the same top-level name (it caught three in slice 4).
 - Phone floor at 390 px: no target under 44 px, no text under 12 px.
 - Independent critic round on the art after each look change; self-measured sprite and theme numbers are labelled self-measured.
+
+## Slice 11: Dynasty (built)
+
+Generations: the player ages and dies, play passes to a chosen heir; time skip by week, month, year or five years while the town lives on; households form and split. See D32. Next candidates: playing as a child, business ownership, wills and disputes, bus riders and tiered simulation for City, an independent critic round, building placement.

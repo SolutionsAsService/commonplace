@@ -6,6 +6,7 @@ import { hourOf } from './state.js';
 import { petAction } from './pets.js';
 import { historyAction } from './history.js';
 import { familyAction } from './family.js';
+import { lifeAction } from './dynasty.js';
 import { Studio, loadLibrary } from './studio.js';
 import { applyEdit, EDIT_PHASE } from './worldedit.js';
 import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
@@ -72,6 +73,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
+      case 'life': return lifeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);

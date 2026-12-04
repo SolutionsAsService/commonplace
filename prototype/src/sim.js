@@ -11,6 +11,7 @@ import { dailyRomance, discover, initCouples } from './romance.js';
 import { genPets, petTick } from './pets.js';
 import { genHistory } from './history.js';
 import { initFamily, familyDaily } from './family.js';
+import { dynastyDaily, householdsDaily } from './dynasty.js';
 import { loadMods, runMods } from './mods.js';
 import { applyEdits } from './worldedit.js';
 
@@ -53,6 +54,7 @@ function seedSecrets(sim) {
 
 // ---------------- time step ----------------
 export function tick(sim) {
+  if (sim.player.dead) return;                       // the player has died: time waits for the choice of an heir
   sim.t++;
   const h = hourOf(sim.t), m = sim.t % 60;
   for (const n of sim.npcs) {
@@ -64,7 +66,7 @@ export function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); familyDaily(sim); runMods(sim, 'daily'); }
+  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 

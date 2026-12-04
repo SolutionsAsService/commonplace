@@ -61,6 +61,23 @@ const path = require('path');
     await p.click('#studio [data-st=play]'); await p.waitForTimeout(300); ok(await p.evaluate(() => !!document.querySelector('#crprev') && document.getElementById('studio').classList.contains('hidden')), 'studio: Play closes the Studio and opens the character creator for the edited world');
     await p.close();
   }
+  {
+    const p = await b.newPage({ viewport: { width: 1200, height: 800 } }); p.on('pageerror', e => errs.push('dynasty: ' + e.message));
+    await p.goto(`${url}?play=1&size=small&seed=1842`); await p.waitForTimeout(700);
+    const r = await p.evaluate(async () => {
+      const g = window.game, out = {}, s = g.sim; g.ui.openTab('property'); out.panel = /your line/i.test(document.getElementById('panel').innerText) && !!document.querySelector('[data-life=skip]');
+      const a0 = s.player.age; document.querySelector('[data-life=skip][data-n="365"]').click(); out.skip = g.sim.player.age === a0 + 1 || g.sim.player.age === a0;
+      const kid = s.npcs.find(n => !n.isPlayer && n.age >= 24 && n.age <= 40 && n.home !== s.player.home); kid.parents = [s.player.id]; s.player.children = [kid.id];
+      s.player.dead = true; s.succession = { t: s.t }; window.__tick(3); await new Promise(r => setTimeout(r, 200));
+      const m = document.getElementById('modal'); out.modal = !m.classList.contains('hidden') && /has died/.test(m.innerText) && !!m.querySelector('[data-life^=succeed]');
+      m.querySelector(`[data-life="succeed:${kid.id}"]`).click(); await new Promise(r => setTimeout(r, 200));
+      out.dbg = [g.sim.player === kid, document.getElementById("modal").className, g.sim.generation, g.ui.succKey].join(); out.heir = g.sim.player === kid && /new chapter|You are/i.test(document.getElementById("modal").innerText) && g.sim.generation === 2; window.__tick(60); out.runs = g.sim.player === kid && Number.isFinite(kid.x);
+      return out;
+    });
+    ok(r.panel && r.skip, `dynasty: the line panel and skip buttons work (${JSON.stringify([r.panel, r.skip])})`);
+    ok(r.modal && r.heir && r.runs, `dynasty: a death opens the heir choice, choosing passes play on (${JSON.stringify([r.modal, r.heir, r.runs, r.dbg])})`);
+    await p.close();
+  }
   ok(errs.length === 0, errs.length ? 'page errors: ' + errs.slice(0, 4).join(' | ') : 'no page errors in the bundle');
   await b.close(); process.exit(fails ? 1 : 0);
 })();

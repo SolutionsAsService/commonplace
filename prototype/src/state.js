@@ -34,6 +34,8 @@ export function log(sim, kind, text, ids = [], vis = false) {
   sim.events.push(e); if (sim.events.length > 600) sim.events.shift();
   return e;
 }
+// The chronicle: one line per turning point of the town (births, deaths, weddings, moves, who took over), for the dynasty view.
+export function chron(sim, text) { (sim.chronicle = sim.chronicle || []).push({ t: sim.t, text }); if (sim.chronicle.length > 400) sim.chronicle.shift(); }
 export function remember(sim, n, m) {
   n.mem.push({ t: sim.t, ...m });
   if (n.mem.length > 40) { let k = 0; for (let i = 1; i < n.mem.length; i++) if (n.mem[i].sig < n.mem[k].sig) k = i; n.mem.splice(k, 1); }

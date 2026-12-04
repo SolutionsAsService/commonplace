@@ -1031,6 +1031,8 @@ function log(sim, kind, text, ids = [], vis = false) {
   sim.events.push(e); if (sim.events.length > 600) sim.events.shift();
   return e;
 }
+// The chronicle: one line per turning point of the town (births, deaths, weddings, moves, who took over), for the dynasty view.
+function chron(sim, text) { (sim.chronicle = sim.chronicle || []).push({ t: sim.t, text }); if (sim.chronicle.length > 400) sim.chronicle.shift(); }
 function remember(sim, n, m) {
   n.mem.push({ t: sim.t, ...m });
   if (n.mem.length > 40) { let k = 0; for (let i = 1; i < n.mem.length; i++) if (n.mem[i].sig < n.mem[k].sig) k = i; n.mem.splice(k, 1); }
@@ -1711,7 +1713,7 @@ function breakUp(sim, a, b, why = 'split', by = null) {
   if (was === 'married' && why === 'divorce') {        // settlement: the savings are split evenly; children stay with the parent they live with
     const rich = a.money >= b.money ? a : b, poor = rich === a ? b : a, pay = Math.round((rich.money - poor.money) / 2);
     if (pay > 0) { rich.money -= pay; poor.money += pay; note = `${first(rich.name)} pays $${pay} in the settlement`; }
-    sim.stats.divorces = (sim.stats.divorces || 0) + 1;
+    sim.stats.divorces = (sim.stats.divorces || 0) + 1; chron(sim, `${a.name} and ${b.name} divorce.`);
     for (const kid of sim.npcs) if (kid.age < 18 && kid.parents && kid.parents.includes(a.id) && kid.parents.includes(b.id)) kid.custody = kid.hh && kid.hh.includes(a) ? a.id : b.id;
     if (a.isPlayer || b.isPlayer) log(sim, 'romance', note || 'The divorce is settled.', [], true);
   }
@@ -1737,7 +1739,7 @@ function dailyRomance(sim) {
     }
     if (c.stage === 'dating' && aff > 60 && days >= 3 && rng.chance(0.25)) { c.stage = 'official'; c.stageSince = sim.t; }
     else if (c.stage === 'official' && aff > 72 && days >= 8 && rng.chance(0.1)) { c.stage = 'engaged'; c.stageSince = sim.t; const f = newFact(sim, { kind: 'engaged', subjects: [a.id, b.id], sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); a.bubble = b.bubble = { k: 'ring', until: sim.t + 120 }; }
-    else if (c.stage === 'engaged' && days >= 4 && rng.chance(0.2)) { c.stage = 'married'; runMods(sim, 'wedding', { a, b }); c.stageSince = sim.t; a.spouse = b.id; b.spouse = a.id; ra.state = rb.state = 'married'; const hall = sim.world.bldgs.find(x => x.kind === 'hall'); const f = newFact(sim, { kind: 'wedding', subjects: [a.id, b.id], place: hall && hall.id, sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); sim.stats.weddings = (sim.stats.weddings || 0) + 1; for (const g of sim.npcs) { const rr = g.rel[a.id]; if (rr && rr.aff > 35 && !g.isPlayer) remember(sim, g, { kind: 'wedding', with: a.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Went to ${nm(sim, a.id)}'s wedding` }); } }
+    else if (c.stage === 'engaged' && days >= 4 && rng.chance(0.2)) { c.stage = 'married'; chron(sim, `${a.name} and ${b.name} marry.`); runMods(sim, 'wedding', { a, b }); c.stageSince = sim.t; a.spouse = b.id; b.spouse = a.id; ra.state = rb.state = 'married'; const hall = sim.world.bldgs.find(x => x.kind === 'hall'); const f = newFact(sim, { kind: 'wedding', subjects: [a.id, b.id], place: hall && hall.id, sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); sim.stats.weddings = (sim.stats.weddings || 0) + 1; for (const g of sim.npcs) { const rr = g.rel[a.id]; if (rr && rr.aff > 35 && !g.isPlayer) remember(sim, g, { kind: 'wedding', with: a.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Went to ${nm(sim, a.id)}'s wedding` }); } }
     else if (c.stage !== 'married' && (aff < 22 || (c.stage === 'dating' && rng.chance(0.006)))) breakUp(sim, a, b, 'drifted apart');
     else if (c.stage === 'married' && aff < 8 && rng.chance(0.05)) breakUp(sim, a, b, 'divorce');
     // couples keep each other company: affinity drifts up when both are content
@@ -1828,7 +1830,7 @@ function marry(sim, p, n) {
   if (p.money < 500) return R([{ who: n.id, text: 'A wedding costs money. Town Hall and a cake: $500.' }], { declined: true, need: '$500 for the wedding' });
   if ((sim.t - c.stageSince) / DAY < NEED.marry.days) return R([{ who: n.id, text: 'Give me a day to tell people.' }], { declined: true });
   p.money -= 500; c.stage = 'married'; c.stageSince = sim.t; p.spouse = n.id; n.spouse = p.id; rel(p, n).state = rel(n, p).state = 'married'; rel(n, p).aff = clamp(rel(n, p).aff + 10);
-  runMods(sim, 'wedding', { a: p, b: n }); const hall = sim.world.bldgs.find(b => b.kind === 'hall'), f = newFact(sim, { kind: 'wedding', subjects: [p.id, n.id], place: hall && hall.id, sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
+  runMods(sim, 'wedding', { a: p, b: n }); chron(sim, `${p.name} and ${n.name} marry.`); const hall = sim.world.bldgs.find(b => b.kind === 'hall'), f = newFact(sim, { kind: 'wedding', subjects: [p.id, n.id], place: hall && hall.id, sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
   let guests = 0; for (const g of sim.npcs) { if (g.isPlayer || g === n) continue; const a = g.rel[p.id], b = g.rel[n.id]; if ((a && a.aff > 35) || (b && b.aff > 35)) { guests++; g.mood = Math.min(100, g.mood + 8); remember(sim, g, { kind: 'wedding', with: p.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Danced at ${p.name}'s wedding` }); } }
   n.bubble = p.bubble = { k: 'heart', until: sim.t + 180 }; sim.stats.weddings = (sim.stats.weddings || 0) + 1;
   sim.alerts.push({ kind: 'wedding', text: `You and ${n.name} are married at Town Hall. ${guests} guests came. It will be in tomorrow's Ledger.` });
@@ -1882,6 +1884,18 @@ function initFamily(sim) {
   }
 }
 
+const OWNERISH = ['Owner', 'Mayor', 'Chief', 'Doctor', 'Principal', 'Editor'];
+// An owner, mayor, chief, doctor, principal or editor who dies or retires is replaced: a grown child, else anyone free, else their deputy.
+function refillKey(sim, job, from) {
+  if (!job || !OWNERISH.includes(job.role)) return;
+  const kids = childrenOf(sim, from).filter(k => k.alive !== false && k.age >= 22 && !k.isPlayer && !k.job);
+  const free = sim.npcs.filter(x => !x.isPlayer && x !== from && x.alive !== false && x.age >= 25 && x.age < 62 && !x.job);
+  const deputy = sim.npcs.find(x => !x.isPlayer && x.job && x.job.bid === job.bid && x !== from);
+  const cand = kids[0] || (free.length ? free[sim.rng.int(0, free.length - 1)] : null) || deputy; if (!cand) return;
+  cand.job = { bid: job.bid, slot: job.slot, role: job.role, wage: job.wage, shift: job.shift }; cand.role = job.role;
+  chron(sim, `${cand.name} becomes ${job.role} at ${sim.world.bldgs[job.bid].name || sim.world.bldgs[job.bid].title}.`);
+}
+
 // ---- once a day ----
 function familyDaily(sim) {
   const rng = sim.rng, day = dayOf(sim.t);
@@ -1889,8 +1903,8 @@ function familyDaily(sim) {
     if ((day % 365) === n.bday) birthday(sim, n);
   }
   for (const n of sim.npcs.slice()) {
-    if (n.isPlayer || n.cast || n.age < 65) continue;
-    if (rng.chance(2e-5 * Math.exp((n.age - 70) / 8))) die(sim, n);
+    if (n.isPlayer || (n.cast && n.age < 80) || n.age < 65) continue;
+    if (rng.chance(8e-5 * Math.exp((n.age - 70) / 8))) die(sim, n);
   }
   conceive(sim);
   for (const pr of sim.preg.slice()) if (sim.t >= pr.due) { sim.preg.splice(sim.preg.indexOf(pr), 1); arriveChild(sim, pr); }
@@ -1906,7 +1920,8 @@ function birthday(sim, n) {
   if (!n.isPlayer) {
     if (n.age === 6 && !n.job) n.role = 'Student';
     if (n.age === 18 && !n.job) n.role = 'Between jobs';
-    if (n.age === 66 && !n.cast) { n.job = null; n.role = 'Retired'; }
+    const key = n.job && OWNERISH.includes(n.job.role);
+    if (n.job && n.age >= (key ? 72 : 66)) { const j = n.job; n.job = null; n.role = 'Retired'; refillKey(sim, j, n); }
   }
   const close = mine || sim.player.children?.includes?.(n.id) || sim.player.spouse === n.id;
   if (close || (n.age === 18 && sim.player.hh?.includes(n))) log(sim, 'family', `${mine ? 'You turn' : first(n.name) + ' turns'} ${n.age}.`, [n.id], true);
@@ -1921,7 +1936,7 @@ function conceive(sim) {
     const mom = a.sex === 'f' ? a : b.sex === 'f' ? b : null; if (!mom || mom.age < 20 || mom.age > 41) continue;
     if (sim.preg.some(p => p.mother === mom.id)) continue;
     const kids = childrenOf(sim, mom); if (kids.length >= 4 || kids.some(x => x.age < 2)) continue;
-    const p = 0.0035 * (mom.age < 35 ? 1 : 0.5) * (kids.length < 2 ? 1 : 0.5);
+    const p = 0.0035 * (mom.age < 35 ? 1 : 0.5) * (kids.length < 2 ? 1 : 0.5) * (sim.housingFree === 0 ? 0.35 : 1);
     if (rng.chance(p)) sim.preg.push({ mother: mom.id, father: (mom === a ? b : a).id, due: sim.t + 270 * DAY });
   }
 }
@@ -1945,8 +1960,9 @@ function arriveChild(sim, pr) {
   sim.stats.births++; sim.player.children = sim.player.children || [];
   const f = newFact(sim, { kind: 'birth', subjects: [kid.id, ...(mom ? [mom.id] : []), ...(dad ? [dad.id] : [])], place: home.id, sev: 1, public: true });
   for (const m of hh) learn(sim, m, f, 0.99, null, { direct: true });
-  if (mom?.isPlayer || dad?.isPlayer) { sim.player.children.push(kid.id); sim.alerts.push({ kind: 'birth', text: `${kid.name} ${pr.age ? 'joins your family' : 'is born'}. ${first(kid.name)} is ${kid.age === 0 ? 'a newborn' : kid.age + ' years old'}.` }); log(sim, 'family', `${first(kid.name)} ${pr.age ? 'joins your family' : 'is born'}.`, [kid.id], true); }
+  if (mom?.isPlayer || dad?.isPlayer) { sim.alerts.push({ kind: 'birth', text: `${kid.name} ${pr.age ? 'joins your family' : 'is born'}. ${first(kid.name)} is ${kid.age === 0 ? 'a newborn' : kid.age + ' years old'}.` }); log(sim, 'family', `${first(kid.name)} ${pr.age ? 'joins your family' : 'is born'}.`, [kid.id], true); }
   else log(sim, 'family', `${first(mom ? mom.name : dad.name)} and ${first(dad ? dad.name : mom.name)} welcome ${first(kid.name)}.`, [kid.id], false);
+  chron(sim, `${kid.name} is born to ${[mom, dad].filter(Boolean).map(x => x.name).join(' and ')}.`);
   runMods(sim, 'birth', { child: kid, mother: mom, father: dad });
   return kid;
 }
@@ -1957,7 +1973,7 @@ function die(sim, n) {
   n.alive = false; n.diedT = sim.t; sim.stats.deaths++; sim.dead.push(n.id);
   const i = sim.npcs.indexOf(n); if (i >= 0) sim.npcs.splice(i, 1);
   if (n.hh) { const j = n.hh.indexOf(n); if (j >= 0) n.hh.splice(j, 1); }
-  n.job = null; n.in = null;
+  const deadJob = n.job; n.job = null; n.in = null;
   for (const k of Object.keys(sim.couples)) { const c = sim.couples[k]; if (c.a === n.id || c.b === n.id) { delete sim.couples[k]; } }
   const spouse = alive(sim, n.spouse), kids = childrenOf(sim, n).filter(c => c.alive !== false), sibs = siblingsOf(sim, n).filter(c => c.alive !== false);
   if (spouse) { spouse.spouse = null; spouse.partner = null; const r = rel(spouse, n); r.state = 'widowed'; spouse.needs.social = clamp(spouse.needs.social - 25); remember(sim, spouse, { text: `${first(n.name)} died`, val: -9, sig: 9, with: n.id }); }
@@ -1972,7 +1988,7 @@ function die(sim, n) {
     if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
   }
   for (const pet of sim.pets || []) if (pet.owner === n.id) { const h = heirs.find(x => x.alive !== false); if (h) pet.owner = h.id; else pet.away = true; }
-  sim.estates.push(rec); runMods(sim, 'death', { person: n });
+  sim.estates.push(rec); chron(sim, `${n.name} dies, aged ${n.age}.`); refillKey(sim, deadJob, n); runMods(sim, 'death', { person: n });
   if (heirs.some(h => h.isPlayer) || near.has(sim.player)) log(sim, 'family', `${n.name} has died, aged ${n.age}.`, [n.id], true);
 }
 
@@ -2004,6 +2020,140 @@ function familyAction(sim, what, id, extra) {
 // A walk of the tree for the UI: grandparents, parents, the person with partner and siblings, children, grandchildren.
 function treeOf(sim, n) {
   return { gp: grandparentsOf(sim, n), parents: parentsOf(sim, n), me: n, spouse: alive(sim, n.spouse) || partnerNow(sim, n), sibs: siblingsOf(sim, n), kids: childrenOf(sim, n), gk: grandchildrenOf(sim, n) };
+}
+
+// ---- dynasty.js ----
+
+
+
+
+
+// Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
+// (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
+const SKIP_CHOICES = [[7, 'A week'], [30, 'A month'], [365, 'A year'], [1825, 'Five years']];
+
+// ---- homes: who lives where, and which homes stand empty ----
+function freeHomes(sim) {
+  const used = new Set(sim.npcs.map(n => n.home.id + ':' + (n.unit || '')));
+  const out = [];
+  for (const b of sim.world.bldgs) {
+    if (b.kind === 'house' && !used.has(b.id + ':')) out.push({ b, unit: null });
+    if (b.kind === 'apts') for (const u of b.units || []) if (!used.has(b.id + ':' + u.label)) out.push({ b, unit: u.label });
+  }
+  return out;
+}
+const moveTo = (sim, n, home, unit) => {
+  if (n.hh) { const k = n.hh.indexOf(n); if (k >= 0) n.hh.splice(k, 1); }
+  n.home = home; n.unit = unit; n.hh = [n]; if (home.vacant) home.vacant = false;
+};
+// Households form and split: grown children leave crowded homes, married couples end up under one roof.
+function householdsDaily(sim) {
+  const rng = sim.rng, free = freeHomes(sim);
+  for (const k in sim.couples) {
+    const c = sim.couples[k]; if (c.stage !== 'married') continue;
+    const a = sim.byId[c.a], b = sim.byId[c.b]; if (!a || !b || a.alive === false || b.alive === false || a.isPlayer || b.isPlayer) continue;
+    if (a.home === b.home && a.unit === b.unit) continue;
+    const mover = (a.hh ? a.hh.length : 1) <= (b.hh ? b.hh.length : 1) ? a : b, stay = mover === a ? b : a;
+    if (mover.hh) { const i = mover.hh.indexOf(mover); if (i >= 0) mover.hh.splice(i, 1); }
+    mover.home = stay.home; mover.unit = stay.unit; mover.hh = stay.hh || (stay.hh = [stay]); mover.hh.push(mover);
+  }
+  for (const n of sim.npcs) {
+    if (n.isPlayer || n.age < 18 || !n.parents || !n.parents.length || !free.length) continue;
+    const parent = sim.byId[n.parents[0]]; if (!parent || !n.hh || !n.hh.includes(parent)) continue;     // still in the family home
+    const crowded = n.hh.length >= 5 || (n.age >= 22 && n.hh.length >= 3) || n.age >= 27;
+    if (!crowded || !rng.chance(0.012)) continue;
+    const h = free.splice(rng.int(0, free.length - 1), 1)[0];
+    const spouse = n.spouse != null ? sim.byId[n.spouse] : null; moveTo(sim, n, h.b, h.unit);
+    if (spouse && spouse.alive !== false && !spouse.isPlayer) { const i = spouse.hh ? spouse.hh.indexOf(spouse) : -1; if (i >= 0) spouse.hh.splice(i, 1); spouse.home = n.home; spouse.unit = n.unit; spouse.hh = n.hh; n.hh.push(spouse); }
+    chron(sim, `${first(n.name)} ${lastName(n)} leaves the family home for ${h.b.name || h.b.title}.`);
+  }
+  sim.housingFree = free.length;
+}
+const lastName = n => n.name.split(' ').slice(1).join(' ');
+
+// ---- the player's own life ends, or is handed on ----
+function dynastyDaily(sim) {
+  const p = sim.player; if (p.dead) return;
+  if (p.age >= 55 && sim.rng.chance(8e-5 * Math.exp((p.age - 70) / 8))) {
+    p.dead = true; sim.succession = { t: sim.t };
+    chron(sim, `${p.name} dies, aged ${p.age}.`);
+    sim.alerts.push({ kind: 'succession', title: 'A life ends', text: `${p.name} has died, aged ${p.age}.` });
+  }
+}
+
+const LABEL = (sim, p, n) => (p.children && p.children.includes(n.id) ? (n.sex === 'f' ? 'Daughter' : 'Son') : p.spouse === n.id ? 'Spouse' : grandchildrenOf(sim, p).includes(n) ? 'Grandchild' : siblingsOf(sim, p).includes(n) ? 'Sibling' : p.hh && p.hh.includes(n) ? 'Household' : 'Townsperson');
+function heirCandidates(sim, p = sim.player) {
+  const live = n => n && n.alive !== false && n !== p && !n.isPlayer, seen = new Set(), out = [];
+  const add = n => { if (live(n) && !seen.has(n.id)) { seen.add(n.id); out.push({ n, label: LABEL(sim, p, n), minor: n.age < 18 }); } };
+  childrenOf(sim, p).sort((a, b) => b.age - a.age).forEach(add);
+  add(p.spouse != null ? sim.byId[p.spouse] : null);
+  grandchildrenOf(sim, p).sort((a, b) => b.age - a.age).forEach(add);
+  siblingsOf(sim, p).forEach(add);
+  (p.hh || []).filter(m => m.age >= 18).forEach(add);
+  if (!out.length) sim.npcs.filter(n => live(n) && n.age >= 18 && n.age <= 60).map(n => ({ n, a: (rel(p, n, false) || { aff: 0 }).aff })).sort((x, y) => y.a - x.a).slice(0, 5).forEach(x => add(x.n));
+  return out.slice(0, 8);
+}
+
+// What an heir carries over: money, houses, the paper, a share of skill and standing. Everything else is theirs already.
+function succeed(sim, id, retire = false) {
+  const old = sim.player, heir = sim.byId[id];
+  if (!heir || heir.alive === false || heir === old) return { ok: false, text: 'Choose someone from the list.' };
+  if (!old.dead && !retire) return { ok: false, text: 'You are still alive.' };
+  if (retire && !(old.age >= 50 && (old.children || []).includes(heir.id) && heir.age >= 18)) return { ok: false, text: 'You can hand over from age 50, to an adult child.' };
+  const share = retire ? 0.6 : 1, skills = {}; for (const k of Object.keys(old.skills || {})) skills[k] = clamp(Math.round((old.skills[k] || 0) * 0.5 + 10));
+  heir.skills = skills; heir.apps = []; heir.pending = null; heir.level = Math.max(1, (old.level || 1) - 2); heir.cred = Math.round((old.cred || 40) * 0.6); heir.xp = 0;
+  heir.subs = Math.round((old.subs || 0) * 0.8); heir.dispatch = !!old.dispatch; heir.arrested = 0;
+  heir.role = heir.job ? heir.role : 'Freelance Journalist';
+  if (heir.job) heir.job = { ...heir.job, perf: 55, shifts: 0, strikes: 0, doneDay: -1, since: sim.t };
+  const gift = Math.round(old.money * share); heir.money += gift; old.money -= gift; heir.inherited = (old.inherited || []).slice(); if (!retire) old.inherited = [];
+  for (const pet of sim.pets || []) if (pet.owner === old.id) pet.owner = heir.id;
+  if (!retire && !(old.hh || []).includes(heir)) { moveTo(sim, heir, old.home, old.unit); heir.hh = old.hh || [heir]; if (!heir.hh.includes(heir)) heir.hh.push(heir); }
+  old.isPlayer = false; heir.isPlayer = true; sim.player = heir; old.dead = false;
+  sim.line = sim.line || []; sim.line.push({ name: old.name, age: old.age, until: sim.t, how: retire ? 'handed over' : 'died' });
+  sim.generation = (sim.generation || 1) + 1; sim.succession = null;
+  old.job = null; old.pending = null; old.path = []; old.plan = []; old.pi = 0;
+  if (retire) { old.role = 'Retired'; old.st = 'idle'; } else die(sim, old);
+  chron(sim, `${heir.name} takes over${retire ? ' from ' + old.name : ''}, aged ${heir.age}.`);
+  sim.alerts.push({ kind: 'heir', title: 'A new chapter', text: `You are ${heir.name} now, aged ${heir.age}.${gift ? ` You carry $${gift}.` : ''}` });
+  let grown = '';
+  if (heir.age < 18) { const yrs = 18 - heir.age; skipTime(sim, yrs * 365 + 2); grown = ` ${first(heir.name)} grew up first (${yrs} year${yrs > 1 ? 's' : ''}).`; }
+  return { ok: true, text: `You are ${heir.name}.${grown}` };
+}
+
+// ---- skipping time: the days run without the walking ----
+function skipTime(sim, days) {
+  days = Math.max(1, Math.min(3650 * 3, Math.round(days)));
+  const p = sim.player, c0 = (sim.chronicle || []).length, s0 = { ...sim.stats }, pop0 = sim.npcs.length, p0 = { money: p.money, age: p.age };
+  let day = dayOf(sim.t), done = 0;
+  for (let i = 0; i < days && !sim.player.dead; i++, done++) {
+    day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
+    for (const id in sim.biz) sim.biz[id].today = 0;
+    if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t))) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
+    pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
+    if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
+    pl.money = Math.max(-1000, pl.money);
+    dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim);
+  }
+  // wake the town at 7 AM: everyone home, rested, nothing half-done
+  sim.t = day * DAY + 7 * 60;
+  for (const n of sim.npcs) {
+    n.in = n.home.id; n.x = n.px = n.home.front.x; n.y = n.py = n.home.front.y; n.ix = n.pix = 4; n.iy = n.piy = 3;
+    n.path = []; n.plan = []; n.pi = 0; n.st = 'idle'; n.act = 'idle'; n.until = 0; n.arrested = 0; n.bubble = null; n.label = '';
+    for (const k in n.needs) n.needs[k] = Math.max(n.needs[k], 62); n.nextDecide = sim.t + sim.rng.int(0, 40); n.startNow = false;
+  }
+  for (const pet of sim.pets || []) if (!pet.away && pet.owner != null) { const o = sim.byId[pet.owner]; if (o && o.alive !== false) { pet.in = o.home.id; pet.x = pet.px = o.home.front.x + 0.5; pet.y = pet.py = o.home.front.y + 0.5; pet.path = []; pet.st = 'idle'; for (const k in pet.needs) pet.needs[k] = Math.max(pet.needs[k], 70); } }
+  sim.alerts = sim.alerts.filter(a => a.kind === 'succession' || a.kind === 'heir');
+  const born = (sim.stats.births || 0) - (s0.births || 0), died = (sim.stats.deaths || 0) - (s0.deaths || 0);
+  const text = `${done} day${done === 1 ? '' : 's'} pass. ${born} born, ${died} died; the town goes from ${pop0} to ${sim.npcs.length}.${sim.player.age !== p0.age ? ` You are ${sim.player.age}.` : ''}`;
+  log(sim, 'family', text, [], true);
+  return { ok: true, text, from: c0 };
+}
+
+function lifeAction(sim, what, id, n) {
+  if (what === 'skip') { if (sim.player.dead) return { ok: false, text: 'Choose an heir first.' }; return skipTime(sim, +n || +id || 7); }
+  if (what === 'succeed') return succeed(sim, +id, false);
+  if (what === 'retire') return succeed(sim, +id, true);
+  return { ok: false, text: 'Unknown action.' };
 }
 
 // ---- pets.js ----
@@ -2204,6 +2354,7 @@ function historyAction(sim, what) {
 
 
 
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -2243,6 +2394,7 @@ function seedSecrets(sim) {
 
 // ---------------- time step ----------------
 function tick(sim) {
+  if (sim.player.dead) return;                       // the player has died: time waits for the choice of an heir
   sim.t++;
   const h = hourOf(sim.t), m = sim.t % 60;
   for (const n of sim.npcs) {
@@ -2254,7 +2406,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); familyDaily(sim); runMods(sim, 'daily'); }
+  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -4172,6 +4324,7 @@ class Studio {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -4210,8 +4363,13 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life]'); if (!t) return;
       const d = t.dataset;
+      if (d.life) {
+        const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
+        if (what === 'succeed' || what === 'retire') { if (r && r.ok) { this.state.selected = null; this.state.selPet = null; this.person = null; this.$('modal').classList.add('hidden'); this.succKey = null; this.g.renderer.follow = true; this.g.setSpeed(1); this.sig = null; } }
+        this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return;
+      }
       if (d.fam) { const [what, id] = d.fam.split(':'), nmEl = this.$('babyname'), r = this.g.exec({ k: 'fam', what, id: id !== undefined ? +id : undefined, extra: nmEl ? nmEl.value : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.hist) { const r = this.g.exec({ k: 'hist', what: d.hist }); this.toast(r && r.text, 7000); this.renderPanel(); return; }
       if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
@@ -4271,7 +4429,8 @@ class UI {
     const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
-    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || a.title || 'Notice', a.text); }
+    if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
+    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); if (a.kind === 'succession') return; this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || a.title || 'Notice', a.text); }
     if (!this.$('panel').classList.contains('hidden') && (t - this.lastPanel >= 20 || force)) this.renderPanel();
   }
   // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
@@ -4349,6 +4508,23 @@ class UI {
   }
   nearZone() { return null; }
   nearBuilding(p) { const sim = this.sim; for (const b of sim.world.bldgs) if (Math.abs(p.x - (b.x + b.w / 2)) < b.w / 2 + 2 && Math.abs(p.y - (b.y + b.h / 2)) < b.h / 2 + 1.6 && b.kind !== 'light') return `Outside ${b.name || b.title}`; return null; }
+  successionModal() {
+    const sim = this.sim, p = sim.player, c = heirCandidates(sim, p), last = (sim.chronicle || []).slice(-3);
+    this.g.prevSpeed = this.g.speed || 1; this.g.setSpeed(0);
+    const row = x => { const n = x.n, inh = (n.age < 18 ? 'grows up first, ' : '') + 'carries $' + Math.max(0, Math.round(p.money)); return `<div class="row" style="cursor:default"><span><b>${esc(n.name)}</b><small>${x.label} · ${n.age} · ${esc(n.role || '')} · ${inh}</small></span><span class="r"><button class="btn" data-life="succeed:${n.id}">Play</button></span></div>`; };
+    const m = this.$('modal'); m.querySelector('.plate').innerHTML = `<h2>${esc(p.name)} has died</h2><p>Aged ${p.age}. Generation ${sim.generation || 1} of the line ends. Choose who you are next; they keep your money, houses, pets and part of your skill and standing. The town goes on.</p>${c.map(row).join('')}${last.length ? '<div class="sec">The chronicle</div>' + last.map(e => `<div class="ev">${esc(e.text)}</div>`).join('') : ''}`;
+    m.classList.remove('hidden');
+  }
+  dynastyBlock() {
+    const sim = this.sim, p = sim.player, gen = sim.generation || 1, chr = (sim.chronicle || []).slice(-6).reverse();
+    let h = `<div class="sec">Your line</div><div class="kv"><span>Generation</span><b>${gen}</b></div>`;
+    h += (sim.line || []).map(l => `<div class="kv"><span>${esc(l.name)}</span><b>${l.how}, ${l.age}</b></div>`).join('');
+    h += '<div class="sec">Let time pass</div><div class="btns">' + SKIP_CHOICES.map(([d, l]) => `<button class="btn dim" data-life="skip" data-n="${d}">${l}</button>`).join('') + '</div><p class="hint">The town lives on while you skip: jobs change, couples marry, children are born and grow, people grow old. You wake at 7 AM at home.</p>';
+    const adult = (p.children || []).map(i => sim.byId[i]).filter(x => x && x.alive !== false && x.age >= 18);
+    if (p.age >= 50 && adult.length) h += '<div class="sec">Hand over</div>' + adult.map(k => `<div class="row" style="cursor:default"><span><b>${esc(k.name)}</b><small>${k.age} · carries on from you</small></span><span class="r"><button class="btn dim" data-life="retire:${k.id}">Hand over</button></span></div>`).join('') + '<p class="hint">You stay in town, retired, with 40% of your money.</p>';
+    if (chr.length) h += '<div class="sec">Chronicle</div>' + chr.map(e => `<div class="ev"><time>${new Date(Date.UTC(2026, 9, 13 + Math.floor(e.t / 1440))).toISOString().slice(0, 10)}</time>${esc(e.text)}</div>`).join('');
+    return h;
+  }
   modal(title, text) { this.g.prevSpeed = this.g.speed; this.g.setSpeed(0); const m = this.$('modal'); m.querySelector('.plate').innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="btns"><button class="btn" data-close="modal">Continue</button></div>`; m.classList.remove('hidden'); }
 
   // ----- left column -----
@@ -4478,6 +4654,7 @@ class UI {
     if (exp) { const d = Math.max(0, Math.ceil((exp.due - sim.t) / 1440)); h += `<div class="kv"><span>${exp.age ? 'Adoption' : 'Expecting'}</span><b>about ${d} days</b></div>`; }
     else if (sp && sp.alive !== false) h += `<div class="chips"><input id="babyname" type="text" maxlength="14" placeholder="Baby's first name (optional)" aria-label="Baby's name" style="flex:1;min-width:0"></div><div class="btns"><button class="btn" data-fam="try">Start a family</button></div><p class="hint">Needs a spouse who lives with you. A child is born after nine months, or adopted for $400 when neither of you can carry one.</p>`;
     for (const bid of p.inherited || []) { const b = sim.world.bldgs[bid]; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>Inherited${p.home === b ? ' · you live here' : ''}</small></span><span class="r">${p.home === b ? '' : `<button class="btn" data-fam="house:${bid}">Move in</button>`}</span></div>`; }
+    h += this.dynastyBlock();
     return h;
   }
   petsBlock() {
@@ -4591,6 +4768,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -4653,6 +4831,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
+      case 'life': return lifeAction(sim, cmd.what, cmd.id, cmd.n);
       case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
