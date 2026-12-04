@@ -1,0 +1,68 @@
+"""Client for the Commonplace macro-action environment (ml/server.mjs). Stdlib + numpy only."""
+import json, os, subprocess
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+class CommonplaceEnv:
+    def __init__(self, size="small", days=30, theme="river"):
+        self.size, self.days, self.theme = size, days, theme
+        self.p = subprocess.Popen(["node", os.path.join(HERE, "server.mjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        info = self._call({"cmd": "info"})
+        self.actions, self.obs_dim, self.n_actions = info["actions"], info["obs_dim"], len(info["actions"])
+
+    def _call(self, q):
+        self.p.stdin.write(json.dumps(q) + "\n"); self.p.stdin.flush()
+        r = json.loads(self.p.stdout.readline())
+        if "error" in r: raise RuntimeError(r["error"])
+        return r
+
+    @staticmethod
+    def _pack(r):
+        return np.asarray(r["obs"], np.float32), np.asarray(r["mask"], np.float32), r
+
+    def reset(self, seed):
+        return self._pack(self._call({"cmd": "reset", "seed": int(seed), "size": self.size, "days": self.days, "theme": self.theme}))
+
+    def step(self, a):
+        o, m, r = self._pack(self._call({"cmd": "step", "a": int(a)}))
+        return o, m, float(r["reward"]), bool(r["done"]), r
+
+    def close(self):
+        try: self.p.stdin.close(); self.p.wait(timeout=3)
+        except Exception: self.p.kill()
+
+
+# ---- baseline policies (obs, mask, rng) -> action ----
+def random_policy(obs, mask, rng):
+    return int(rng.choice(np.flatnonzero(mask)))
+
+
+def scripted_policy(obs, mask, rng, A=None):
+    """A reasonable person: look after needs, work when employed, get a job, otherwise earn a little and study."""
+    A = A or ["wait", "sleep", "eat", "shower", "work", "apply", "study_home", "study_school", "gig", "socialise", "buy_shop", "price_up", "price_down", "hire", "improve", "borrow", "repay", "sell_shop"]
+    ix = {n: i for i, n in enumerate(A)}
+    energy, hunger, hygiene, social = obs[3] * 100, obs[4] * 100, obs[5] * 100, obs[6] * 100
+    def ok(n): return mask[ix[n]] > 0
+    if energy < 30 and ok("sleep"): return ix["sleep"]
+    if hunger < 35 and ok("eat"): return ix["eat"]
+    if hygiene < 30 and ok("shower"): return ix["shower"]
+    if ok("work") and energy > 40 and hunger > 25: return ix["work"]
+    if ok("apply"): return ix["apply"]
+    if social < 25 and ok("socialise"): return ix["socialise"]
+    if ok("gig") and energy > 45 and hunger > 25: return ix["gig"]
+    if ok("sleep") and energy < 60: return ix["sleep"]
+    if ok("eat") and hunger < 60: return ix["eat"]
+    return ix["wait"]
+
+
+def evaluate(policy, seeds, days=30, size="small", rng=None):
+    rng = rng or np.random.default_rng(0); env = CommonplaceEnv(size, days); out = []
+    for s in seeds:
+        o, m, _ = env.reset(s); R = 0.0; info = {}
+        while True:
+            a = policy(o, m, rng); o, m, r, d, info = env.step(a); R += r
+            if d: break
+        out.append((R, info["worth"], o[8]))
+    env.close(); return np.array(out)

@@ -3038,7 +3038,7 @@ function doHere(sim, what) {
     case 'eat': {
       if (!b) return say('Step inside somewhere to eat.', false);
       let cost = 0; if (b.kind === 'diner') cost = 11; else if (b.kind === 'market') cost = 9; else if (!home) return say('Nothing to eat here.', false);
-      if (p.money < cost) return say('Not enough cash.', false);
+      if (cost && p.money < cost) return say('Not enough cash.', false);
       p.money -= cost; if (cost) { sim.biz[b.id].rev += cost; sim.biz[b.id].today += cost; } p.act = 'eat'; p.st = 'doing'; p.actStart = sim.t; p.until = sim.t + 20; return say(cost ? `You eat at ${bname(sim, b.id)} ($${cost}).` : 'You cook something warm.');
     }
     case 'shower': if (!home) return say('Go home to freshen up.', false); p.act = 'shower'; p.st = 'doing'; p.actStart = sim.t; p.until = sim.t + 15; return say('You take a long, hot shower.');
@@ -3046,8 +3046,10 @@ function doHere(sim, what) {
     case 'gig': {
       if (!home) return say('Your laptop is at home.', false);
       if (p.needs.energy < 20) return say('Too tired to write.', false);
+      const day = Math.floor(sim.t / 1440); if (p.gigDay !== day) { p.gigDay = day; p.gigsToday = 0; }
+      if (p.gigsToday >= 3) return say('You have written enough for one day. Your editor will not take more.', false);
       p.act = 'work'; p.st = 'doing'; p.actStart = sim.t; p.until = sim.t + 120; p.gig = true;
-      const pay = 38 + p.level * 4; p.money += pay; p.xp += 3; p.needs.energy = clamp(p.needs.energy - 10);
+      const pay = Math.round((38 + p.level * 4) * Math.pow(0.7, p.gigsToday)); p.gigsToday++; p.money += pay; p.xp += 3; p.needs.energy = clamp(p.needs.energy - 10);
       return say(`Two hours of copy for a trade magazine: +$${pay}.`);
     }
     case 'steal': {
