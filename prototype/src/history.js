@@ -32,7 +32,7 @@ const BUILT = { hall: [0, 14], mill: [8, 30], school: [14, 45], clinic: [40, 90]
 
 export function genHistory(sim) {
   const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;
-  const founded = 1840 + rng.int(0, 56), pick = a => a[rng.int(0, a.length - 1)];
+  const founded = w.foundedYear || 1840 + rng.int(0, 56), pick = a => a[rng.int(0, a.length - 1)];
   const founders = [pick(FIRST_F) + ' ' + pick(LAST), pick(FIRST_M) + ' ' + pick(LAST)];
   const origin = pick(ORIGIN[th] || ORIGIN.river);
   const first = bk => w.bldgs.find(b => b.kind === bk);

@@ -183,6 +183,20 @@ body:not(.playing) #camctl { display: none; }
 #xray h3 { margin: 0 0 4px; font-size: 16px; } #xray .who2 { font-size: 13px; line-height: 1.4; margin: 4px 0 8px; }
 @media (max-width: 820px) { #camctl { right: 8px; top: 52px; } #xray { bottom: 82px; } }
 
+/* Studio: presets, editor, mods, share */
+#studio { position: absolute; right: 12px; top: 150px; width: min(420px, calc(100vw - 24px)); bottom: 24px; display: flex; flex-direction: column; z-index: 20; }
+#studio.hidden { display: none; }
+#studio .ph { display: flex; justify-content: space-between; align-items: center; padding: 0 0 6px; border-bottom: 3px solid var(--ink); margin-bottom: 8px; }
+#studio h2 { margin: 0; font-size: 19px; font-weight: 900; }
+#studio .body { overflow: auto; flex: 1; padding-right: 4px; font-size: 14px; }
+#studio .kv input, #studio .kv select { max-width: 55%; min-height: 36px; border: 2.5px solid var(--ink); border-radius: 3px; background: #fff; padding: 2px 6px; font: inherit; }
+#studio input[type=color] { padding: 0; width: 44px; height: 36px; }
+.stbox { width: 100%; box-sizing: border-box; border: 2.5px solid var(--ink); border-radius: 3px; background: #fff; font: 12.5px/1.35 ui-monospace, Menlo, Consolas, monospace; padding: 6px; margin-top: 6px; resize: vertical; }
+body.studio-open #title .menu { opacity: .92; }
+@media (max-width: 820px) { #studio { top: 112px; right: 8px; left: 8px; width: auto; bottom: 8px; } }
+#studio .kv select { min-width: 9em; } #studio .kv input[type=text], #studio .kv input[type=number] { min-width: 9em; }
+#studio .row .r { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
 </style>
 </head>
 <body>
@@ -239,7 +253,7 @@ body:not(.playing) #camctl { display: none; }
       <button data-title="play" class="on"><svg viewBox="0 0 16 16"><path d="M4 3l9 5-9 5z"/></svg>PLAY</button>
       <button data-title="new">NEW WORLD</button>
       <button data-title="load">LOAD</button>
-      <button data-title="mods" disabled title="Lua modding is on the roadmap (design doc §20)">MODS</button>
+      <button data-title="studio" title="World presets, the world editor, mods and share codes">STUDIO</button>
       <button data-title="about">ABOUT</button>
     </div>
     <div id="town-card" class="plate small"><b>Maplewood</b><small><span id="tsub">Small Town</span> · Pop. <span id="tpop">0</span></small></div>
@@ -757,6 +771,228 @@ function rotWorld(world, r) {
   const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
   return (world._rot[r] = out);
 }
+
+// ---- worldedit.js ----
+
+
+
+// The world editor is an EDIT LIST laid over a generated world: the seed still makes the town, the list changes it. The list is
+// plain data, so it saves, shares and replays. Every edit is checked: a bad one is refused with a reason, never half-applied.
+const SHOP_KINDS = ['house', 'cafe', 'bakery', 'hardware', 'books', 'diner', 'bar'];
+const TILE_NAMES = { grass: T.GRASS, sand: T.SAND, park: T.PARK, plaza: T.PLAZA };
+const EDIT_TILES = Object.keys(TILE_NAMES);
+const FREE = new Set([T.GRASS, T.SAND, T.PARK, T.PLAZA]);
+const EDIT_PHASE = { kind: 'structure', floors: 'structure', pop: 'structure', founded: 'structure', tile: 'look', tree: 'look', name: 'look', color: 'look' };
+const MAX_EDITS = 400;
+const HEX = /^#[0-9a-f]{6}$/i;
+const clean = s => String(s ?? '').replace(/[^\w .'&-]/g, '').trim().slice(0, 24);
+
+const nearFront = (w, x, y) => w.bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
+const onProp = (w, x, y) => w.lamps.some(l => l.x === x && l.y === y) || w.benches.some(l => l.x === x && l.y === y) || (w.fountain && w.fountain.x === x && w.fountain.y === y);
+const inWorld = (w, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < w.W && y < w.H;
+
+// Applies one edit. Returns { ok, text } and changes the world only when ok.
+function applyEdit(w, op) {
+  if (!op || typeof op !== 'object') return { ok: false, text: 'Not an edit.' };
+  const b = op.bid != null ? w.bldgs[op.bid] : null, i = op.y * w.W + op.x;
+  switch (op.op) {
+    case 'tile': {
+      if (!inWorld(w, op.x, op.y) || !(op.t in TILE_NAMES)) return { ok: false, text: 'Pick a tile inside the town.' };
+      const t = w.tiles[i]; if (!FREE.has(t)) return { ok: false, text: t === T.TREE ? 'Clear the tree first.' : 'Only open ground can be repainted (not roads, water or buildings).' };
+      w.tiles[i] = TILE_NAMES[op.t]; return { ok: true, text: `Painted ${op.t}.` };
+    }
+    case 'tree': {
+      if (!inWorld(w, op.x, op.y)) return { ok: false, text: 'Pick a tile inside the town.' };
+      const t = w.tiles[i];
+      if (op.on === false) { const k = w.trees.findIndex(q => q.x === op.x && q.y === op.y); if (k < 0) return { ok: false, text: 'No tree there.' }; w.trees.splice(k, 1); w.tiles[i] = T.GRASS; return { ok: true, text: 'Tree removed.' }; }
+      if (!FREE.has(t) || t === T.PLAZA) return { ok: false, text: 'Trees go on grass, sand or park.' };
+      if (nearFront(w, op.x, op.y) || onProp(w, op.x, op.y)) return { ok: false, text: 'Keep doors and street furniture clear.' };
+      w.tiles[i] = T.TREE; const st = WTHEMES[w.theme || 'river'].styles; w.trees.push({ x: op.x, y: op.y, hue: '#5fb05a', r: 1, style: op.style || (st ? st[0][0] : undefined) }); return { ok: true, text: 'Tree planted.' };
+    }
+    case 'name': { if (!b) return { ok: false, text: 'No such building.' }; const n = clean(op.name); if (!n) return { ok: false, text: 'Give it a name.' }; b.name = n; return { ok: true, text: `Renamed to ${n}.` }; }
+    case 'color': {
+      if (!b) return { ok: false, text: 'No such building.' };
+      if (op.wall && !HEX.test(op.wall)) return { ok: false, text: 'Colours are #rrggbb.' }; if (op.accent && !HEX.test(op.accent)) return { ok: false, text: 'Colours are #rrggbb.' };
+      if (op.wall) b.wall = b.wall2 = op.wall; if (op.accent) b.accent = b.accent2 = op.accent; return { ok: true, text: 'Recoloured.' };
+    }
+    case 'floors': {
+      if (!b || !SHOP_KINDS.includes(b.kind)) return { ok: false, text: 'Only houses and shops change height.' };
+      const n = Math.round(op.n); if (!(n >= 1 && n <= 3)) return { ok: false, text: 'One to three floors.' }; b.floors = n; return { ok: true, text: `${n} floor${n > 1 ? 's' : ''}.` };
+    }
+    case 'kind': {
+      if (!b || !SHOP_KINDS.includes(b.kind) || !SHOP_KINDS.includes(op.kind)) return { ok: false, text: 'Only houses, cafes, bakeries, hardware stores, bookshops, diners and bars can change use.' };
+      if (b.kind === op.kind) return { ok: false, text: 'Already that.' };
+      const was = b.kind, wasName = b.name; b.kind = op.kind; delete b.street; if (was === 'house') b.name = undefined;
+      const v = validate(w); if (!v.ok) { b.kind = was; b.name = wasName; return { ok: false, text: 'The town would not work: ' + v.errs[0] + '.' }; }
+      return { ok: true, text: `Now a ${op.kind}.` };
+    }
+    case 'pop': { const n = Math.round(op.n); if (!(n >= 12 && n <= Math.round(SIZES[w.size].pop * 1.6))) return { ok: false, text: `Between 12 and ${Math.round(SIZES[w.size].pop * 1.6)} people.` }; w.pop = n; return { ok: true, text: `Population target ${n}.` }; }
+    case 'founded': { const n = Math.round(op.year); if (!(n >= 1500 && n <= 1990)) return { ok: false, text: 'A year between 1500 and 1990.' }; w.foundedYear = n; return { ok: true, text: `Founded in ${n}.` }; }
+    default: return { ok: false, text: 'Unknown edit.' };
+  }
+}
+
+// Applies a whole list (one phase or all). Refused edits are returned, never thrown. The world is validated once at the end of the
+// structure phase; if the combined edits break it, the risky ones (kind) are rolled back by replaying without them.
+function applyEdits(w, edits, phase = null) {
+  const rejected = []; let n = 0;
+  for (const op of (edits || []).slice(0, MAX_EDITS)) {
+    if (phase && (EDIT_PHASE[op && op.op] || 'look') !== phase) continue;
+    const r = applyEdit(w, op); if (r.ok) n++; else rejected.push({ op, text: r.text });
+  }
+  w._rot = null;
+  return { applied: n, rejected };
+}
+
+// ---- share codes: a world (seed, size, theme, edits, mods) as one pasteable line ----
+const b64 = s => { const u = new TextEncoder().encode(s); let t = ''; for (const c of u) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = s => { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(t, c => c.charCodeAt(0))); };
+function encodeShare(c) { return 'CP1.' + b64(JSON.stringify({ seed: c.seed, size: c.size, theme: c.theme, edits: c.edits || [], mods: (c.mods || []).map(m => ({ name: m.name, src: m.src })) })); }
+function decodeShare(code) {
+  try {
+    const s = String(code).trim(); if (!s.startsWith('CP1.')) return { ok: false, text: 'That is not a Commonplace share code (it should start with CP1.).' };
+    const o = JSON.parse(unb64(s.slice(4)));
+    if (!Number.isInteger(o.seed) || o.seed < 1 || o.seed > 1e9) return { ok: false, text: 'The code has a bad seed.' };
+    if (!SIZES[o.size]) return { ok: false, text: 'The code names an unknown size.' };
+    if (!WTHEMES[o.theme]) return { ok: false, text: 'The code names an unknown theme.' };
+    if (!Array.isArray(o.edits) || o.edits.length > MAX_EDITS) return { ok: false, text: 'The code has too many edits.' };
+    if (!Array.isArray(o.mods) || o.mods.length > 5 || o.mods.some(m => typeof m.src !== 'string' || m.src.length > 6000)) return { ok: false, text: 'The code carries bad mods.' };
+    return { ok: true, config: { seed: o.seed, size: o.size, theme: o.theme, edits: o.edits.filter(e => e && EDIT_PHASE[e.op]), mods: o.mods.map(m => ({ name: String(m.name || 'Mod').slice(0, 40), src: m.src })) } };
+  } catch (e) { return { ok: false, text: 'That code could not be read.' }; }
+}
+
+const WORLD_PRESETS = [
+  { id: 'maplewood', name: 'Maplewood', blurb: 'The first town: a river, a mill, and a rumour.', seed: 1842, size: 'small', theme: 'river' },
+  { id: 'harbour', name: 'Gull Harbour', blurb: 'A wide sea, a small fleet, beaches.', seed: 2207, size: 'small', theme: 'coastal' },
+  { id: 'pinecrest', name: 'Pinecrest', blurb: 'A hamlet under the pass. Everyone knows everyone.', seed: 3141, size: 'hamlet', theme: 'mountain' },
+  { id: 'dustwater', name: 'Dustwater', blurb: 'A canal town in the sand; long shadows.', seed: 4096, size: 'large', theme: 'desert' },
+  { id: 'ironbridge', name: 'Ironbridge', blurb: 'A foundry city, towers and chimneys.', seed: 5150, size: 'city', theme: 'industrial' },
+  { id: 'metro', name: 'Metro One', blurb: 'A metropolis on a river. Four hundred stories.', seed: 6174, size: 'metropolis', theme: 'river' },
+];
+
+// ---- mods.js ----
+
+// Mods are small scripts in a Lisp-style language. It is deliberately NOT general JavaScript or Lua: a mod can read a fixed
+// list of facts about the town and call a fixed list of actions, with a step budget, so a shared mod can never touch the
+// page, the network or the save, and can never hang the game. Mods run inside the simulation with sim.rng, so a save that
+// records the mod text replays exactly.
+class Sym { constructor(n) { this.n = n; } }
+class ModError extends Error {}
+const MAX_STEPS = 3000, MAX_NEWS = 4, MAX_SRC = 6000;
+
+function tokenizeMod(src) {
+  const out = []; let i = 0, line = 1;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '\n') { line++; i++; } else if (/\s/.test(c)) i++;
+    else if (c === ';') { while (i < src.length && src[i] !== '\n') i++; }
+    else if (c === '(' || c === ')') { out.push({ t: c, line }); i++; }
+    else if (c === '"') { let j = i + 1, s = ''; while (j < src.length && src[j] !== '"') { if (src[j] === '\\' && j + 1 < src.length) { j++; s += src[j] === 'n' ? '\n' : src[j]; } else s += src[j]; if (src[j] === '\n') line++; j++; } if (j >= src.length) throw new ModError(`line ${line}: a string is not closed`); out.push({ t: 's', v: s.slice(0, 240), line }); i = j + 1; }
+    else { let j = i; while (j < src.length && !/[\s()";]/.test(src[j])) j++; const w = src.slice(i, j); out.push(/^-?\d+(\.\d+)?$/.test(w) ? { t: 'n', v: +w, line } : { t: 'y', v: w, line }); i = j; }
+  }
+  return out;
+}
+function readForms(tokens) {
+  let p = 0;
+  const read = () => {
+    const k = tokens[p++]; if (!k) throw new ModError('the script ends too early (a bracket is not closed)');
+    if (k.t === '(') { const a = []; a.line = k.line; while (tokens[p] && tokens[p].t !== ')') a.push(read()); if (!tokens[p]) throw new ModError(`line ${k.line}: a bracket is not closed`); p++; return a; }
+    if (k.t === ')') throw new ModError(`line ${k.line}: an extra closing bracket`);
+    return k.t === 's' ? k.v : k.t === 'n' ? k.v : new Sym(k.v);
+  };
+  const forms = []; while (p < tokens.length) forms.push(read()); return forms;
+}
+
+const MOD_EVENTS = ['daily', 'hourly', 'birth', 'death', 'wedding', 'breakup'];
+function compileMod(src) {
+  if (typeof src !== 'string' || !src.trim()) throw new ModError('the mod is empty');
+  if (src.length > MAX_SRC) throw new ModError(`the mod is too long (${MAX_SRC} characters at most)`);
+  const forms = readForms(tokenizeMod(src));
+  if (forms.length !== 1 || !Array.isArray(forms[0]) || !(forms[0][0] instanceof Sym) || forms[0][0].n !== 'mod' || typeof forms[0][1] !== 'string') throw new ModError('a mod is one form: (mod "Name" (on daily ...) ...)');
+  const m = { name: forms[0][1].slice(0, 40), on: {} };
+  for (const f of forms[0].slice(2)) {
+    if (!Array.isArray(f) || !(f[0] instanceof Sym) || f[0].n !== 'on' || !(f[1] instanceof Sym)) throw new ModError(`line ${f.line || '?'}: inside a mod, use (on daily|hourly|birth|death|wedding|breakup ...)`);
+    if (!MOD_EVENTS.includes(f[1].n)) throw new ModError(`line ${f.line}: unknown event "${f[1].n}"`);
+    (m.on[f[1].n] = m.on[f[1].n] || []).push(...f.slice(2));
+  }
+  checkNames(forms[0]); return m;
+}
+function checkNames(x) {                                        // unknown function names fail when the mod is added, not at 3 AM
+  if (!Array.isArray(x) || !x.length) return;
+  const h = x[0];
+  if (h instanceof Sym && !['mod', 'on'].includes(h.n) && !SPECIAL[h.n] && !FN[h.n]) throw new ModError(`line ${x.line || '?'}: unknown function "${h.n}"`);
+  for (const a of x.slice(h instanceof Sym ? 1 : 0)) checkNames(a);
+}
+
+const SPECIAL = {
+  if: (x, e, c) => (truthy(ev(x[1], e, c)) ? ev(x[2], e, c) : x.length > 3 ? ev(x[3], e, c) : null),
+  when: (x, e, c) => { if (truthy(ev(x[1], e, c))) { let r = null; for (const f of x.slice(2)) r = ev(f, e, c); return r; } return null; },
+  and: (x, e, c) => { let r = true; for (const f of x.slice(1)) { r = ev(f, e, c); if (!truthy(r)) return false; } return r; },
+  or: (x, e, c) => { for (const f of x.slice(1)) { const r = ev(f, e, c); if (truthy(r)) return r; } return false; },
+  do: (x, e, c) => { let r = null; for (const f of x.slice(1)) r = ev(f, e, c); return r; },
+  let: (x, e, c) => { if (!(x[1] instanceof Sym)) throw new ModError('(let name value)'); e.vars.set(x[1].n, ev(x[2], e, c)); return null; },
+  each: (x, e, c) => { const l = ev(x[2], e, c); if (!Array.isArray(l)) throw new ModError('each needs a list'); const s = { vars: new Map(), up: e }; for (const it of l.slice(0, 200)) { s.vars.set(x[1].n, it); for (const f of x.slice(3)) ev(f, s, c); } return null; },
+  where: (x, e, c) => { const l = ev(x[2], e, c); if (!Array.isArray(l)) throw new ModError('where needs a list'); const s = { vars: new Map(), up: e }, out = []; for (const it of l) { s.vars.set(x[1].n, it); if (truthy(ev(x[3], s, c))) out.push(it); } return out; },
+};
+const truthy = v => v !== false && v !== null && v !== undefined && v !== 0;
+const num = (v, w) => { if (typeof v !== 'number' || Number.isNaN(v)) throw new ModError(`${w} needs a number`); return v; };
+const person = (v, w) => { if (!v || typeof v !== 'object' || v.age === undefined) throw new ModError(`${w} needs a person`); return v; };
+const txt = v => (typeof v === 'number' ? String(Math.round(v * 100) / 100) : v && v.name ? v.name : String(v ?? '')).slice(0, 120);
+const FN = {
+  '+': (c, ...a) => a.reduce((s, v) => s + num(v, '+'), 0), '-': (c, a, ...b) => (b.length ? b.reduce((s, v) => s - num(v, '-'), num(a, '-')) : -num(a, '-')),
+  '*': (c, ...a) => a.reduce((s, v) => s * num(v, '*'), 1), '/': (c, a, b) => (num(b, '/') === 0 ? 0 : num(a, '/') / b), '%': (c, a, b) => (num(b, '%') === 0 ? 0 : num(a, '%') % b),
+  '=': (c, a, b) => a === b, '!=': (c, a, b) => a !== b, '<': (c, a, b) => num(a, '<') < num(b, '<'), '>': (c, a, b) => num(a, '>') > num(b, '>'), '<=': (c, a, b) => num(a, '<=') <= num(b, '<='), '>=': (c, a, b) => num(a, '>=') >= num(b, '>='),
+  not: (c, a) => !truthy(a), min: (c, ...a) => Math.min(...a.map(v => num(v, 'min'))), max: (c, ...a) => Math.max(...a.map(v => num(v, 'max'))), abs: (c, a) => Math.abs(num(a, 'abs')), round: (c, a) => Math.round(num(a, 'round')), floor: (c, a) => Math.floor(num(a, 'floor')),
+  str: (c, ...a) => a.map(txt).join('').slice(0, 240),
+  format: (c, f, ...a) => String(f).replace(/\{(\d)\}/g, (m, i) => txt(a[+i])).slice(0, 240),
+  count: (c, l) => (Array.isArray(l) ? l.length : 0), nth: (c, l, i) => (Array.isArray(l) ? l[num(i, 'nth')] ?? null : null),
+  day: c => dayOf(c.sim.t), hour: c => Math.floor(hourOf(c.sim.t)), weekday: c => dowOf(c.sim.t), month: c => new Date(Date.UTC(2026, 9, 13 + dayOf(c.sim.t))).getUTCMonth() + 1,
+  population: c => c.sim.npcs.length, 'town-mood': c => Math.round(c.sim.npcs.reduce((s, n) => s + n.mood, 0) / Math.max(1, c.sim.npcs.length)),
+  chance: (c, p) => c.sim.rng.chance(clamp(num(p, 'chance'), 0, 1)), random: (c, n) => c.sim.rng.int(0, Math.max(0, Math.floor(num(n, 'random')) - 1)),
+  people: c => c.sim.npcs.slice(), player: c => c.sim.player, 'random-person': c => c.sim.npcs[c.sim.rng.int(0, c.sim.npcs.length - 1)],
+  name: (c, p) => person(p, 'name').name, 'first-name': (c, p) => first(person(p, 'first-name').name), age: (c, p) => person(p, 'age').age, mood: (c, p) => Math.round(person(p, 'mood').mood), money: (c, p) => Math.round(person(p, 'money').money),
+  stage: (c, p) => person(p, 'stage').stage, job: (c, p) => (person(p, 'job').job ? p.job.role : ''), 'is-player': (c, p) => !!person(p, 'is-player').isPlayer,
+  'add-money': (c, p, n) => { person(p, 'add-money').money += clamp(num(n, 'add-money'), -500, 500); return null; },
+  'add-mood': (c, p, n) => { const d = clamp(num(n, 'add-mood'), -30, 30); remember(c.sim, person(p, 'add-mood'), { text: `(${c.mod}) ${d > 0 ? 'a lift' : 'a blow'}`, val: d / 8, sig: 4 }); return null; },
+  'add-need': (c, p, k, n) => { const N = person(p, 'add-need').needs; if (!(k in N)) throw new ModError(`unknown need "${k}"`); N[k] = clamp(N[k] + clamp(num(n, 'add-need'), -40, 40)); return null; },
+  news: (c, t) => { if (c.news++ >= MAX_NEWS) return null; log(c.sim, 'mod', txt(t), [], true); return null; },
+  log: (c, t) => { log(c.sim, 'mod', txt(t), [], false); return null; },
+  alert: (c, t, b) => { c.sim.alerts.push({ kind: 'mod', title: txt(t).slice(0, 40), text: txt(b) }); return null; },
+};
+const lookup = (e, n) => { for (let s = e; s; s = s.up) if (s.vars.has(n)) return s.vars.get(n); throw new ModError(`unknown name "${n}"`); };
+function ev(x, e, c) {
+  if (++c.steps > MAX_STEPS) throw new ModError('step budget used up (a loop or a very long script)');
+  if (typeof x === 'number' || typeof x === 'string') return x;
+  if (x instanceof Sym) { if (x.n === 'true') return true; if (x.n === 'false') return false; if (x.n === 'nil') return null; return lookup(e, x.n); }
+  if (!Array.isArray(x) || !x.length) return null;
+  const h = x[0]; if (!(h instanceof Sym)) throw new ModError('a form must start with a name');
+  if (SPECIAL[h.n]) return SPECIAL[h.n](x, e, c);
+  const f = FN[h.n]; if (!f) throw new ModError(`unknown function "${h.n}"`);
+  return f(c, ...x.slice(1).map(a => ev(a, e, c)));
+}
+
+// ---- running ----
+function loadMods(sim, list) {
+  sim.mods = []; sim.modLog = [];
+  for (const m of list || []) { try { const c = compileMod(m.src); c.faults = 0; sim.mods.push(c); } catch (err) { sim.modLog.push({ t: sim.t, mod: m.name || '?', text: 'Not loaded: ' + err.message }); } }
+}
+function runMods(sim, event, vars = {}) {
+  if (!sim.mods || !sim.mods.length) return;
+  for (const m of sim.mods) {
+    const body = m.on[event]; if (!body || m.faults >= 3) continue;
+    const ctx = { sim, steps: 0, news: 0, mod: m.name }, env = { vars: new Map(Object.entries(vars)), up: null };
+    try { for (const f of body) ev(f, env, ctx); }
+    catch (err) { if (!(err instanceof ModError)) throw err; m.faults++; sim.modLog.push({ t: sim.t, mod: m.name, text: err.message + (m.faults >= 3 ? ' (switched off after 3 errors)' : '') }); if (sim.modLog.length > 40) sim.modLog.shift(); }
+  }
+}
+
+const MOD_EXAMPLES = [
+  { name: 'Lantern Night', src: `(mod "Lantern Night"\n  ; every Friday at 6 PM the town hangs lanterns\n  (on hourly\n    (when (and (= (weekday) 5) (= (hour) 18))\n      (news "Lanterns go up along the streets tonight.")\n      (each p (people) (add-mood p 6)))))` },
+  { name: 'Landlord\'s Gift', src: `(mod "Landlord's Gift"\n  (on daily\n    (when (and (< (money (player)) 60) (chance 0.15))\n      (add-money (player) 40)\n      (news "An envelope with $40 arrives. No name on it."))))` },
+  { name: 'Baby Gifts', src: `(mod "Baby Gifts"\n  (on birth\n    (add-money child 25)\n    (news (format "The town leaves a basket for {0}." child))))` },
+  { name: 'Remembering', src: `(mod "Remembering"\n  (on death\n    (news (format "The town gathers to remember {0}, aged {1}." person (age person)))\n    (each p (people) (when (< (mood p) 70) (add-mood p 3)))))` },
+  { name: 'Bad Monday', src: `(mod "Bad Monday"\n  (on daily\n    (when (and (= (weekday) 1) (< (town-mood) 70))\n      (news "Monday again. The town drags itself to work.")\n      (each p (where p (people) (> (age p) 17)) (add-need p "energy" -8)))))` },
+];
 
 // ---- state.js ----
 // Shared helpers for the simulation modules (no rendering, no DOM).
@@ -1452,6 +1688,7 @@ const CR = { SKILLS, JOB_REQ, KEY, skillFor, slotsOf, vacancies, odds, applyJob,
 
 
 
+
 // Romance as a stage ladder with a record per couple: dating -> official -> engaged -> married, and the ways down: neglect, jealousy, breakup.
 const STAGES = ['dating', 'official', 'engaged', 'married'];
 const STAGE_LABEL = { dating: 'Dating', official: 'Official', engaged: 'Engaged', married: 'Married' };
@@ -1480,7 +1717,7 @@ function breakUp(sim, a, b, why = 'split', by = null) {
   }
   const f = newFact(sim, { kind: 'breakup', subjects: [a.id, b.id], sev: was === 'married' ? 2 : 1, public: was === 'married' || was === 'engaged', note });
   for (const x of [a, b]) learn(sim, x, f, 0.97, null, { direct: true });
-  sim.stats.breakups = (sim.stats.breakups || 0) + 1;
+  sim.stats.breakups = (sim.stats.breakups || 0) + 1; runMods(sim, 'breakup', { a, b });
   if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are no longer together.`, [a.id, b.id], true);
   return f;
 }
@@ -1500,7 +1737,7 @@ function dailyRomance(sim) {
     }
     if (c.stage === 'dating' && aff > 60 && days >= 3 && rng.chance(0.25)) { c.stage = 'official'; c.stageSince = sim.t; }
     else if (c.stage === 'official' && aff > 72 && days >= 8 && rng.chance(0.1)) { c.stage = 'engaged'; c.stageSince = sim.t; const f = newFact(sim, { kind: 'engaged', subjects: [a.id, b.id], sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); a.bubble = b.bubble = { k: 'ring', until: sim.t + 120 }; }
-    else if (c.stage === 'engaged' && days >= 4 && rng.chance(0.2)) { c.stage = 'married'; c.stageSince = sim.t; a.spouse = b.id; b.spouse = a.id; ra.state = rb.state = 'married'; const hall = sim.world.bldgs.find(x => x.kind === 'hall'); const f = newFact(sim, { kind: 'wedding', subjects: [a.id, b.id], place: hall && hall.id, sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); sim.stats.weddings = (sim.stats.weddings || 0) + 1; for (const g of sim.npcs) { const rr = g.rel[a.id]; if (rr && rr.aff > 35 && !g.isPlayer) remember(sim, g, { kind: 'wedding', with: a.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Went to ${nm(sim, a.id)}'s wedding` }); } }
+    else if (c.stage === 'engaged' && days >= 4 && rng.chance(0.2)) { c.stage = 'married'; runMods(sim, 'wedding', { a, b }); c.stageSince = sim.t; a.spouse = b.id; b.spouse = a.id; ra.state = rb.state = 'married'; const hall = sim.world.bldgs.find(x => x.kind === 'hall'); const f = newFact(sim, { kind: 'wedding', subjects: [a.id, b.id], place: hall && hall.id, sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); sim.stats.weddings = (sim.stats.weddings || 0) + 1; for (const g of sim.npcs) { const rr = g.rel[a.id]; if (rr && rr.aff > 35 && !g.isPlayer) remember(sim, g, { kind: 'wedding', with: a.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Went to ${nm(sim, a.id)}'s wedding` }); } }
     else if (c.stage !== 'married' && (aff < 22 || (c.stage === 'dating' && rng.chance(0.006)))) breakUp(sim, a, b, 'drifted apart');
     else if (c.stage === 'married' && aff < 8 && rng.chance(0.05)) breakUp(sim, a, b, 'divorce');
     // couples keep each other company: affinity drifts up when both are content
@@ -1591,7 +1828,7 @@ function marry(sim, p, n) {
   if (p.money < 500) return R([{ who: n.id, text: 'A wedding costs money. Town Hall and a cake: $500.' }], { declined: true, need: '$500 for the wedding' });
   if ((sim.t - c.stageSince) / DAY < NEED.marry.days) return R([{ who: n.id, text: 'Give me a day to tell people.' }], { declined: true });
   p.money -= 500; c.stage = 'married'; c.stageSince = sim.t; p.spouse = n.id; n.spouse = p.id; rel(p, n).state = rel(n, p).state = 'married'; rel(n, p).aff = clamp(rel(n, p).aff + 10);
-  const hall = sim.world.bldgs.find(b => b.kind === 'hall'), f = newFact(sim, { kind: 'wedding', subjects: [p.id, n.id], place: hall && hall.id, sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
+  runMods(sim, 'wedding', { a: p, b: n }); const hall = sim.world.bldgs.find(b => b.kind === 'hall'), f = newFact(sim, { kind: 'wedding', subjects: [p.id, n.id], place: hall && hall.id, sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
   let guests = 0; for (const g of sim.npcs) { if (g.isPlayer || g === n) continue; const a = g.rel[p.id], b = g.rel[n.id]; if ((a && a.aff > 35) || (b && b.aff > 35)) { guests++; g.mood = Math.min(100, g.mood + 8); remember(sim, g, { kind: 'wedding', with: p.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Danced at ${p.name}'s wedding` }); } }
   n.bubble = p.bubble = { k: 'heart', until: sim.t + 180 }; sim.stats.weddings = (sim.stats.weddings || 0) + 1;
   sim.alerts.push({ kind: 'wedding', text: `You and ${n.name} are married at Town Hall. ${guests} guests came. It will be in tomorrow's Ledger.` });
@@ -1606,6 +1843,7 @@ function initCouples(sim) { for (const n of sim.npcs) if (n.spouse != null && n.
 const RM = { STAGES, STAGE_LABEL, coupleOf, partnerNow, couplesOf, makeCouple, breakUp, dailyRomance, cheat, discover, date, gift, affection, official, moveIn, propose, marry, breakup, initCouples };
 
 // ---- family.js ----
+
 
 
 
@@ -1709,6 +1947,7 @@ function arriveChild(sim, pr) {
   for (const m of hh) learn(sim, m, f, 0.99, null, { direct: true });
   if (mom?.isPlayer || dad?.isPlayer) { sim.player.children.push(kid.id); sim.alerts.push({ kind: 'birth', text: `${kid.name} ${pr.age ? 'joins your family' : 'is born'}. ${first(kid.name)} is ${kid.age === 0 ? 'a newborn' : kid.age + ' years old'}.` }); log(sim, 'family', `${first(kid.name)} ${pr.age ? 'joins your family' : 'is born'}.`, [kid.id], true); }
   else log(sim, 'family', `${first(mom ? mom.name : dad.name)} and ${first(dad ? dad.name : mom.name)} welcome ${first(kid.name)}.`, [kid.id], false);
+  runMods(sim, 'birth', { child: kid, mother: mom, father: dad });
   return kid;
 }
 
@@ -1733,7 +1972,7 @@ function die(sim, n) {
     if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
   }
   for (const pet of sim.pets || []) if (pet.owner === n.id) { const h = heirs.find(x => x.alive !== false); if (h) pet.owner = h.id; else pet.away = true; }
-  sim.estates.push(rec);
+  sim.estates.push(rec); runMods(sim, 'death', { person: n });
   if (heirs.some(h => h.isPlayer) || near.has(sim.player)) log(sim, 'family', `${n.name} has died, aged ${n.age}.`, [n.id], true);
 }
 
@@ -1906,7 +2145,7 @@ const BUILT = { hall: [0, 14], mill: [8, 30], school: [14, 45], clinic: [40, 90]
 
 function genHistory(sim) {
   const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;
-  const founded = 1840 + rng.int(0, 56), pick = a => a[rng.int(0, a.length - 1)];
+  const founded = w.foundedYear || 1840 + rng.int(0, 56), pick = a => a[rng.int(0, a.length - 1)];
   const founders = [pick(FIRST_F) + ' ' + pick(LAST), pick(FIRST_M) + ' ' + pick(LAST)];
   const origin = pick(ORIGIN[th] || ORIGIN.river);
   const first = bk => w.bldgs.find(b => b.kind === bk);
@@ -1963,6 +2202,8 @@ function historyAction(sim, what) {
 
 
 
+
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -1971,11 +2212,13 @@ function createSim(seed = 1842, opts = {}) {
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
     results: [], couples: {}, nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
   sim.size = size; sim.theme = opts.theme || 'river'; sim.world = genWorld(seed, size, sim.theme);
+  sim.edits = opts.edits || []; sim.editReport = applyEdits(sim.world, sim.edits, 'structure');
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
   sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
   initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim);
+  { const lk = applyEdits(sim.world, sim.edits, 'look'); sim.editReport.applied += lk.applied; sim.editReport.rejected.push(...lk.rejected); } loadMods(sim, opts.mods);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -2009,9 +2252,9 @@ function tick(sim) {
   petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
-  if (m === 0) hourly(sim, h);
+  if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); familyDaily(sim); }
+  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); familyDaily(sim); runMods(sim, 'daily'); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -3793,7 +4036,129 @@ class Renderer {
   pan(dx, dy) { this.follow = false; this.cam.x -= dx / (this.cam.z * this.dpr) * this.dpr; this.cam.y -= dy / (this.cam.z * this.dpr) * this.dpr; }
 }
 
+// ---- studio.js ----
+
+
+
+
+const escS = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const LIB_KEY = 'commonplace.mods.v1';
+const SIZE_LIST = [['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']];
+const TOOLS = [['paint', 'Paint ground'], ['plant', 'Plant tree'], ['clear', 'Clear tree'], ['select', 'Edit building']];
+
+function loadLibrary() { try { const a = JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); return Array.isArray(a) ? a.filter(m => m && typeof m.src === 'string').slice(0, 30) : []; } catch (e) { return []; } }
+function saveLibrary(lib) { try { localStorage.setItem(LIB_KEY, JSON.stringify(lib)); } catch (e) { /* storage may be blocked: mods then last for this visit only */ } }
+
+// The Studio: worlds (presets, seed, size, theme), the world editor, mods and sharing. Opens from the title screen; the town stays
+// visible behind it, so the editor edits the real thing and every change goes through game.editWorld (one list, one replay).
+class Studio {
+  constructor(game) {
+    this.g = game; this.open = false; this.tab = 'worlds'; this.tool = 'paint'; this.tile = 'grass'; this.sel = null; this.msg = ''; this.draft = ''; this.draftErr = ''; this.import = '';
+    this.lib = loadLibrary(); this.el = document.createElement('section'); this.el.id = 'studio'; this.el.className = 'plate hidden'; this.el.setAttribute('role', 'dialog'); this.el.setAttribute('aria-label', 'Studio');
+    document.body.appendChild(this.el);
+    this.el.addEventListener('click', e => { const t = e.target.closest('[data-st]'); if (t) this.act(t.dataset.st, t.dataset); });
+    this.el.addEventListener('change', e => { const t = e.target.closest('[data-stin]'); if (t) this.input(t.dataset.stin, t); });
+    this.el.addEventListener('input', e => { const t = e.target.closest('[data-stdraft]'); if (t) this.draft = t.value; const u = e.target.closest('[data-stimport]'); if (u) this.import = u.value; });
+  }
+  get cfg() { return this.g.config(); }
+  show(tab = 'worlds') { this.open = true; this.tab = tab; this.el.classList.remove('hidden'); document.body.classList.add('studio-open'); this.render(); }
+  hide() { this.open = false; this.el.classList.add('hidden'); document.body.classList.remove('studio-open'); this.sel = null; this.g.ui.state.hoverBld = null; }
+  say(m) { this.msg = m; this.render(); }
+  enabledMods() { return this.lib.filter(m => m.on).map(m => ({ name: m.name, src: m.src })); }
+
+  // ---- canvas clicks while the editor is open ----
+  canvasClick(h) {
+    if (this.tab !== 'editor') return;
+    if (this.tool === 'select') { if (h.type === 'bld') { this.sel = h.id; this.g.ui.state.hoverBld = h.id; this.render(); } return; }
+    if (h.type !== 'ground' && h.type !== 'bld') return;
+    if (h.type === 'bld') { this.say('Pick open ground, not a building.'); return; }
+    const x = Math.floor(h.x), y = Math.floor(h.y);
+    const op = this.tool === 'paint' ? { op: 'tile', x, y, t: this.tile } : this.tool === 'plant' ? { op: 'tree', x, y } : { op: 'tree', x, y, on: false };
+    const r = this.g.editWorld(op); this.say(r.text);
+  }
+
+  act(a, d) {
+    const g = this.g;
+    if (a === 'close') return this.hide();
+    if (a === 'tab') { this.tab = d.v; this.msg = ''; return this.render(); }
+    if (a === 'tool') { this.tool = d.v; this.sel = null; return this.render(); }
+    if (a === 'tile') { this.tile = d.v; this.tool = 'paint'; return this.render(); }
+    if (a === 'preset') { const p = WORLD_PRESETS.find(x => x.id === d.v); g.applyConfig({ seed: p.seed, size: p.size, theme: p.theme, edits: [], mods: this.enabledMods() }); return this.say(`${p.name} loaded.`); }
+    if (a === 'theme' || a === 'size') { const c = this.cfg; c[a] = d.v; g.applyConfig({ ...c, edits: c.edits }); return this.say(a === 'theme' ? WTHEMES[d.v].blurb : 'Size changed. Edits were kept where they still fit.'); }
+    if (a === 'dice') { const c = this.cfg; g.applyConfig({ ...c, seed: Math.floor(Math.random() * 9e5) + 100, edits: [] }); return this.say('A new random town. Edits were cleared.'); }
+    if (a === 'undo') { const r = g.undoEdit(); return this.say(r); }
+    if (a === 'clearedits') { g.applyConfig({ ...this.cfg, edits: [] }); return this.say('All edits cleared.'); }
+    if (a === 'play') { this.hide(); return g.titleAction('play'); }
+    if (a === 'applymods') { g.applyConfig({ ...this.cfg, mods: this.enabledMods() }); return this.say(`World restarted with ${this.enabledMods().length} mod${this.enabledMods().length === 1 ? '' : 's'}.`); }
+    if (a === 'modon') { const m = this.lib[+d.v]; m.on = !m.on; saveLibrary(this.lib); return this.render(); }
+    if (a === 'moddel') { this.lib.splice(+d.v, 1); saveLibrary(this.lib); return this.render(); }
+    if (a === 'modedit') { this.draft = this.lib[+d.v].src; this.draftErr = ''; return this.render(); }
+    if (a === 'modexample') { const m = MOD_EXAMPLES[+d.v]; this.draft = m.src; this.draftErr = ''; return this.render(); }
+    if (a === 'modsave') {
+      try { const c = compileMod(this.draft), i = this.lib.findIndex(m => m.name === c.name); if (i >= 0) this.lib[i] = { name: c.name, src: this.draft, on: this.lib[i].on }; else { if (this.lib.length >= 30) throw new Error('The library is full (30 mods).'); this.lib.push({ name: c.name, src: this.draft, on: true }); } saveLibrary(this.lib); this.draftErr = ''; this.msg = `Saved "${c.name}" and switched it on. Press "Restart world with mods" to try it.`; }
+      catch (e) { this.draftErr = e.message; }
+      return this.render();
+    }
+    if (a === 'copy') { const t = this.el.querySelector('#stcode'); try { t.select(); navigator.clipboard && navigator.clipboard.writeText(t.value); } catch (e) { /* the text stays selected for a manual copy */ } return this.say('Code selected. Paste it anywhere to share this world.'); }
+    if (a === 'import') {
+      const r = decodeShare(this.import); if (!r.ok) return this.say(r.text);
+      for (const m of r.config.mods) { try { compileMod(m.src); } catch (e) { return this.say(`The code carries a mod that does not compile (${m.name}: ${e.message}).`); } }
+      for (const m of r.config.mods) { const i = this.lib.findIndex(x => x.name === m.name); if (i >= 0) this.lib[i] = { ...m, on: true }; else this.lib.push({ ...m, on: true }); } saveLibrary(this.lib);
+      g.applyConfig({ ...r.config, mods: r.config.mods }); this.import = ''; return this.say('World loaded from the code. Press Play to enter it.');
+    }
+  }
+  input(k, el) {
+    const g = this.g, v = el.value;
+    if (k === 'pop') return this.say(g.editWorld({ op: 'pop', n: +v }).text);
+    if (k === 'founded') return this.say(g.editWorld({ op: 'founded', year: +v }).text);
+    if (this.sel == null) return;
+    if (k === 'name') return this.say(g.editWorld({ op: 'name', bid: this.sel, name: v }).text);
+    if (k === 'wall') return this.say(g.editWorld({ op: 'color', bid: this.sel, wall: v }).text);
+    if (k === 'accent') return this.say(g.editWorld({ op: 'color', bid: this.sel, accent: v }).text);
+    if (k === 'floors') return this.say(g.editWorld({ op: 'floors', bid: this.sel, n: +v }).text);
+    if (k === 'kind') return this.say(g.editWorld({ op: 'kind', bid: this.sel, kind: v }).text);
+  }
+
+  // ---- drawing ----
+  render() {
+    const g = this.g, c = this.cfg, sim = g.sim, tab = (id, l) => `<button class="crtab ${this.tab === id ? 'on' : ''}" data-st="tab" data-v="${id}">${l}</button>`;
+    let body = '';
+    if (this.tab === 'worlds') {
+      body = `<div class="sec">Presets</div>` + WORLD_PRESETS.map(p => `<button class="row" data-st="preset" data-v="${p.id}"><span class="sw" style="background:linear-gradient(${WTHEMES[p.theme].ground[0]} 50%,${WTHEMES[p.theme].water} 50%)"></span><span><b>${escS(p.name)}</b><small>${escS(p.blurb)} · ${escS(SIZES[p.size].label)} · seed ${p.seed}</small></span></button>`).join('') +
+        `<div class="sec">Theme</div><div class="sw-row">${THEME_KEYS.map(v => `<button class="sw-b ${c.theme === v ? 'on' : ''}" data-st="theme" data-v="${v}">${escS(WTHEMES[v].name)}</button>`).join('')}</div>` +
+        `<div class="sec">Size</div><div class="sw-row">${SIZE_LIST.map(([v, l]) => `<button class="sw-b ${c.size === v ? 'on' : ''}" data-st="size" data-v="${v}">${l}</button>`).join('')}</div>` +
+        `<div class="sec">Seed</div><div class="kv"><span>Seed</span><b>${c.seed}</b></div><div class="btns"><button class="btn dim" data-st="dice">🎲 Random town</button></div>`;
+    } else if (this.tab === 'editor') {
+      const b = this.sel != null ? sim.world.bldgs[this.sel] : null;
+      body = `<p class="hint">Edit the town behind this panel. Click the ground to paint or plant; choose "Edit building" and click a building to rename, recolour, resize or change its use. Every edit is checked, so the town always still works.</p>` +
+        `<div class="sw-row">${TOOLS.map(([v, l]) => `<button class="sw-b ${this.tool === v ? 'on' : ''}" data-st="tool" data-v="${v}">${l}</button>`).join('')}</div>` +
+        (this.tool === 'paint' ? `<div class="sw-row" style="margin-top:6px">${EDIT_TILES.map(t => `<button class="sw-b ${this.tile === t ? 'on' : ''}" data-st="tile" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>` : '') +
+        (this.tool === 'select' ? (b ? `<div class="sec">${escS(b.name || b.title)}</div><div class="kv"><span>Name</span><input data-stin="name" type="text" maxlength="24" value="${escS(b.name || b.title)}" aria-label="Building name"></div>
+          <div class="kv"><span>Wall</span><input data-stin="wall" type="color" value="${escS(b.wall)}" aria-label="Wall colour"></div><div class="kv"><span>Accent</span><input data-stin="accent" type="color" value="${escS(b.accent)}" aria-label="Accent colour"></div>` +
+          (SHOP_KINDS.includes(b.kind) ? `<div class="kv"><span>Floors</span><select data-stin="floors" aria-label="Floors">${[1, 2, 3].map(n => `<option ${b.floors === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="kv"><span>Use</span><select data-stin="kind" aria-label="Use">${SHOP_KINDS.map(k => `<option ${b.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>` : '<p class="hint">Civic and tall buildings can be renamed and recoloured, not reshaped.</p>') : '<p class="hint">Click a building.</p>') : '') +
+        `<div class="sec">The whole town</div><div class="kv"><span>Population</span><input data-stin="pop" type="number" min="12" max="${Math.round(SIZES[c.size].pop * 1.6)}" value="${sim.world.pop}" aria-label="Population"></div><div class="kv"><span>Founded</span><input data-stin="founded" type="number" min="1500" max="1990" value="${sim.history.founded}" aria-label="Founding year"></div>` +
+        `<div class="btns"><button class="btn dim" data-st="undo">Undo last</button><button class="btn dim" data-st="clearedits">Clear all edits</button></div><div class="kv"><span>Edits in this world</span><b>${c.edits.length}</b></div>`;
+    } else if (this.tab === 'mods') {
+      const log = (sim.modLog || []).slice(-4).reverse();
+      body = `<p class="hint">A mod is a small script that reacts to the town: <code>(on daily ...)</code>, <code>(on birth ...)</code>. It can read facts and post news or nudge moods and money, nothing else, and it can never freeze or break the game. Mods run inside the simulation and travel in saves and share codes.</p>` +
+        `<div class="sec">Your mods</div>` + (this.lib.length ? this.lib.map((m, i) => `<div class="row" style="cursor:default"><span><b>${escS(m.name)}</b><small>${m.on ? 'On' : 'Off'}</small></span><span class="r"><button class="btn dim" data-st="modon" data-v="${i}">${m.on ? 'Turn off' : 'Turn on'}</button><button class="btn dim" data-st="modedit" data-v="${i}">Edit</button><button class="btn dim" data-st="moddel" data-v="${i}" aria-label="Delete ${escS(m.name)}">✕</button></span></div>`).join('') : '<p class="hint">None yet. Start from an example below.</p>') +
+        `<div class="sw-row" style="margin-top:6px">${MOD_EXAMPLES.map((m, i) => `<button class="sw-b" data-st="modexample" data-v="${i}">${escS(m.name)}</button>`).join('')}</div>` +
+        `<textarea data-stdraft class="stbox" rows="9" spellcheck="false" aria-label="Mod script" placeholder="(mod &quot;My mod&quot; (on daily ...))">${escS(this.draft)}</textarea>${this.draftErr ? `<p class="hint" style="color:#b03a2e" role="alert">${escS(this.draftErr)}</p>` : ''}` +
+        `<div class="btns"><button class="btn" data-st="modsave">Save mod</button><button class="btn alt" data-st="applymods">Restart world with mods</button></div>` +
+        (log.length ? `<div class="sec">Mod messages</div>${log.map(l => `<div class="ev"><b>${escS(l.mod)}</b> ${escS(l.text)}</div>`).join('')}` : '');
+    } else {
+      body = `<p class="hint">One line that holds this world: seed, size, theme, every edit and the enabled mods. Paste it to a friend, or paste theirs below.</p><textarea id="stcode" class="stbox" rows="5" readonly aria-label="Share code">${escS(encodeShare(c))}</textarea><div class="btns"><button class="btn" data-st="copy">Copy code</button></div>` +
+        `<div class="sec">Load a code</div><textarea data-stimport class="stbox" rows="3" spellcheck="false" aria-label="Paste a share code" placeholder="CP1....">${escS(this.import)}</textarea><div class="btns"><button class="btn alt" data-st="import">Load world</button></div>`;
+    }
+    this.el.innerHTML = `<div class="ph"><h2>Studio</h2><button class="btn dim" data-st="close" aria-label="Close studio" style="min-height:34px">✕</button></div>
+      <div class="crtabs" role="tablist">${tab('worlds', 'Worlds')}${tab('editor', 'Editor')}${tab('mods', 'Mods')}${tab('share', 'Share')}</div>
+      <div class="body">${this.msg ? `<p class="hint" role="status" style="font-weight:800">${escS(this.msg)}</p>` : ''}${body}</div>
+      <div class="btns" style="margin-top:8px"><button class="btn" data-st="play">▶ Play this world</button></div>`;
+  }
+}
+
 // ---- ui.js ----
+
 
 
 
@@ -3906,7 +4271,7 @@ class UI {
     const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
-    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || 'Notice', a.text); }
+    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || a.title || 'Notice', a.text); }
     if (!this.$('panel').classList.contains('hidden') && (t - this.lastPanel >= 20 || force)) this.renderPanel();
   }
   // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
@@ -4205,6 +4570,7 @@ class UI {
     const g = this.g;
     return `<div class="btns"><button class="btn" data-set="save">Save</button><button class="btn dim" data-set="load">Load</button><button class="btn alt" data-set="new">New world</button></div>
       <div class="sec">Camera</div><div class="btns"><button class="btn dim" data-set="cam-city">City</button><button class="btn dim" data-set="cam-hood">Neighbourhood</button><button class="btn dim" data-set="cam-street">Street</button><button class="btn dim" data-set="follow">${g.renderer.follow ? 'Following you' : 'Follow you'}</button></div>
+      <div class="sec">Share this world</div><textarea class="stbox" rows="3" readonly aria-label="Share code" onfocus="this.select()">${encodeShare(g.config())}</textarea>
       <div class="sec">World</div><div class="kv"><span>Seed</span><b>${g.seed}</b></div><div class="kv"><span>Replay hash</span><b>${g.hash()}</b></div>
       <p class="hint">The simulation is deterministic: the same seed and the same commands give the same town. Saving stores the seed and your commands, and loading replays them.</p>`;
   }
@@ -4223,16 +4589,18 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
 class Game {
   constructor() {
-    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small'; this.theme = new URLSearchParams(location.search).get('theme') || 'river';
+    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small'; this.theme = new URLSearchParams(location.search).get('theme') || 'river'; this.edits = []; this.mods = loadLibrary().filter(m => m.on).map(m => ({ name: m.name, src: m.src }));
     this.cmds = []; this.speed = 2; this.prevSpeed = 1; this.acc = 0; this.playing = false;
     this.cv = document.getElementById('cv');
     this.boot(this.seed);
-    this.ui = new UI(this); this.ui.state.title = true;
+    this.ui = new UI(this); this.ui.state.title = true; this.studio = new Studio(this);
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
     document.getElementById('tpop').textContent = this.sim.npcs.length; this.townCard();
@@ -4240,8 +4608,25 @@ class Game {
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
   }
+  config() { return { seed: this.seed, size: this.size, theme: this.theme, edits: this.edits.slice(), mods: this.mods.slice() }; }
+  // Rebuilds the world from a config, keeping the camera where it was (the editor works on the town you are looking at).
+  applyConfig(c) {
+    const r = this.renderer, cam = r ? { ...r.cam } : null; this.edits = (c.edits || []).slice(); this.mods = (c.mods || []).slice();
+    this.boot(c.seed, [], null, c.size, c.theme); if (r && cam && !this.playing) Object.assign(r.cam, cam);
+    if (this.ui.cr) Object.assign(this.ui.cr, { seed: c.seed, size: c.size, theme: c.theme });
+    this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard();
+  }
+  // One edit, checked. Looks (paint, trees, names, colours) apply live; structure (use, floors, people, founding year) rebuilds the town.
+  editWorld(op) {
+    const r = applyEdit(this.sim.world, op); if (!r.ok) return r;
+    const key = o => (['name', 'color', 'floors', 'kind'].includes(o.op) ? o.op + o.bid : ['pop', 'founded'].includes(o.op) ? o.op : o.op + ':' + o.x + ',' + o.y);
+    this.edits = this.edits.filter(o => key(o) !== key(op)).concat([op]);
+    if (EDIT_PHASE[op.op] === 'structure') this.applyConfig(this.config()); else { this.sim.world._rot = null; this.renderer.sim = this.sim; }
+    return r;
+  }
+  undoEdit() { if (!this.edits.length) return 'Nothing to undo.'; this.edits.pop(); this.applyConfig(this.config()); return 'Undid the last edit.'; }
   boot(seed, cmds = [], upto = null, size = this.size, theme = this.theme) {
-    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme }); this.cmds = [];
+    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.cmds = [];
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
@@ -4281,20 +4666,21 @@ class Game {
   hash() { return snapshotHash(this.sim); }
   townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
-  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
     let s; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
     if (!s) { this.ui.toast('No save found.'); return false; }
-    this.boot(s.seed, s.cmds, s.t, s.size || 'small', s.theme || 'river'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
+    this.edits = Array.isArray(s.edits) ? s.edits : []; this.mods = Array.isArray(s.mods) ? s.mods : []; this.boot(s.seed, s.cmds, s.t, s.size || 'small', s.theme || 'river'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   facingSheet() { const c = facingSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   spriteMetrics() { return spriteMetrics(this.sim); }
-  newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
+  newWorld(seed) { this.edits = []; this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
     if (a === 'play' && !this.styled && !new URLSearchParams(location.search).has('play')) { this.ui.openCreator(); return; }
     if (a === 'play') { this.playing = true; this.ui.state.title = false; document.body.classList.add('playing'); this.speed = 1; const r = this.renderer; r.follow = true; r.cam.tz = 1.3; this.ui.renderNeeds(); this.ui.update(true); }
+    else if (a === 'studio') this.studio.show('worlds');
     else if (a === 'new') { const s = prompt('World seed (a number). Same seed, same town.', String(Math.floor(Math.random() * 9e5) + 100)); if (s) { this.newWorld(+s || 1); } }
     else if (a === 'load') { if (this.load()) this.titleAction('play'); }
     else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
@@ -4338,11 +4724,13 @@ class Game {
     cv.addEventListener('pointermove', e => {
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
-      ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && this.playing ? h.id : null; ui.state.hoverExit = h.type === 'exit';
+      ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && (this.playing || (this.studio.open && this.studio.tool === 'select')) ? h.id : (this.studio.open && this.studio.sel != null ? this.studio.sel : null); ui.state.hoverExit = h.type === 'exit';
       cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
-      const d = drag; drag = null; if (!d || d.moved || !this.playing || d.btn > 0) return;
+      const d = drag; drag = null; if (!d || d.moved || d.btn > 0) return;
+      if (!this.playing && this.studio.open) { const [sx, sy] = pos(e); this.studio.canvasClick(r.pick(sx, sy)); return; }
+      if (!this.playing) return;
       const [x, y] = pos(e), h = r.pick(x, y), p = this.sim.player;
       if (h.type === 'pet') { ui.state.selPet = h.id; ui.state.selected = null; ui.renderActions(true); }
       else if (h.type === 'npc') { ui.state.selPet = null; ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
@@ -4368,7 +4756,7 @@ class Game {
       else if (k === 'q' || k === 'Q') this.camera('left'); else if (k === 'e' || k === 'E') this.camera('right'); else if (k === 'x' || k === 'X') this.camera('xray');
       else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
     });
-    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
+    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
   }
 }
 new Game();

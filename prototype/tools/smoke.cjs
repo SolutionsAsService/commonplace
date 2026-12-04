@@ -30,6 +30,37 @@ const path = require('path');
     ok(r.metrics, `${size}: sprite lab runs`);
     await p.close();
   }
+  { // the Studio: presets, editor, mods, share codes, in the bundle
+    const p = await b.newPage({ viewport: { width: 1200, height: 800 } }); p.on('pageerror', e => errs.push('studio: ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('studio console: ' + m.text()); });
+    await p.goto(`${url}?size=small&seed=1842`); await p.waitForTimeout(700);
+    await p.click('[data-title=studio]'); await p.waitForSelector('#studio:not(.hidden)');
+    await p.click('#studio [data-st=preset][data-v=harbour]'); await p.waitForTimeout(400);
+    const a = await p.evaluate(() => ({ th: window.game.theme, seed: window.game.seed }));
+    ok(a.th === 'coastal' && a.seed === 2207, `studio: a preset loads the coastal town (${JSON.stringify(a)})`);
+    await p.click('#studio [data-st=tab][data-v=editor]'); await p.click('#studio [data-st=tool][data-v=select]');
+    const r = await p.evaluate(() => {
+      const g = window.game, w = g.sim.world, out = {}, near = (x, y) => w.bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
+      let spot = null; for (let y = 0; y < w.H && !spot; y++) for (let x = 0; x < w.W && !spot; x++) if (w.tiles[y * w.W + x] === 0 && !near(x, y) && !w.lamps.some(l => l.x === x && l.y === y) && !w.benches.some(l => l.x === x && l.y === y)) spot = [x, y];
+      g.studio.tool = 'plant'; g.studio.canvasClick({ type: 'ground', x: spot[0] + 0.5, y: spot[1] + 0.5 }); out.tree = g.edits.length === 1 && g.sim.world.trees.some(t => t.x === spot[0] && t.y === spot[1]);
+      g.studio.sel = 3; g.studio.tab = 'editor'; g.studio.tool = 'select'; g.studio.render(); out.form = !!document.querySelector('#studio [data-stin=name]');
+      out.rename = g.editWorld({ op: 'name', bid: 3, name: 'Studio Test' }).ok && g.sim.world.bldgs[3].name === 'Studio Test';
+      out.struct = g.editWorld({ op: 'pop', n: 40 }).ok && g.sim.npcs.length <= 54 && g.sim.world.bldgs[3].name === 'Studio Test' && g.edits.length === 3;
+      out.undo = g.undoEdit() && g.edits.length === 2; return out;
+    });
+    ok(r.tree && r.form && r.rename && r.struct && r.undo, `studio: paint/plant, building form, rename, rebuild, undo (${JSON.stringify(r)})`);
+    await p.click('#studio [data-st=tab][data-v=mods]'); await p.click('#studio [data-st=modexample][data-v="1"]'); await p.click('#studio [data-st=modsave]'); await p.click('#studio [data-st=applymods]'); await p.waitForTimeout(400);
+    const m = await p.evaluate(() => ({ n: window.game.sim.mods.length, lib: JSON.parse(localStorage.getItem('commonplace.mods.v1') || '[]').length }));
+    ok(m.n === 1 && m.lib === 1, `studio: a mod is saved, switched on and running (${JSON.stringify(m)})`);
+    await p.fill('#studio [data-stdraft]', '(mod "Bad" (on daily (fetch "x")))'); await p.click('#studio [data-st=modsave]');
+    ok(/unknown function/.test(await p.innerText('#studio')), 'studio: a bad mod shows its error');
+    await p.click('#studio [data-st=tab][data-v=share]'); const code = await p.inputValue('#stcode');
+    await p.evaluate(() => window.game.applyConfig({ seed: 999, size: 'hamlet', theme: 'desert', edits: [], mods: [] }));
+    await p.click('#studio [data-st=tab][data-v=share]'); await p.fill('#studio [data-stimport]', code); await p.click('#studio [data-st=import]'); await p.waitForTimeout(400);
+    const i = await p.evaluate(() => ({ th: window.game.theme, seed: window.game.seed, e: window.game.edits.length, mods: window.game.sim.mods.length }));
+    ok(i.th === 'coastal' && i.seed === 2207 && i.e === 2 && i.mods === 1, `studio: a share code restores the world, edits and mods (${JSON.stringify(i)})`);
+    await p.click('#studio [data-st=play]'); await p.waitForTimeout(300); ok(await p.evaluate(() => !!document.querySelector('#crprev') && document.getElementById('studio').classList.contains('hidden')), 'studio: Play closes the Studio and opens the character creator for the edited world');
+    await p.close();
+  }
   ok(errs.length === 0, errs.length ? 'page errors: ' + errs.slice(0, 4).join(' | ') : 'no page errors in the bundle');
   await b.close(); process.exit(fails ? 1 : 0);
 })();

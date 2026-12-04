@@ -9,6 +9,7 @@ import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
 import { treeOf } from './family.js';
+import { encodeShare } from './worldedit.js';
 import { WTHEMES, THEME_KEYS } from './themes.js';
 import { SKINS, HAIR_COLS, EYE_COLS, CLOTH_COLS, HAIR_STYLES, FACE_SHAPES, EYE_SHAPES, BROWS, NOSES, MOUTHS, FACIAL, GLASSES, HATS, EARRINGS, NECK, BAGS, SHOES, BOTTOMS, SLEEVES, OUTFIT_LIST, BODIES, defaultLook, randomLook } from './looks.js';
 
@@ -111,7 +112,7 @@ export class UI {
     const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job'].includes(e.kind)) this.toast(e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
-    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || 'Notice', a.text); }
+    if (sim.alerts.length && this.$('modal').classList.contains('hidden')) { const a = sim.alerts.shift(); this.modal({ arrest: 'Taken in', interview: 'A word with the police', hired: 'You got the job', promo: 'Promotion', fired: 'Let go', cheat: 'Found out', breakup: 'It is over', wedding: 'Married' }[a.kind] || a.title || 'Notice', a.text); }
     if (!this.$('panel').classList.contains('hidden') && (t - this.lastPanel >= 20 || force)) this.renderPanel();
   }
   // ----- character customisation: tabs, swatches, colour pickers, saved looks -----
@@ -410,6 +411,7 @@ export class UI {
     const g = this.g;
     return `<div class="btns"><button class="btn" data-set="save">Save</button><button class="btn dim" data-set="load">Load</button><button class="btn alt" data-set="new">New world</button></div>
       <div class="sec">Camera</div><div class="btns"><button class="btn dim" data-set="cam-city">City</button><button class="btn dim" data-set="cam-hood">Neighbourhood</button><button class="btn dim" data-set="cam-street">Street</button><button class="btn dim" data-set="follow">${g.renderer.follow ? 'Following you' : 'Follow you'}</button></div>
+      <div class="sec">Share this world</div><textarea class="stbox" rows="3" readonly aria-label="Share code" onfocus="this.select()">${encodeShare(g.config())}</textarea>
       <div class="sec">World</div><div class="kv"><span>Seed</span><b>${g.seed}</b></div><div class="kv"><span>Replay hash</span><b>${g.hash()}</b></div>
       <p class="hint">The simulation is deterministic: the same seed and the same commands give the same town. Saving stores the seed and your commands, and loading replays them.</p>`;
   }

@@ -4,6 +4,7 @@ import { newFact, learn } from './social.js';
 import { makeNpc } from './people.js';
 import { partnerNow } from './romance.js';
 import * as D from './data.js';
+import { runMods } from './mods.js';
 
 // Families, ageing, births, deaths, inheritance. Kinship is stored on each person (parents, children), so a tree is a walk,
 // never a guess. Everything random here uses sim.rng after the opening, and the opening links use their own stream.
@@ -102,6 +103,7 @@ export function arriveChild(sim, pr) {
   for (const m of hh) learn(sim, m, f, 0.99, null, { direct: true });
   if (mom?.isPlayer || dad?.isPlayer) { sim.player.children.push(kid.id); sim.alerts.push({ kind: 'birth', text: `${kid.name} ${pr.age ? 'joins your family' : 'is born'}. ${first(kid.name)} is ${kid.age === 0 ? 'a newborn' : kid.age + ' years old'}.` }); log(sim, 'family', `${first(kid.name)} ${pr.age ? 'joins your family' : 'is born'}.`, [kid.id], true); }
   else log(sim, 'family', `${first(mom ? mom.name : dad.name)} and ${first(dad ? dad.name : mom.name)} welcome ${first(kid.name)}.`, [kid.id], false);
+  runMods(sim, 'birth', { child: kid, mother: mom, father: dad });
   return kid;
 }
 
@@ -126,7 +128,7 @@ export function die(sim, n) {
     if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
   }
   for (const pet of sim.pets || []) if (pet.owner === n.id) { const h = heirs.find(x => x.alive !== false); if (h) pet.owner = h.id; else pet.away = true; }
-  sim.estates.push(rec);
+  sim.estates.push(rec); runMods(sim, 'death', { person: n });
   if (heirs.some(h => h.isPlayer) || near.has(sim.player)) log(sim, 'family', `${n.name} has died, aged ${n.age}.`, [n.id], true);
 }
 

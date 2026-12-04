@@ -1,6 +1,7 @@
 import { DAY, clamp, rel, log, remember, first, nm, bname, bld, hourOf } from './state.js';
 import { newFact, learn, nearPlayer } from './social.js';
 import { isOpen } from './sim.js';
+import { runMods } from './mods.js';
 
 // Romance as a stage ladder with a record per couple: dating -> official -> engaged -> married, and the ways down: neglect, jealousy, breakup.
 export const STAGES = ['dating', 'official', 'engaged', 'married'];
@@ -30,7 +31,7 @@ export function breakUp(sim, a, b, why = 'split', by = null) {
   }
   const f = newFact(sim, { kind: 'breakup', subjects: [a.id, b.id], sev: was === 'married' ? 2 : 1, public: was === 'married' || was === 'engaged', note });
   for (const x of [a, b]) learn(sim, x, f, 0.97, null, { direct: true });
-  sim.stats.breakups = (sim.stats.breakups || 0) + 1;
+  sim.stats.breakups = (sim.stats.breakups || 0) + 1; runMods(sim, 'breakup', { a, b });
   if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are no longer together.`, [a.id, b.id], true);
   return f;
 }
@@ -50,7 +51,7 @@ export function dailyRomance(sim) {
     }
     if (c.stage === 'dating' && aff > 60 && days >= 3 && rng.chance(0.25)) { c.stage = 'official'; c.stageSince = sim.t; }
     else if (c.stage === 'official' && aff > 72 && days >= 8 && rng.chance(0.1)) { c.stage = 'engaged'; c.stageSince = sim.t; const f = newFact(sim, { kind: 'engaged', subjects: [a.id, b.id], sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); a.bubble = b.bubble = { k: 'ring', until: sim.t + 120 }; }
-    else if (c.stage === 'engaged' && days >= 4 && rng.chance(0.2)) { c.stage = 'married'; c.stageSince = sim.t; a.spouse = b.id; b.spouse = a.id; ra.state = rb.state = 'married'; const hall = sim.world.bldgs.find(x => x.kind === 'hall'); const f = newFact(sim, { kind: 'wedding', subjects: [a.id, b.id], place: hall && hall.id, sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); sim.stats.weddings = (sim.stats.weddings || 0) + 1; for (const g of sim.npcs) { const rr = g.rel[a.id]; if (rr && rr.aff > 35 && !g.isPlayer) remember(sim, g, { kind: 'wedding', with: a.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Went to ${nm(sim, a.id)}'s wedding` }); } }
+    else if (c.stage === 'engaged' && days >= 4 && rng.chance(0.2)) { c.stage = 'married'; runMods(sim, 'wedding', { a, b }); c.stageSince = sim.t; a.spouse = b.id; b.spouse = a.id; ra.state = rb.state = 'married'; const hall = sim.world.bldgs.find(x => x.kind === 'hall'); const f = newFact(sim, { kind: 'wedding', subjects: [a.id, b.id], place: hall && hall.id, sev: 1, public: true }); for (const x of [a, b]) learn(sim, x, f, 0.99, null, { direct: true }); sim.stats.weddings = (sim.stats.weddings || 0) + 1; for (const g of sim.npcs) { const rr = g.rel[a.id]; if (rr && rr.aff > 35 && !g.isPlayer) remember(sim, g, { kind: 'wedding', with: a.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Went to ${nm(sim, a.id)}'s wedding` }); } }
     else if (c.stage !== 'married' && (aff < 22 || (c.stage === 'dating' && rng.chance(0.006)))) breakUp(sim, a, b, 'drifted apart');
     else if (c.stage === 'married' && aff < 8 && rng.chance(0.05)) breakUp(sim, a, b, 'divorce');
     // couples keep each other company: affinity drifts up when both are content
@@ -141,7 +142,7 @@ export function marry(sim, p, n) {
   if (p.money < 500) return R([{ who: n.id, text: 'A wedding costs money. Town Hall and a cake: $500.' }], { declined: true, need: '$500 for the wedding' });
   if ((sim.t - c.stageSince) / DAY < NEED.marry.days) return R([{ who: n.id, text: 'Give me a day to tell people.' }], { declined: true });
   p.money -= 500; c.stage = 'married'; c.stageSince = sim.t; p.spouse = n.id; n.spouse = p.id; rel(p, n).state = rel(n, p).state = 'married'; rel(n, p).aff = clamp(rel(n, p).aff + 10);
-  const hall = sim.world.bldgs.find(b => b.kind === 'hall'), f = newFact(sim, { kind: 'wedding', subjects: [p.id, n.id], place: hall && hall.id, sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
+  runMods(sim, 'wedding', { a: p, b: n }); const hall = sim.world.bldgs.find(b => b.kind === 'hall'), f = newFact(sim, { kind: 'wedding', subjects: [p.id, n.id], place: hall && hall.id, sev: 1, public: true }); learn(sim, p, f, 1, null, { direct: true }); learn(sim, n, f, 1, null, { direct: true });
   let guests = 0; for (const g of sim.npcs) { if (g.isPlayer || g === n) continue; const a = g.rel[p.id], b = g.rel[n.id]; if ((a && a.aff > 35) || (b && b.aff > 35)) { guests++; g.mood = Math.min(100, g.mood + 8); remember(sim, g, { kind: 'wedding', with: p.id, place: hall && hall.id, val: 0.6, sig: 0.6, text: `Danced at ${p.name}'s wedding` }); } }
   n.bubble = p.bubble = { k: 'heart', until: sim.t + 180 }; sim.stats.weddings = (sim.stats.weddings || 0) + 1;
   sim.alerts.push({ kind: 'wedding', text: `You and ${n.name} are married at Town Hall. ${guests} guests came. It will be in tomorrow's Ledger.` });

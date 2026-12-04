@@ -6,6 +6,8 @@ import { hourOf } from './state.js';
 import { petAction } from './pets.js';
 import { historyAction } from './history.js';
 import { familyAction } from './family.js';
+import { Studio, loadLibrary } from './studio.js';
+import { applyEdit, EDIT_PHASE } from './worldedit.js';
 import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
 
 const MS = [0, 230, 110, 40];
@@ -13,11 +15,11 @@ const SAVE_KEY = 'commonplace.vslice.v1';
 
 class Game {
   constructor() {
-    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small'; this.theme = new URLSearchParams(location.search).get('theme') || 'river';
+    this.seed = +(new URLSearchParams(location.search).get('seed')) || 1842; this.size = new URLSearchParams(location.search).get('size') || 'small'; this.theme = new URLSearchParams(location.search).get('theme') || 'river'; this.edits = []; this.mods = loadLibrary().filter(m => m.on).map(m => ({ name: m.name, src: m.src }));
     this.cmds = []; this.speed = 2; this.prevSpeed = 1; this.acc = 0; this.playing = false;
     this.cv = document.getElementById('cv');
     this.boot(this.seed);
-    this.ui = new UI(this); this.ui.state.title = true;
+    this.ui = new UI(this); this.ui.state.title = true; this.studio = new Studio(this);
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
     document.getElementById('tpop').textContent = this.sim.npcs.length; this.townCard();
@@ -25,8 +27,25 @@ class Game {
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
   }
+  config() { return { seed: this.seed, size: this.size, theme: this.theme, edits: this.edits.slice(), mods: this.mods.slice() }; }
+  // Rebuilds the world from a config, keeping the camera where it was (the editor works on the town you are looking at).
+  applyConfig(c) {
+    const r = this.renderer, cam = r ? { ...r.cam } : null; this.edits = (c.edits || []).slice(); this.mods = (c.mods || []).slice();
+    this.boot(c.seed, [], null, c.size, c.theme); if (r && cam && !this.playing) Object.assign(r.cam, cam);
+    if (this.ui.cr) Object.assign(this.ui.cr, { seed: c.seed, size: c.size, theme: c.theme });
+    this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard();
+  }
+  // One edit, checked. Looks (paint, trees, names, colours) apply live; structure (use, floors, people, founding year) rebuilds the town.
+  editWorld(op) {
+    const r = applyEdit(this.sim.world, op); if (!r.ok) return r;
+    const key = o => (['name', 'color', 'floors', 'kind'].includes(o.op) ? o.op + o.bid : ['pop', 'founded'].includes(o.op) ? o.op : o.op + ':' + o.x + ',' + o.y);
+    this.edits = this.edits.filter(o => key(o) !== key(op)).concat([op]);
+    if (EDIT_PHASE[op.op] === 'structure') this.applyConfig(this.config()); else { this.sim.world._rot = null; this.renderer.sim = this.sim; }
+    return r;
+  }
+  undoEdit() { if (!this.edits.length) return 'Nothing to undo.'; this.edits.pop(); this.applyConfig(this.config()); return 'Undid the last edit.'; }
   boot(seed, cmds = [], upto = null, size = this.size, theme = this.theme) {
-    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme }); this.cmds = [];
+    this.seed = seed; this.size = size; this.theme = theme; this.sim = createSim(seed, { size, theme, edits: this.edits, mods: this.mods }); this.cmds = [];
     if (upto != null) this.replay(cmds, upto);
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
@@ -66,20 +85,21 @@ class Game {
   hash() { return snapshotHash(this.sim); }
   townCard() { const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
-  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
+  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
     let s; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
     if (!s) { this.ui.toast('No save found.'); return false; }
-    this.boot(s.seed, s.cmds, s.t, s.size || 'small', s.theme || 'river'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
+    this.edits = Array.isArray(s.edits) ? s.edits : []; this.mods = Array.isArray(s.mods) ? s.mods : []; this.boot(s.seed, s.cmds, s.t, s.size || 'small', s.theme || 'river'); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.ui.toast('Loaded.'); return true;
   }
   spriteSheet() { const c = spriteSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   optionSheet() { const c = optionSheet(); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   facingSheet() { const c = facingSheet(this.sim); c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#fff'; document.body.appendChild(c); return c; }
   spriteMetrics() { return spriteMetrics(this.sim); }
-  newWorld(seed) { this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
+  newWorld(seed) { this.edits = []; this.boot(seed || Math.floor(Math.random() * 9e5) + 100); this.ui.state.selected = null; this.ui.renderNeeds(); this.ui.update(true); this.townCard(); }
   titleAction(a) {
     if (a === 'play' && !this.styled && !new URLSearchParams(location.search).has('play')) { this.ui.openCreator(); return; }
     if (a === 'play') { this.playing = true; this.ui.state.title = false; document.body.classList.add('playing'); this.speed = 1; const r = this.renderer; r.follow = true; r.cam.tz = 1.3; this.ui.renderNeeds(); this.ui.update(true); }
+    else if (a === 'studio') this.studio.show('worlds');
     else if (a === 'new') { const s = prompt('World seed (a number). Same seed, same town.', String(Math.floor(Math.random() * 9e5) + 100)); if (s) { this.newWorld(+s || 1); } }
     else if (a === 'load') { if (this.load()) this.titleAction('play'); }
     else if (a === 'about') this.ui.modal('Commonplace: vertical slice', 'One small town, 50+ autonomous people with needs, schedules, memory and rumours. You are a freelance journalist. Nothing is scripted: an arrest, a romance or a distorted rumour may happen without you. Design docs: /design in this repository.');
@@ -123,11 +143,13 @@ class Game {
     cv.addEventListener('pointermove', e => {
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
-      ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && this.playing ? h.id : null; ui.state.hoverExit = h.type === 'exit';
+      ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && (this.playing || (this.studio.open && this.studio.tool === 'select')) ? h.id : (this.studio.open && this.studio.sel != null ? this.studio.sel : null); ui.state.hoverExit = h.type === 'exit';
       cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
-      const d = drag; drag = null; if (!d || d.moved || !this.playing || d.btn > 0) return;
+      const d = drag; drag = null; if (!d || d.moved || d.btn > 0) return;
+      if (!this.playing && this.studio.open) { const [sx, sy] = pos(e); this.studio.canvasClick(r.pick(sx, sy)); return; }
+      if (!this.playing) return;
       const [x, y] = pos(e), h = r.pick(x, y), p = this.sim.player;
       if (h.type === 'pet') { ui.state.selPet = h.id; ui.state.selected = null; ui.renderActions(true); }
       else if (h.type === 'npc') { ui.state.selPet = null; ui.state.selected = h.id; ui.person = ui.tab === 'people' ? h.id : null; ui.more = false; ui.renderActions(true); if (ui.tab === 'people') ui.renderPanel(); }
@@ -153,7 +175,7 @@ class Game {
       else if (k === 'q' || k === 'Q') this.camera('left'); else if (k === 'e' || k === 'E') this.camera('right'); else if (k === 'x' || k === 'X') this.camera('xray');
       else if (/^[wasd]$/i.test(k) || k.startsWith('Arrow')) { const m = 28; r.follow = false; if (/w|ArrowUp/i.test(k)) r.cam.y -= m; if (/s|ArrowDown/i.test(k)) r.cam.y += m; if (/a|ArrowLeft/i.test(k)) r.cam.x -= m; if (/d|ArrowRight/i.test(k)) r.cam.x += m; }
     });
-    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
+    addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
   }
 }
 new Game();
