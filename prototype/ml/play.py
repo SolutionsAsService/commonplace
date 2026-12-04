@@ -4,7 +4,7 @@ import numpy as np, torch
 from env import CommonplaceEnv
 from ppo import AC
 seed = int(sys.argv[1]) if len(sys.argv) > 1 else 42; days = int(sys.argv[2]) if len(sys.argv) > 2 else 30
-env = CommonplaceEnv("small", days); net = AC(env.obs_dim, env.n_actions); net.load_state_dict(torch.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "out", "policy.pt"))); net.eval()
+env = CommonplaceEnv("small", days); net = AC(env.obs_dim, env.n_actions); net.load_state_dict(torch.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.environ.get("POLICY_DIR", "out"), "policy.pt"))); net.eval()
 o, m, _ = env.reset(seed); R = 0; cnt = collections.Counter(); bad = collections.Counter(); day = -1; n = 0
 while True:
     with torch.no_grad(): d, _ = net(torch.as_tensor(o)[None], torch.as_tensor(m)[None]); a = int(d.probs.argmax() if n % 7 else d.sample())
