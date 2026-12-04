@@ -58,3 +58,15 @@ too kind to bad play, too harsh on good play.
   view of the town, not a replacement for the simulator, and it is unreliable beyond about 20 decisions or for shop economics.
 * Macro-actions hide the walking; the agent does not play the isometric game by pixels.
 * Not run: other sizes (the city and metropolis), the dynasty (death and heirs), imitation of a human player.
+
+## Running a business (behaviour cloning)
+
+PPO alone never buys a shop. `hybrid.py` is a hand-written demonstrator on top of PPO (buy, hire and improve when cash allows; no borrowing; no selling or price fiddling). `bc.py` clones it into a plain network and `python3 ml/evalbc.py out_bc` evaluates it with no overrides, 6 seeds, 60 days:
+
+| setting | return | worth | shops |
+|---|---|---|---|
+| small $250 | 100.5 ± 2.4 | 2829 | 0.0 |
+| large $12000 | 133.1 ± 29.8 | 13009 | 2.2 |
+| city $12000 | 143.3 ± 82.3 | 13415 | 0.5 |
+
+Caveats: shops are valued at the game's `bizPrice`, so part of the gain is paper value; the city result is highly variable; the demonstrator itself scores 145 and 207, so the clone is not yet as good as its teacher.

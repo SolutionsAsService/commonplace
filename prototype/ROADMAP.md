@@ -128,4 +128,4 @@ Prices, hours, staff, competition, closures, loans and rentals; see D34. Next ca
 
 ## ML: agent and world model (built)
 
-`ml/`, see D35. Next candidates: longer episodes so the agent learns to run a business, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.
+`ml/`, see D35. Business play now exists as a behaviour-cloned policy (133 large, 143 city, no overrides). Next candidates: PPO fine-tune from the clone, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.
