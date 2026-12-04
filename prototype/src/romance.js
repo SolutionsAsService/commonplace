@@ -20,7 +20,15 @@ export function breakUp(sim, a, b, why = 'split', by = null) {
   const k = key(a, b), c = sim.couples[k]; if (!c) return;
   const was = c.stage; delete sim.couples[k];
   for (const [x, y] of [[a, b], [b, a]]) { const r = rel(x, y); r.state = 'acquaintance'; r.aff = clamp(r.aff - (by === y.id ? 30 : 18), -100, 100); r.attr = Math.max(0, r.attr - 30); if (x.partner === y.id) x.partner = null; if (x.spouse === y.id) x.spouse = null; remember(sim, x, { kind: 'breakup', with: y.id, place: null, val: -0.9, sig: 1, text: `${was === 'married' ? 'Divorced' : 'Split up with'} ${nm(sim, y.id)}${why !== 'split' ? ` (${why})` : ''}` }); }
-  const f = newFact(sim, { kind: 'breakup', subjects: [a.id, b.id], sev: was === 'married' ? 2 : 1, public: was === 'married' || was === 'engaged' });
+  let note = null;
+  if (was === 'married' && why === 'divorce') {        // settlement: the savings are split evenly; children stay with the parent they live with
+    const rich = a.money >= b.money ? a : b, poor = rich === a ? b : a, pay = Math.round((rich.money - poor.money) / 2);
+    if (pay > 0) { rich.money -= pay; poor.money += pay; note = `${first(rich.name)} pays $${pay} in the settlement`; }
+    sim.stats.divorces = (sim.stats.divorces || 0) + 1;
+    for (const kid of sim.npcs) if (kid.age < 18 && kid.parents && kid.parents.includes(a.id) && kid.parents.includes(b.id)) kid.custody = kid.hh && kid.hh.includes(a) ? a.id : b.id;
+    if (a.isPlayer || b.isPlayer) log(sim, 'romance', note || 'The divorce is settled.', [], true);
+  }
+  const f = newFact(sim, { kind: 'breakup', subjects: [a.id, b.id], sev: was === 'married' ? 2 : 1, public: was === 'married' || was === 'engaged', note });
   for (const x of [a, b]) learn(sim, x, f, 0.97, null, { direct: true });
   sim.stats.breakups = (sim.stats.breakups || 0) + 1;
   if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are no longer together.`, [a.id, b.id], true);

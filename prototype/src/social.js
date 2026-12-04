@@ -3,7 +3,7 @@ import { rel, clamp, remember, log, nm, first, bname, bld, onShift, hourOf, fact
 
 // ---------- facts and knowledge ----------
 export function newFact(sim, o) {
-  const f = { id: sim.nextFact++, kind: o.kind, subjects: o.subjects, place: o.place ?? null, t: sim.t, sev: o.sev ?? 1, public: !!o.public, parent: o.parent ?? null, distorted: !!o.distorted, present: o.present || [], headline: o.headline, published: false, truth: o.truth !== false };
+  const f = { id: sim.nextFact++, kind: o.kind, subjects: o.subjects, place: o.place ?? null, t: sim.t, sev: o.sev ?? 1, public: !!o.public, parent: o.parent ?? null, distorted: !!o.distorted, present: o.present || [], headline: o.headline, note: o.note, published: false, truth: o.truth !== false };
   sim.facts.push(f); return f;
 }
 export function learn(sim, n, f, relv, from, o = {}) {

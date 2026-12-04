@@ -8,6 +8,7 @@ import { SKILLS, vacancies, odds, canStartShift, JOB_REQ } from './career.js';
 import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
+import { treeOf } from './family.js';
 import { WTHEMES, THEME_KEYS } from './themes.js';
 import { SKINS, HAIR_COLS, EYE_COLS, CLOTH_COLS, HAIR_STYLES, FACE_SHAPES, EYE_SHAPES, BROWS, NOSES, MOUTHS, FACIAL, GLASSES, HATS, EARRINGS, NECK, BAGS, SHOES, BOTTOMS, SLEEVES, OUTFIT_LIST, BODIES, defaultLook, randomLook } from './looks.js';
 
@@ -49,8 +50,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam]'); if (!t) return;
       const d = t.dataset;
+      if (d.fam) { const [what, id] = d.fam.split(':'), nmEl = this.$('babyname'), r = this.g.exec({ k: 'fam', what, id: id !== undefined ? +id : undefined, extra: nmEl ? nmEl.value : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.hist) { const r = this.g.exec({ k: 'hist', what: d.hist }); this.toast(r && r.text, 7000); this.renderPanel(); return; }
       if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
       if (d.cam) { this.g.camera(d.cam); return; }
@@ -297,7 +299,26 @@ export class UI {
       <div class="sec">Between you</div>${this.meter('Affinity', r.aff, '#e09e4d', -100, 100)}${this.meter('Trust', r.trust, '#3d6b64')}${this.meter('Attraction', r.attr, '#d6303a')}${this.meter('Familiarity', r.fam, '#8a7ad6')}
       <div class="kv"><span>Standing</span><b>${esc(relLabel(rel(p, n, false), n))}</b></div><div class="kv"><span>Home</span><b>${esc(bname(sim, n.home.id))}${n.unit ? ' ' + n.unit : ''}</b></div><div class="kv"><span>Right now</span><b>${esc(n.arrested ? 'in custody' : (n.label || n.act))}</b></div><div class="kv"><span>Where</span><b>${this.whereIs(n)}</b></div>
       ${this.romanceBlock(n)}
+      ${this.familyBlock(n)}
       <div class="sec">What they remember about you</div>${mems.length ? mems.map(m => `<div class="ev"><time>${fmtDate(m.t)} ${fmtTime(m.t)}</time>${esc(m.text)}</div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
+  }
+  familyBlock(n) {
+    const sim = this.sim, t = treeOf(sim, n), chip = x => x.alive === false ? `<span class="chip" title="Died aged ${x.age}">† ${esc(x.name)}</span>` : `<button class="chip warm" data-person="${x.id}">${esc(x.name)} <small>${x.age}</small></button>`;
+    const gen = (l, a) => (a && a.length ? `<div class="kv" style="align-items:flex-start"><span>${l}</span><span class="chips" style="justify-content:flex-end">${a.map(chip).join('')}</span></div>` : '');
+    const html = gen('Grandparents', t.gp) + gen('Parents', t.parents) + gen('Partner', t.spouse ? [t.spouse] : []) + gen('Siblings', t.sibs) + gen('Children', t.kids) + gen('Grandchildren', t.gk);
+    return html ? `<div class="sec">Family tree</div>${html}` : '';
+  }
+  familyPanel() {
+    const sim = this.sim, p = sim.player, sp = p.spouse != null ? sim.byId[p.spouse] : null, kids = (p.children || []).map(i => sim.byId[i]).filter(Boolean), exp = sim.preg.find(x => x.mother === p.id || x.father === p.id || (sp && (x.mother === sp.id || x.father === sp.id)));
+    const t = treeOf(sim, p), chip = x => x.alive === false ? `<span class="chip">† ${esc(x.name)}</span>` : `<button class="chip warm" data-person="${x.id}">${esc(x.name)} <small>${x.age}</small></button>`;
+    let h = '<div class="sec">Your family</div>';
+    h += sp && sp.alive !== false ? `<div class="kv"><span>Spouse</span><b>${esc(sp.name)}</b></div>` : '<p class="hint">No spouse yet. Romance leads to marriage; a marriage can lead to children.</p>';
+    h += kids.length ? `<div class="chips">${kids.map(chip).join('')}</div>` : '';
+    h += t.parents.length ? `<div class="kv"><span>Parents</span><span class="chips">${t.parents.map(chip).join('')}</span></div>` : '';
+    if (exp) { const d = Math.max(0, Math.ceil((exp.due - sim.t) / 1440)); h += `<div class="kv"><span>${exp.age ? 'Adoption' : 'Expecting'}</span><b>about ${d} days</b></div>`; }
+    else if (sp && sp.alive !== false) h += `<div class="chips"><input id="babyname" type="text" maxlength="14" placeholder="Baby's first name (optional)" aria-label="Baby's name" style="flex:1;min-width:0"></div><div class="btns"><button class="btn" data-fam="try">Start a family</button></div><p class="hint">Needs a spouse who lives with you. A child is born after nine months, or adopted for $400 when neither of you can carry one.</p>`;
+    for (const bid of p.inherited || []) { const b = sim.world.bldgs[bid]; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>Inherited${p.home === b ? ' · you live here' : ''}</small></span><span class="r">${p.home === b ? '' : `<button class="btn" data-fam="house:${bid}">Move in</button>`}</span></div>`; }
+    return h;
   }
   petsBlock() {
     const sim = this.sim, p = sim.player, mine = petsOf(sim, p), sh = adoptionBuilding(sim), here = p.in != null && sim.world.bldgs[p.in] === sh;
@@ -352,6 +373,7 @@ export class UI {
     return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(n.role || '')}</small></span></button>`).join('')}
+      ${this.familyPanel()}
       ${this.petsBlock()}
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
   }

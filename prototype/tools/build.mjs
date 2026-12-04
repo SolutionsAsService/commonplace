@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const order = ['rng', 'data', 'looks', 'theme', 'themes', 'iso', 'world', 'state', 'interiors', 'people', 'social', 'career', 'romance', 'pets', 'history', 'sim', 'player', 'draw_people', 'draw_pets', 'spritelab', 'draw_tower', 'draw_world', 'draw_interior', 'draw_dollhouse', 'render', 'ui', 'main'];
+const order = ['rng', 'data', 'looks', 'theme', 'themes', 'iso', 'world', 'state', 'interiors', 'people', 'social', 'career', 'romance', 'family', 'pets', 'history', 'sim', 'player', 'draw_people', 'draw_pets', 'spritelab', 'draw_tower', 'draw_world', 'draw_interior', 'draw_dollhouse', 'render', 'ui', 'main'];
 let js = ''; const mods = {}, nsAlias = {};
 for (const m of order) { const raw = readFileSync(join(root, 'src', m + '.js'), 'utf8'); for (const mm of raw.matchAll(/^import \* as (\w+) from '\.\/(\w+)\.js';/gm)) nsAlias[mm[2]] = (nsAlias[mm[2]] || new Set()).add(mm[1]); }
 const seen = new Map(), dup = [];   // gate: the bundle is one scope, so two modules must never declare the same top-level name

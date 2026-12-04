@@ -807,9 +807,11 @@ function factText(sim, f) {
     case 'theft': return `${s[0]} took something from ${place} without paying`;
     case 'romance': return `${s[0]} and ${s[1]} are seeing each other`;
     case 'lostpet': return f.headline || 'A pet was lost';
+    case 'birth': return `${s[1] || s[2] || 'A family'} welcomed ${s[0]}`;
+    case 'death': return `${s[0]} has died`;
     case 'engaged': return `${s[0]} and ${s[1]} are engaged`;
     case 'wedding': return `${s[0]} and ${s[1]} got married at Town Hall`;
-    case 'breakup': return `${s[0]} and ${s[1]} have split up`;
+    case 'breakup': return `${s[0]} and ${s[1]} have split up${f.note ? ' (' + f.note + ')' : ''}`;
     case 'cheating': return `${s[0]} has been seeing ${s[1]} behind ${s[2]}'s back`;
     case 'stake': return `Mayor ${s[0]} holds a stake in Mill Works while voting on its permit`;
     case 'debt': return `${s[0]} owes a lot of money to a gambling ring`;
@@ -1042,7 +1044,7 @@ function genPeople(sim) {
 
 // ---------- facts and knowledge ----------
 function newFact(sim, o) {
-  const f = { id: sim.nextFact++, kind: o.kind, subjects: o.subjects, place: o.place ?? null, t: sim.t, sev: o.sev ?? 1, public: !!o.public, parent: o.parent ?? null, distorted: !!o.distorted, present: o.present || [], headline: o.headline, published: false, truth: o.truth !== false };
+  const f = { id: sim.nextFact++, kind: o.kind, subjects: o.subjects, place: o.place ?? null, t: sim.t, sev: o.sev ?? 1, public: !!o.public, parent: o.parent ?? null, distorted: !!o.distorted, present: o.present || [], headline: o.headline, note: o.note, published: false, truth: o.truth !== false };
   sim.facts.push(f); return f;
 }
 function learn(sim, n, f, relv, from, o = {}) {
@@ -1468,7 +1470,15 @@ function breakUp(sim, a, b, why = 'split', by = null) {
   const k = key(a, b), c = sim.couples[k]; if (!c) return;
   const was = c.stage; delete sim.couples[k];
   for (const [x, y] of [[a, b], [b, a]]) { const r = rel(x, y); r.state = 'acquaintance'; r.aff = clamp(r.aff - (by === y.id ? 30 : 18), -100, 100); r.attr = Math.max(0, r.attr - 30); if (x.partner === y.id) x.partner = null; if (x.spouse === y.id) x.spouse = null; remember(sim, x, { kind: 'breakup', with: y.id, place: null, val: -0.9, sig: 1, text: `${was === 'married' ? 'Divorced' : 'Split up with'} ${nm(sim, y.id)}${why !== 'split' ? ` (${why})` : ''}` }); }
-  const f = newFact(sim, { kind: 'breakup', subjects: [a.id, b.id], sev: was === 'married' ? 2 : 1, public: was === 'married' || was === 'engaged' });
+  let note = null;
+  if (was === 'married' && why === 'divorce') {        // settlement: the savings are split evenly; children stay with the parent they live with
+    const rich = a.money >= b.money ? a : b, poor = rich === a ? b : a, pay = Math.round((rich.money - poor.money) / 2);
+    if (pay > 0) { rich.money -= pay; poor.money += pay; note = `${first(rich.name)} pays $${pay} in the settlement`; }
+    sim.stats.divorces = (sim.stats.divorces || 0) + 1;
+    for (const kid of sim.npcs) if (kid.age < 18 && kid.parents && kid.parents.includes(a.id) && kid.parents.includes(b.id)) kid.custody = kid.hh && kid.hh.includes(a) ? a.id : b.id;
+    if (a.isPlayer || b.isPlayer) log(sim, 'romance', note || 'The divorce is settled.', [], true);
+  }
+  const f = newFact(sim, { kind: 'breakup', subjects: [a.id, b.id], sev: was === 'married' ? 2 : 1, public: was === 'married' || was === 'engaged', note });
   for (const x of [a, b]) learn(sim, x, f, 0.97, null, { direct: true });
   sim.stats.breakups = (sim.stats.breakups || 0) + 1;
   if (a.isPlayer || b.isPlayer) log(sim, 'romance', `You and ${first((a.isPlayer ? b : a).name)} are no longer together.`, [a.id, b.id], true);
@@ -1594,6 +1604,168 @@ function breakup(sim, p, n) {
 function initCouples(sim) { for (const n of sim.npcs) if (n.spouse != null && n.id < n.spouse && !coupleOf(sim, n, sim.byId[n.spouse])) makeCouple(sim, n, sim.byId[n.spouse], 'married', true); for (const n of sim.npcs) if (n.partner != null && n.spouse == null && n.id < n.partner && !coupleOf(sim, n, sim.byId[n.partner])) makeCouple(sim, n, sim.byId[n.partner], 'official', true); }
 
 const RM = { STAGES, STAGE_LABEL, coupleOf, partnerNow, couplesOf, makeCouple, breakUp, dailyRomance, cheat, discover, date, gift, affection, official, moveIn, propose, marry, breakup, initCouples };
+
+// ---- family.js ----
+
+
+
+
+
+
+// Families, ageing, births, deaths, inheritance. Kinship is stored on each person (parents, children), so a tree is a walk,
+// never a guess. Everything random here uses sim.rng after the opening, and the opening links use their own stream.
+const lastOf = n => n.name.split(' ').slice(-1)[0];
+const stageOf = a => (a < 3 ? 'infant' : a < 13 ? 'child' : a < 18 ? 'teen' : a < 30 ? 'young adult' : a < 50 ? 'adult' : a < 65 ? 'middle-aged' : 'senior');
+const alive = (sim, id) => { const x = sim.byId[id]; return x && x.alive !== false ? x : null; };
+const parentsOf = (sim, n) => (n.parents || []).map(i => sim.byId[i]).filter(Boolean);
+const childrenOf = (sim, n) => (n.children || []).map(i => sim.byId[i]).filter(Boolean);
+const siblingsOf = (sim, n) => { const s = new Map(); for (const p of parentsOf(sim, n)) for (const c of childrenOf(sim, p)) if (c !== n) s.set(c.id, c); return [...s.values()]; };
+const grandparentsOf = (sim, n) => parentsOf(sim, n).flatMap(p => parentsOf(sim, p));
+const grandchildrenOf = (sim, n) => childrenOf(sim, n).flatMap(c => childrenOf(sim, c));
+
+function kin(a, b) { const r = rel(a, b), r2 = rel(b, a); r.fam = r2.fam = Math.max(r.fam, 85); r.aff = Math.max(r.aff, 45); r2.aff = Math.max(r2.aff, 45); r.trust = Math.max(r.trust, 60); r2.trust = Math.max(r2.trust, 60); if (r.state === 'none' || r.state === 'neighbour' || r.state === 'acquaintance') r.state = r2.state = 'family'; }
+function link(sim, parent, child) { if (!child.parents.includes(parent.id)) child.parents.push(parent.id); if (!parent.children.includes(child.id)) parent.children.push(child.id); kin(parent, child); }
+
+// ---- the opening: link the households the generator made, and a few grown-up children living elsewhere ----
+function initFamily(sim) {
+  const rng = new RNG((sim.seed ^ 0xfa11e5) >>> 0);
+  sim.player.children = []; sim.dead = []; sim.preg = []; sim.estates = []; sim.stats.births = 0; sim.stats.deaths = 0;
+  for (const n of sim.npcs) { n.parents = []; n.children = []; n.bday = rng.int(0, 364); n.alive = true; n.born = sim.t - n.age * 365 * DAY; }
+  for (const k of sim.npcs) {
+    if (k.age >= 18 || k.isPlayer || !k.hh) continue;
+    const adults = k.hh.filter(m => m !== k && m.age >= k.age + 16 && m.age >= 18 && !m.isPlayer);
+    const lead = adults.find(m => lastOf(m) === lastOf(k)) || adults[0]; if (!lead) continue;
+    link(sim, lead, k); const sp = alive(sim, lead.spouse); if (sp && k.hh.includes(sp)) link(sim, sp, k);
+  }
+  for (const a of sim.npcs) {
+    if (a.isPlayer || a.parents.length || a.age < 22 || a.age > 62) continue;
+    const cand = sim.npcs.filter(e => e !== a && !e.isPlayer && e.home !== a.home && lastOf(e) === lastOf(a) && e.age >= a.age + 18 && e.age <= a.age + 40 && e.children.length < 3);
+    if (cand.length && rng.chance(0.75)) { const e = cand[rng.int(0, cand.length - 1)]; link(sim, e, a); const sp = alive(sim, e.spouse); if (sp) link(sim, sp, a); }
+  }
+}
+
+// ---- once a day ----
+function familyDaily(sim) {
+  const rng = sim.rng, day = dayOf(sim.t);
+  for (const n of sim.npcs.slice()) {
+    if ((day % 365) === n.bday) birthday(sim, n);
+  }
+  for (const n of sim.npcs.slice()) {
+    if (n.isPlayer || n.cast || n.age < 65) continue;
+    if (rng.chance(2e-5 * Math.exp((n.age - 70) / 8))) die(sim, n);
+  }
+  conceive(sim);
+  for (const pr of sim.preg.slice()) if (sim.t >= pr.due) { sim.preg.splice(sim.preg.indexOf(pr), 1); arriveChild(sim, pr); }
+}
+
+function birthday(sim, n) {
+  n.age++; n.stage = stageOf(n.age);
+  const L = n.look, mine = n.isPlayer;
+  if (!mine) {
+    if (n.age === 3 || n.age === 6) L.outfit = 'kid'; if (n.age === 13) L.outfit = 'student'; if (n.age === 18 && !n.job) L.outfit = 'casual'; if (n.age === 66) L.outfit = 'senior';
+    if (n.age >= 58 && !['#e8e4dc', '#a8a8b0'].includes(L.hairCol) && sim.rng.chance(0.18)) L.hairCol = sim.rng.chance(0.5) ? '#a8a8b0' : '#e8e4dc';
+  }
+  if (!n.isPlayer) {
+    if (n.age === 6 && !n.job) n.role = 'Student';
+    if (n.age === 18 && !n.job) n.role = 'Between jobs';
+    if (n.age === 66 && !n.cast) { n.job = null; n.role = 'Retired'; }
+  }
+  const close = mine || sim.player.children?.includes?.(n.id) || sim.player.spouse === n.id;
+  if (close || (n.age === 18 && sim.player.hh?.includes(n))) log(sim, 'family', `${mine ? 'You turn' : first(n.name) + ' turns'} ${n.age}.`, [n.id], true);
+}
+
+// ---- pregnancy and arrival ----
+function conceive(sim) {
+  const rng = sim.rng;
+  for (const k in sim.couples) {
+    const c = sim.couples[k]; if (c.stage !== 'married') continue;
+    const a = sim.byId[c.a], b = sim.byId[c.b]; if (!a || !b || a.alive === false || b.alive === false || a.isPlayer || b.isPlayer) continue;
+    const mom = a.sex === 'f' ? a : b.sex === 'f' ? b : null; if (!mom || mom.age < 20 || mom.age > 41) continue;
+    if (sim.preg.some(p => p.mother === mom.id)) continue;
+    const kids = childrenOf(sim, mom); if (kids.length >= 4 || kids.some(x => x.age < 2)) continue;
+    const p = 0.0035 * (mom.age < 35 ? 1 : 0.5) * (kids.length < 2 ? 1 : 0.5);
+    if (rng.chance(p)) sim.preg.push({ mother: mom.id, father: (mom === a ? b : a).id, due: sim.t + 270 * DAY });
+  }
+}
+
+function inherit(rng, a, b, key) { const x = rng.chance(0.5) ? a : b; return (x && x.look[key]) || (a || b).look[key]; }
+function arriveChild(sim, pr) {
+  const rng = sim.rng, mom = alive(sim, pr.mother), dad = alive(sim, pr.father), first_ = mom || dad; if (!first_) return null;
+  const home = pr.home != null ? sim.world.bldgs[pr.home] : first_.home, unit = pr.home != null ? pr.unit : first_.unit, hh = pr.hh || first_.hh || (first_.hh = [first_]);
+  const sex = rng.chance(0.5) ? 'f' : 'm', fam = (dad || mom).name.split(' ').slice(-1)[0];
+  const name = pr.name && String(pr.name).trim() ? `${String(pr.name).trim().slice(0, 14)} ${fam}` : `${rng.pick(sex === 'f' ? D.FIRST_F : D.FIRST_M)} ${fam}`;
+  const kid = makeNpc(sim, { name, sex, age: pr.age || 0 });
+  const A = mom, B = dad;
+  if (A || B) { kid.look.skin = inherit(rng, A, B, 'skin'); kid.look.hairCol = inherit(rng, A, B, 'hairCol'); kid.look.eyes = inherit(rng, A, B, 'eyes'); if (['#e8e4dc', '#a8a8b0'].includes(kid.look.hairCol)) kid.look.hairCol = '#6b4226'; }
+  kid.look.outfit = 'kid'; kid.stage = stageOf(kid.age);
+  kid.parents = []; kid.children = []; kid.alive = true; kid.bday = dayOf(sim.t) % 365; kid.born = sim.t - kid.age * 365 * DAY; kid.role = kid.age < 6 ? 'Toddler' : 'Student';
+  kid.home = home; kid.unit = unit; kid.hh = hh; hh.push(kid);
+  for (const m of hh) if (m !== kid) { const r = rel(m, kid), r2 = rel(kid, m); r.fam = r2.fam = 90; r.aff = r2.aff = 70; r.trust = r2.trust = 80; r.state = r2.state = 'family'; }
+  for (const par of [mom, dad]) if (par) link(sim, par, kid);
+  kid.favs = { eat: 'home', drink: 'bar', fun: 'park', social: 'park' }; kid.x = kid.px = home.front.x; kid.y = kid.py = home.front.y; kid.in = home.id; kid.st = 'idle'; kid.nextDecide = sim.t; kid.pix = kid.ix; kid.piy = kid.iy;
+  sim.npcs.push(kid); sim.byId[kid.id] = kid;
+  sim.stats.births++; sim.player.children = sim.player.children || [];
+  const f = newFact(sim, { kind: 'birth', subjects: [kid.id, ...(mom ? [mom.id] : []), ...(dad ? [dad.id] : [])], place: home.id, sev: 1, public: true });
+  for (const m of hh) learn(sim, m, f, 0.99, null, { direct: true });
+  if (mom?.isPlayer || dad?.isPlayer) { sim.player.children.push(kid.id); sim.alerts.push({ kind: 'birth', text: `${kid.name} ${pr.age ? 'joins your family' : 'is born'}. ${first(kid.name)} is ${kid.age === 0 ? 'a newborn' : kid.age + ' years old'}.` }); log(sim, 'family', `${first(kid.name)} ${pr.age ? 'joins your family' : 'is born'}.`, [kid.id], true); }
+  else log(sim, 'family', `${first(mom ? mom.name : dad.name)} and ${first(dad ? dad.name : mom.name)} welcome ${first(kid.name)}.`, [kid.id], false);
+  return kid;
+}
+
+// ---- death and what it leaves ----
+function die(sim, n) {
+  if (n.alive === false || n.isPlayer) return;
+  n.alive = false; n.diedT = sim.t; sim.stats.deaths++; sim.dead.push(n.id);
+  const i = sim.npcs.indexOf(n); if (i >= 0) sim.npcs.splice(i, 1);
+  if (n.hh) { const j = n.hh.indexOf(n); if (j >= 0) n.hh.splice(j, 1); }
+  n.job = null; n.in = null;
+  for (const k of Object.keys(sim.couples)) { const c = sim.couples[k]; if (c.a === n.id || c.b === n.id) { delete sim.couples[k]; } }
+  const spouse = alive(sim, n.spouse), kids = childrenOf(sim, n).filter(c => c.alive !== false), sibs = siblingsOf(sim, n).filter(c => c.alive !== false);
+  if (spouse) { spouse.spouse = null; spouse.partner = null; const r = rel(spouse, n); r.state = 'widowed'; spouse.needs.social = clamp(spouse.needs.social - 25); remember(sim, spouse, { text: `${first(n.name)} died`, val: -9, sig: 9, with: n.id }); }
+  const f = newFact(sim, { kind: 'death', subjects: [n.id], place: n.home.id, sev: 2, public: true });
+  const near = new Set([...(n.hh || []), ...kids, ...sibs, ...(spouse ? [spouse] : [])]); for (const x of near) { if (x.alive !== false) { learn(sim, x, f, 1, null, { direct: true }); if (x !== spouse) x.needs.social = clamp(x.needs.social - 10); remember(sim, x, { text: `${first(n.name)} died`, val: -6, sig: 7, with: n.id }); } }
+  // estate: money to the spouse, else the children, else siblings; the house to an adult child or sibling if nobody still lives there
+  const heirs = spouse ? [spouse] : kids.length ? kids : sibs, rec = { who: n.id, t: sim.t, money: Math.round(n.money), to: [], house: null };
+  if (heirs.length && n.money > 0) { const share = Math.round(n.money / heirs.length); for (const h of heirs) { h.money += share; rec.to.push({ id: h.id, amt: share }); if (h.isPlayer) log(sim, 'family', `You inherit $${share} from ${n.name}.`, [n.id], true); } }
+  const stay = (n.hh || []).filter(m => m.alive !== false);
+  if (n.home.kind === 'house' && !stay.length) {
+    const heir = kids.filter(c => c.age >= 18).sort((a, b) => b.age - a.age)[0] || sibs.filter(c => c.age >= 18)[0];
+    if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
+  }
+  for (const pet of sim.pets || []) if (pet.owner === n.id) { const h = heirs.find(x => x.alive !== false); if (h) pet.owner = h.id; else pet.away = true; }
+  sim.estates.push(rec);
+  if (heirs.some(h => h.isPlayer) || near.has(sim.player)) log(sim, 'family', `${n.name} has died, aged ${n.age}.`, [n.id], true);
+}
+
+// ---- the player's own family ----
+function familyAction(sim, what, id, extra) {
+  const p = sim.player;
+  if (what === 'try') {
+    const sp = alive(sim, p.spouse);
+    if (!sp) return { ok: false, text: 'You need to be married first.' };
+    if (sp.home !== p.home || sp.unit !== p.unit) return { ok: false, text: `${first(sp.name)} needs to live with you first (ask them to move in).` };
+    if (sim.preg.some(x => x.mother === p.id || x.father === p.id || x.mother === sp.id || x.father === sp.id)) return { ok: false, text: 'A child is already on the way.' };
+    if ((p.children || []).length >= 5) return { ok: false, text: 'Your household is full.' };
+    const carrier = [p, sp].find(x => x.sex === 'f' && x.age >= 18 && x.age <= 44), other = carrier === p ? sp : p;
+    if (carrier) { sim.preg.push({ mother: carrier.id, father: other.id, due: sim.t + 270 * DAY, home: p.home.id, unit: p.unit, hh: p.hh, name: extra }); log(sim, 'family', 'You are expecting a child.', [sp.id], true); return { ok: true, text: `${carrier.isPlayer ? 'You are' : first(carrier.name) + ' is'} expecting. About nine months to go.` }; }
+    if (p.money < 400) return { ok: false, text: 'An adoption costs $400.' };
+    p.money -= 400; sim.preg.push({ mother: p.id, father: sp.id, due: sim.t + 30 * DAY, age: 3, home: p.home.id, unit: p.unit, hh: p.hh, name: extra }); return { ok: true, text: 'The adoption papers are filed. A child will join you in about a month.' };
+  }
+  if (what === 'house') {
+    const b = sim.world.bldgs[id]; if (!b || !(p.inherited || []).includes(b.id)) return { ok: false, text: 'That house is not yours.' };
+    if (p.home === b) return { ok: false, text: 'You already live there.' };
+    const old = p.hh || [p]; const j = old.indexOf(p); if (j >= 0) old.splice(j, 1);
+    p.home = b; p.unit = null; p.hh = [p]; b.vacant = false;
+    for (const x of [alive(sim, p.spouse), ...(p.children || []).map(i => alive(sim, i))].filter(Boolean)) { const oh = x.hh || []; const k = oh.indexOf(x); if (k >= 0) oh.splice(k, 1); x.home = b; x.unit = null; x.hh = p.hh; p.hh.push(x); }
+    log(sim, 'family', `You move into ${b.name || 'the house'}.`, [], true); return { ok: true, text: `You live at ${b.name || 'the house'} now.` };
+  }
+  return { ok: false, text: 'Unknown family action.' };
+}
+
+// A walk of the tree for the UI: grandparents, parents, the person with partner and siblings, children, grandchildren.
+function treeOf(sim, n) {
+  return { gp: grandparentsOf(sim, n), parents: parentsOf(sim, n), me: n, spouse: alive(sim, n.spouse) || partnerNow(sim, n), sibs: siblingsOf(sim, n), kids: childrenOf(sim, n), gk: grandchildrenOf(sim, n) };
+}
 
 // ---- pets.js ----
 
@@ -1790,6 +1962,7 @@ function historyAction(sim, what) {
 
 
 
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -1802,7 +1975,7 @@ function createSim(seed = 1842, opts = {}) {
   sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  seedSecrets(sim); initCouples(sim); genPets(sim);
+  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -1838,7 +2011,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) hourly(sim, h);
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); }
+  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); familyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -1863,8 +2036,15 @@ function playerTick(sim, n) {
   if (n.needs.energy <= 0 && n.act !== 'sleep') { n.act = 'sleep'; n.st = 'doing'; n.until = sim.t + 240; log(sim, 'faint', 'You pass out from exhaustion and sleep where you are.', [], true); }
 }
 
+// Under three: always at home with the family, fed and looked after (no pathing, no errands).
+function infantTick(sim, n) {
+  const N = n.needs; for (const k in N) N[k] = Math.max(N[k], 55);
+  if (n.in !== n.home.id) { n.in = n.home.id; n.x = n.px = n.home.front.x; n.y = n.py = n.home.front.y; n.path = []; n.st = 'idle'; }
+  n.act = 'idle'; n.label = 'At home with family';
+}
 function aiTick(sim, n) {
   decay(n, n.act === 'sleep');
+  if (n.age < 3) return infantTick(sim, n);
   if (n.arrested) { if (sim.t >= n.arrested) release(sim, n); return; }
   if (n.st === 'moving') { moveStep(sim, n); return; }
   if (n.st === 'doing') {
@@ -2081,7 +2261,7 @@ function hourly(sim, h) {
     if (n.isPlayer || n.arrested || n.in == null) continue;
   }
   // rent and wages live in per-npc paths; month turnover bills the player
-  if (h === 0) { const d = new Date(Date.UTC(2026, 9, 13 + dayOf(sim.t))); if (d.getUTCDate() === 1) { sim.player.money -= 850; log(sim, 'rent', 'Rent of $850 left your account for Riverside Apts #3B.', [], true); } }
+  if (h === 0) { const d = new Date(Date.UTC(2026, 9, 13 + dayOf(sim.t))); if (d.getUTCDate() === 1 && sim.player.home.kind === 'apts') { sim.player.money -= 850; log(sim, 'rent', 'Rent of $850 left your account for Riverside Apts #3B.', [], true); } }
 }
 
 function snapshotHash(sim) {
@@ -3626,6 +3806,7 @@ class Renderer {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -3664,8 +3845,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam]'); if (!t) return;
       const d = t.dataset;
+      if (d.fam) { const [what, id] = d.fam.split(':'), nmEl = this.$('babyname'), r = this.g.exec({ k: 'fam', what, id: id !== undefined ? +id : undefined, extra: nmEl ? nmEl.value : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.hist) { const r = this.g.exec({ k: 'hist', what: d.hist }); this.toast(r && r.text, 7000); this.renderPanel(); return; }
       if (d.pet) { const [what, id] = d.pet.split(':'), r = this.g.exec({ k: 'pet', what, id: isNaN(+id) ? id : +id }); this.toast(r && r.text); this.renderPanel(); this.renderActions(true); this.renderNeeds(true); return; }
       if (d.cam) { this.g.camera(d.cam); return; }
@@ -3912,7 +4094,26 @@ class UI {
       <div class="sec">Between you</div>${this.meter('Affinity', r.aff, '#e09e4d', -100, 100)}${this.meter('Trust', r.trust, '#3d6b64')}${this.meter('Attraction', r.attr, '#d6303a')}${this.meter('Familiarity', r.fam, '#8a7ad6')}
       <div class="kv"><span>Standing</span><b>${esc(relLabel(rel(p, n, false), n))}</b></div><div class="kv"><span>Home</span><b>${esc(bname(sim, n.home.id))}${n.unit ? ' ' + n.unit : ''}</b></div><div class="kv"><span>Right now</span><b>${esc(n.arrested ? 'in custody' : (n.label || n.act))}</b></div><div class="kv"><span>Where</span><b>${this.whereIs(n)}</b></div>
       ${this.romanceBlock(n)}
+      ${this.familyBlock(n)}
       <div class="sec">What they remember about you</div>${mems.length ? mems.map(m => `<div class="ev"><time>${fmtDate(m.t)} ${fmtTime(m.t)}</time>${esc(m.text)}</div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
+  }
+  familyBlock(n) {
+    const sim = this.sim, t = treeOf(sim, n), chip = x => x.alive === false ? `<span class="chip" title="Died aged ${x.age}">† ${esc(x.name)}</span>` : `<button class="chip warm" data-person="${x.id}">${esc(x.name)} <small>${x.age}</small></button>`;
+    const gen = (l, a) => (a && a.length ? `<div class="kv" style="align-items:flex-start"><span>${l}</span><span class="chips" style="justify-content:flex-end">${a.map(chip).join('')}</span></div>` : '');
+    const html = gen('Grandparents', t.gp) + gen('Parents', t.parents) + gen('Partner', t.spouse ? [t.spouse] : []) + gen('Siblings', t.sibs) + gen('Children', t.kids) + gen('Grandchildren', t.gk);
+    return html ? `<div class="sec">Family tree</div>${html}` : '';
+  }
+  familyPanel() {
+    const sim = this.sim, p = sim.player, sp = p.spouse != null ? sim.byId[p.spouse] : null, kids = (p.children || []).map(i => sim.byId[i]).filter(Boolean), exp = sim.preg.find(x => x.mother === p.id || x.father === p.id || (sp && (x.mother === sp.id || x.father === sp.id)));
+    const t = treeOf(sim, p), chip = x => x.alive === false ? `<span class="chip">† ${esc(x.name)}</span>` : `<button class="chip warm" data-person="${x.id}">${esc(x.name)} <small>${x.age}</small></button>`;
+    let h = '<div class="sec">Your family</div>';
+    h += sp && sp.alive !== false ? `<div class="kv"><span>Spouse</span><b>${esc(sp.name)}</b></div>` : '<p class="hint">No spouse yet. Romance leads to marriage; a marriage can lead to children.</p>';
+    h += kids.length ? `<div class="chips">${kids.map(chip).join('')}</div>` : '';
+    h += t.parents.length ? `<div class="kv"><span>Parents</span><span class="chips">${t.parents.map(chip).join('')}</span></div>` : '';
+    if (exp) { const d = Math.max(0, Math.ceil((exp.due - sim.t) / 1440)); h += `<div class="kv"><span>${exp.age ? 'Adoption' : 'Expecting'}</span><b>about ${d} days</b></div>`; }
+    else if (sp && sp.alive !== false) h += `<div class="chips"><input id="babyname" type="text" maxlength="14" placeholder="Baby's first name (optional)" aria-label="Baby's name" style="flex:1;min-width:0"></div><div class="btns"><button class="btn" data-fam="try">Start a family</button></div><p class="hint">Needs a spouse who lives with you. A child is born after nine months, or adopted for $400 when neither of you can carry one.</p>`;
+    for (const bid of p.inherited || []) { const b = sim.world.bldgs[bid]; h += `<div class="row" style="cursor:default"><span class="sw" style="background:${b.accent}"></span><span><b>${esc(b.name || b.title)}</b><small>Inherited${p.home === b ? ' · you live here' : ''}</small></span><span class="r">${p.home === b ? '' : `<button class="btn" data-fam="house:${bid}">Move in</button>`}</span></div>`; }
+    return h;
   }
   petsBlock() {
     const sim = this.sim, p = sim.player, mine = petsOf(sim, p), sh = adoptionBuilding(sim), here = p.in != null && sim.world.bldgs[p.in] === sh;
@@ -3967,6 +4168,7 @@ class UI {
     return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(n.role || '')}</small></span></button>`).join('')}
+      ${this.familyPanel()}
       ${this.petsBlock()}
       <p class="hint">At home you can sleep, cook, wash, relax or write copy. Renovating and buying property come in Milestone 2.</p>`;
   }
@@ -4020,6 +4222,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -4065,6 +4268,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
+      case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
     }

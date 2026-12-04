@@ -46,9 +46,11 @@ export function factText(sim, f) {
     case 'theft': return `${s[0]} took something from ${place} without paying`;
     case 'romance': return `${s[0]} and ${s[1]} are seeing each other`;
     case 'lostpet': return f.headline || 'A pet was lost';
+    case 'birth': return `${s[1] || s[2] || 'A family'} welcomed ${s[0]}`;
+    case 'death': return `${s[0]} has died`;
     case 'engaged': return `${s[0]} and ${s[1]} are engaged`;
     case 'wedding': return `${s[0]} and ${s[1]} got married at Town Hall`;
-    case 'breakup': return `${s[0]} and ${s[1]} have split up`;
+    case 'breakup': return `${s[0]} and ${s[1]} have split up${f.note ? ' (' + f.note + ')' : ''}`;
     case 'cheating': return `${s[0]} has been seeing ${s[1]} behind ${s[2]}'s back`;
     case 'stake': return `Mayor ${s[0]} holds a stake in Mill Works while voting on its permit`;
     case 'debt': return `${s[0]} owes a lot of money to a gambling ring`;

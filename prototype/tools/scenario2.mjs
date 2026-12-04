@@ -36,7 +36,7 @@ const lastRes = (sim) => sim.results[sim.results.length - 1];
       const k = sim.kinds[sim.world.bldgs[j.bid].kind];
       while (!k.days.includes(dowOf(sim.t)) || hourOf(sim.t) > j.shift[0] + 3) run(sim, 60);
       toHour(sim, j.shift[0]); enterBuilding(sim, j.bid); for (let i = 0; i < 400 && p.in !== j.bid; i++) tick(sim);
-      const r = jobAction(sim, 'shift'); if (!r.ok) return r; run(sim, 600); sim.alerts.length = 0; return r;
+      const r = jobAction(sim, 'shift'); if (!r.ok) return r; const s0 = p.job.shifts || 0; for (let i = 0; i < 900 && (p.job.shifts || 0) === s0; i++) tick(sim); run(sim, 5); sim.alerts.length = 0; return r;
     };
     const r1 = work(); ok(r1.ok && p.job.shifts === 1 && p.money > m0, `a shift pays: $${Math.round(p.money - m0)} after 1 shift, performance ${Math.round(p.job.perf)}`);
     for (let i = 0; i < 6 && p.job; i++) work();

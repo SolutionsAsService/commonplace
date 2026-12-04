@@ -5,6 +5,7 @@ import { UI } from './ui.js';
 import { hourOf } from './state.js';
 import { petAction } from './pets.js';
 import { historyAction } from './history.js';
+import { familyAction } from './family.js';
 import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
 
 const MS = [0, 230, 110, 40];
@@ -52,6 +53,7 @@ class Game {
       case 'launch': return launchDispatch(sim);
       case 'look': return setLook(sim, cmd.look, cmd.name);
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
+      case 'fam': return familyAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'hist': return historyAction(sim, cmd.what);
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
     }

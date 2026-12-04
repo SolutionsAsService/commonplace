@@ -10,6 +10,7 @@ import { dailyJobs, resolveHire, finishShift, SKILLS } from './career.js';
 import { dailyRomance, discover, initCouples } from './romance.js';
 import { genPets, petTick } from './pets.js';
 import { genHistory } from './history.js';
+import { initFamily, familyDaily } from './family.js';
 
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
@@ -23,7 +24,7 @@ export function createSim(seed = 1842, opts = {}) {
   sim.history = genHistory(sim);
   genPeople(sim); sim.player.subs = 0; sim.player.dispatch = false; sim.player.skills = { writing: 55, social: 40, tech: 30, service: 20, trades: 10, management: 25 }; sim.player.apps = []; sim.player.job = null;
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
-  seedSecrets(sim); initCouples(sim); genPets(sim);
+  initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -59,7 +60,7 @@ export function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); }
   if (m === 0) hourly(sim, h);
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); }
+  if (sim.t % DAY === 0) { for (const id in sim.biz) sim.biz[id].today = 0; dailyJobs(sim); dailyRomance(sim); familyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -84,8 +85,15 @@ function playerTick(sim, n) {
   if (n.needs.energy <= 0 && n.act !== 'sleep') { n.act = 'sleep'; n.st = 'doing'; n.until = sim.t + 240; log(sim, 'faint', 'You pass out from exhaustion and sleep where you are.', [], true); }
 }
 
+// Under three: always at home with the family, fed and looked after (no pathing, no errands).
+function infantTick(sim, n) {
+  const N = n.needs; for (const k in N) N[k] = Math.max(N[k], 55);
+  if (n.in !== n.home.id) { n.in = n.home.id; n.x = n.px = n.home.front.x; n.y = n.py = n.home.front.y; n.path = []; n.st = 'idle'; }
+  n.act = 'idle'; n.label = 'At home with family';
+}
 function aiTick(sim, n) {
   decay(n, n.act === 'sleep');
+  if (n.age < 3) return infantTick(sim, n);
   if (n.arrested) { if (sim.t >= n.arrested) release(sim, n); return; }
   if (n.st === 'moving') { moveStep(sim, n); return; }
   if (n.st === 'doing') {
@@ -302,7 +310,7 @@ function hourly(sim, h) {
     if (n.isPlayer || n.arrested || n.in == null) continue;
   }
   // rent and wages live in per-npc paths; month turnover bills the player
-  if (h === 0) { const d = new Date(Date.UTC(2026, 9, 13 + dayOf(sim.t))); if (d.getUTCDate() === 1) { sim.player.money -= 850; log(sim, 'rent', 'Rent of $850 left your account for Riverside Apts #3B.', [], true); } }
+  if (h === 0) { const d = new Date(Date.UTC(2026, 9, 13 + dayOf(sim.t))); if (d.getUTCDate() === 1 && sim.player.home.kind === 'apts') { sim.player.money -= 850; log(sim, 'rent', 'Rent of $850 left your account for Riverside Apts #3B.', [], true); } }
 }
 
 export function snapshotHash(sim) {
