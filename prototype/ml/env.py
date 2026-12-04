@@ -76,16 +76,19 @@ def business_policy(A):
     def pol(obs, mask, rng):
         def ok(n): return mask[ix[n]] > 0
         energy, hunger, hygiene, social, fun = obs[3] * 100, obs[4] * 100, obs[5] * 100, obs[6] * 100, obs[7] * 100
-        if energy < 30 and ok("sleep"): return ix["sleep"]
-        if hunger < 35 and ok("eat"): return ix["eat"]
-        if hygiene < 30 and ok("shower"): return ix["shower"]
+        hour = (np.arctan2(obs[0], obs[1]) / (2 * np.pi) * 24) % 24; day = 8 <= hour < 20
+        if energy < 40 and ok("sleep"): return ix["sleep"]
+        if hunger < 45 and ok("eat"): return ix["eat"]
+        if hygiene < 40 and ok("shower"): return ix["shower"]
         if ok("buy_shop"): return ix["buy_shop"]
-        if ok("hire") and obs[24] > 0: return ix["hire"]
+        if ok("hire"): return ix["hire"]
         if ok("improve"): return ix["improve"]
-        if social < 35 and ok("socialise"): return ix["socialise"]
-        if fun < 35 and ok("relax"): return ix["relax"]
-        if ok("gig") and energy > 45 and hunger > 25: return ix["gig"]
-        if ok("sleep") and energy < 60: return ix["sleep"]
-        if ok("eat") and hunger < 60: return ix["eat"]
+        if social < 55 and day and ok("socialise"): return ix["socialise"]
+        if fun < 55 and ok("relax"): return ix["relax"]
+        if ok("gig") and energy > 45 and hunger > 40: return ix["gig"]
+        if ok("sleep") and energy < 70: return ix["sleep"]
+        if day and ok("socialise") and social < 75: return ix["socialise"]
+        if ok("relax") and fun < 75: return ix["relax"]
+        if ok("eat") and hunger < 70: return ix["eat"]
         return ix["wait"]
     return pol

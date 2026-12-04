@@ -2,7 +2,7 @@
 // (walk there, do it, wait for it to finish), so the agent plays the same rules a person does: no shortcuts into the state.
 import { createSim, tick } from '../src/sim.js';
 import { enterBuilding, exitBuilding, doHere, jobAction, act } from '../src/player.js';
-import { canStartShift, vacancies, odds } from '../src/career.js';
+import { canStartShift, vacancies, odds, slotsOf, KEY } from '../src/career.js';
 import { bizAction, bizPrice, ownedBy, dailyProfit, creditLimit, investCost, staffOf, OWNABLE, PRICE_STEPS } from '../src/business.js';
 import { hourOf, dowOf, DAY, dayOf } from '../src/state.js';
 
@@ -34,7 +34,7 @@ export class MacroEnv {
     m[4] = p.job && p.job.doneDay !== dayOf(s.t) && N.energy > 25 ? 1 : 0; m[5] = !p.job && !p.apps.length && vac.length ? 1 : 0;
     m[6] = N.energy > 25 ? 1 : 0; m[7] = N.energy > 25 && p.money >= 30 ? 1 : 0; m[8] = N.energy >= 30 && (p.gigDay !== dayOf(s.t) || (p.gigsToday || 0) < 3) ? 1 : 0; m[9] = N.social < 90 ? 1 : 0;
     m[10] = buyable ? 1 : 0; m[11] = own.some(id => (s.biz[id].priceMul || 1) < 2) ? 1 : 0; m[12] = own.some(id => (s.biz[id].priceMul || 1) > 0.6) ? 1 : 0;
-    m[13] = own.some(id => s.npcs.some(n => !n.job && n.role === 'Between jobs' && n.age >= 19 && n.age < 66) && staffOf(s, id).length < 3) ? 1 : 0;
+    const pool = s.npcs.some(n => !n.isPlayer && !n.job && n.role === 'Between jobs' && n.age >= 19 && n.age < 66); m[13] = pool && own.some(id => slotsOf(s).some(sl => sl.bid === id && sl.holder == null && !KEY.has(sl.role))) ? 1 : 0;
     m[14] = own.some(id => (s.biz[id].level || 1) < 3 && p.money >= investCost(s, s.world.bldgs[id])) ? 1 : 0;
     m[15] = (p.debt || 0) + 500 <= creditLimit(s, p) ? 1 : 0; m[16] = (p.debt || 0) > 0 && p.money >= 100 ? 1 : 0; m[17] = own.length ? 1 : 0; m[18] = N.fun < 88 ? 1 : 0;
     return m;
@@ -70,7 +70,7 @@ export class MacroEnv {
       case 'price_up': case 'price_down': {
         const dir = name === 'price_up' ? 1 : -1; const id = ownedBy(s, p).find(i => dir > 0 ? (s.biz[i].priceMul || 1) < 2 : (s.biz[i].priceMul || 1) > 0.6); ok = bizAction(s, 'price', id, dir).ok; used += this.adv(5); break;
       }
-      case 'hire': { const id = ownedBy(s, p).find(i => staffOf(s, i).length < 3); ok = bizAction(s, 'hire', id).ok; used += this.adv(5); break; }
+      case 'hire': { const id = ownedBy(s, p).find(i => slotsOf(s).some(sl => sl.bid === i && sl.holder == null && !KEY.has(sl.role))); ok = bizAction(s, 'hire', id).ok; used += this.adv(5); break; }
       case 'improve': { const id = ownedBy(s, p).find(i => (s.biz[i].level || 1) < 3 && p.money >= investCost(s, s.world.bldgs[i])); ok = bizAction(s, 'invest', id).ok; used += this.adv(5); break; }
       case 'borrow': ok = bizAction(s, 'borrow', 0, 500).ok; used += this.adv(5); break;
       case 'repay': ok = bizAction(s, 'repay', 0, 500).ok; used += this.adv(5); break;
