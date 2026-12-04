@@ -23,6 +23,7 @@ import { applyEdit, EDIT_PHASE } from './worldedit.js';
 import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritelab.js';
 
 import { Realm } from './realm.js';
+import { invAction } from './inventory.js';
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -109,6 +110,7 @@ class Game {
       case 'hist': return historyAction(sim, cmd.what);
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'travel': return this.travel(cmd.to, cmd.mode);
+      case 'inv': return invAction(sim, cmd.what, cmd.id);
     }
   }
   travel(to, mode) {

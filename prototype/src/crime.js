@@ -1,5 +1,6 @@
 // The underworld. Two street gangs that look like rivals and are secretly run by the Family; a rival mob that is not; a small
 import { copWord } from './flavor.js';
+import { searchMisses, searchTools } from './inventory.js';
 // drug market the three of them split; and a ladder the player can climb (runner, dealer, supplier, boss, kingpin) with real
 // money, real heat and a high chance of an early death. Also: assaults and injuries, and the police chase.
 import { DAY, dayOf, clamp, log, rel, remember, first, chron, bname } from './state.js';
@@ -130,8 +131,10 @@ function playerDaily(sim, C, mk, day) {
 export function startChase(sim, kind) {
   if (sim.player.crime && sim.player.crime.bribe > sim.t && sim.rng.chance(0.7)) { log(sim, 'chase', 'A patrol officer sees you, remembers the envelope, and looks the other way.', [], true); return; }
   const p = sim.player, off = sim.npcs.find(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested && /Officer|Chief/.test(o.job.role)); if (!off || p.arrested) return;
+  if (kind === 'stop' && searchMisses(sim)) { log(sim, 'chase', `${copWord(sim)} ${off.name.split(' ').slice(1).join(' ') || off.name} pats you down, finds nothing, and waves you on.`, [off.id], true); return; }
+  const toolText = kind === 'stop' ? searchTools(sim) : null;
   sim.chase = { off: off.id, kind, until: sim.t + 20 };
-  sim.alerts.push({ kind: 'chase', title: kind === 'raid' ? 'Police!' : 'A stop', text: `${copWord(sim)} ${off.name.split(' ').slice(1).join(' ') || off.name} is on you${kind === 'raid' ? ' with a warrant' : ' and has seen what is in your coat'}. Run or surrender: open the Business tab.` });
+  sim.alerts.push({ kind: 'chase', title: kind === 'raid' ? 'Police!' : 'A stop', text: `${copWord(sim)} ${off.name.split(' ').slice(1).join(' ') || off.name} is on you${kind === 'raid' ? ' with a warrant' : ' and has seen what is in your coat'}. Run or surrender: open the Business tab.${toolText ? ' ' + toolText : ''}` });
 }
 export function underTick(sim) { if (sim.chase && sim.t >= sim.chase.until) chaseAction(sim, 'surrender', true); }
 export function bust(sim, why, heavy, charge = 'drugs') {

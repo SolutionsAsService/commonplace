@@ -12,6 +12,7 @@ import { startChase } from './crime.js';
 import { fileCase } from './court.js';
 import { engineStop } from './sound.js';
 import { flavorOf } from './flavor.js';
+import { packInv, homeInv, ensureInv } from './inventory.js';
 
 const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday'];
 const clone = v => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
@@ -19,7 +20,7 @@ export const MODES = { walk: 'On foot', hitch: 'Hitch a ride', bus: 'The county 
 
 export function packHero(p) {
   const h = {}; for (const k of HERO_KEYS) if (p[k] !== undefined) h[k] = clone(p[k]);
-  const C = p.crime; h.crime = C ? { rank: C.rank, rev: C.rev, stock: C.stock, heat: Math.round(C.heat * 0.5), q: C.q, hostile: false } : null;
+  h.inv = packInv(p); const C = p.crime; h.crime = C ? { rank: C.rank, rev: C.rev, stock: C.stock, heat: Math.round(C.heat * 0.5), q: C.q, hostile: false } : null;
   return h;
 }
 const freshCrime = c => ({ rank: c.rank, stock: c.stock, rev: c.rev, heat: c.heat, crew: [], dealers: {}, stand: { fam: 0, rival: 0, police: 0, town: 0 }, sup: { fixer: 0, smuggler: 0, chemist: 0 }, ships: [], stash: {}, loans: [], den: false, bribe: 0, sting: null, job: null, lab: 0, q: c.q || 1, hostile: false });
@@ -39,14 +40,15 @@ export class Realm {
   }
   // the person leaves a town: the body stays behind as nobody (out of the list), a harmless stand-in keeps the old code happy
   park(sim) {
-    const body = sim.player; if (body.away) return; body.saved = { crime: body.crime || null, gang: body.gang || 0, mob: body.mob || 0, resp: body.resp || 0, job: body.job || null, inmate: body.inmate || null, sentence: body.sentence || null };
+    const body = sim.player; if (body.away) return; body.saved = { crime: body.crime || null, gang: body.gang || 0, mob: body.mob || 0, resp: body.resp || 0, job: body.job || null, inmate: body.inmate || null, sentence: body.sentence || null, homeC: homeInv(body) };
     body.away = true; body.isPlayer = false; body.driving = false; engineStop(); sim.npcs.splice(sim.npcs.indexOf(body), 1); sim.chase = null; sim.encounter = null;
     const d = makeNpc(sim, { name: 'Nobody', sex: 'f', age: 28, player: true }); d.home = body.home; d.unit = body.unit; d.hh = [d]; d.in = body.home.id; d.dummy = true; d.job = null; d.money = 0; d.skills = {}; d.apps = []; d.alive = true; d.role = 'Away'; d.parents = []; d.children = [];
     sim.player = d; sim.body = body; sim.nextNpcId = getNextId();
   }
   bring(sim, hero) {
     const body = sim.body; if (!body) return; const d = sim.player; if (d && d.dummy) { delete sim.byId[d.id]; }
-    body.away = false; body.isPlayer = true; for (const k of Object.keys(hero)) if (k !== 'crime') body[k] = clone(hero[k]); body.apps = []; body.pending = null; body.path = []; body.plan = []; body.pi = 0; body.st = 'idle'; body.act = 'idle'; body.until = 0; body.arrested = 0;
+    body.away = false; body.isPlayer = true; for (const k of Object.keys(hero)) if (k !== 'crime' && k !== 'inv') body[k] = clone(hero[k]);
+    body.inv = hero.inv ? clone(hero.inv) : null; if (body.inv || (body.saved && body.saved.homeC.length)) { ensureInv(body); const have = new Set(body.inv.c.map(c => c.k)); for (const c of (body.saved ? body.saved.homeC : [])) if (!have.has(c.k)) body.inv.c.push(c); } body.apps = []; body.pending = null; body.path = []; body.plan = []; body.pi = 0; body.st = 'idle'; body.act = 'idle'; body.until = 0; body.arrested = 0;
     const s = body.saved; if (s) { body.gang = s.gang; body.mob = s.mob; body.resp = s.resp; body.job = s.job; body.inmate = s.inmate; body.sentence = null; }
     if (hero.crime) { const fresh = freshCrime(hero.crime); const old = s && s.crime; if (old) { fresh.crew = old.crew; fresh.dealers = old.dealers; fresh.stand = old.stand; fresh.sup = old.sup; fresh.ships = old.ships; fresh.stash = old.stash; fresh.loans = old.loans; fresh.den = old.den; fresh.lab = old.lab; } body.crime = fresh; } else body.crime = null;
     if (!sim.npcs.includes(body)) sim.npcs.push(body); sim.byId[body.id] = body; sim.player = body; body.in = null; const f = body.home.front; body.x = body.px = f.x + 0.5; body.y = body.py = f.y + 0.5; body.nextDecide = sim.t; delete sim.body;

@@ -1,4 +1,5 @@
 import { roleLabel, flavorOf } from './flavor.js';
+import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
 import { COUNTY_KEYS, drawCounty } from './county.js';
 import { COUNTY_DATA } from './county_data.js';
 import { MODES } from './realm.js';
@@ -74,8 +75,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv]'); if (!t) return;
       const d = t.dataset;
+      if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cty) { this.cSel = d.cty; this.renderPanel(); return; }
       if (d.trav) { const [to, mode] = d.trav.split(':'), r = this.g.exec({ k: 'travel', to, mode }); this.toast(r && r.text, 7000); this.cSel = null; this.state.selected = null; this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.prison) { const [what, id] = d.prison.split(':'), r = this.g.exec({ k: 'prison', what, id }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
@@ -358,7 +360,7 @@ export class UI {
     const sim = this.sim, p = sim.player, T = this.tab; let title = TABS.find(x => x[0] === T)[1], body = '';
     if (T === 'people') body = this.person != null ? this.personSheet(this.person) : this.peopleList();
     else if (T === 'career') body = this.career();
-    else if (T === 'property') body = this.property() + this.garage();
+    else if (T === 'property') body = this.property() + this.packBlock() + this.garage();
     else if (T === 'business') body = this.business();
     else if (T === 'city') body = this.city();
     else if (T === 'journal') body = this.journal();
@@ -450,6 +452,25 @@ export class UI {
         <div class="btns"><button class="btn" data-pub="ledger" data-fid="${f.id}">Pitch to Walt</button><button class="btn alt" data-pub="dispatch" data-fid="${f.id}" ${p.dispatch ? '' : 'disabled title="Launch the newsletter in Business"'}>Publish on Dispatch</button></div></div>`;
     }
     h += `<div class="sec">Stories filed</div><div class="kv"><span>Published</span><b>${sim.stats.stories}</b></div><div class="kv"><span>Freelance copy</span><b>at home, $${38 + lvl * 4} / 2 h</b></div>`;
+    return h;
+  }
+  // what you carry: pockets, waistband, bag, suitcase; where the product and the gun are kept
+  packBlock() {
+    const sim = this.sim, p = sim.player; if (p.age < 6) return ''; const I = ensureInv(p), here = sim.world.bldgs[p.in], shop = here && ['market', 'hardware', 'gunshop', 'general'].includes(here.kind), home = p.home && p.in === p.home.id;
+    const body = I.c.filter(c => c.at === 'body');
+    let h = '<div class="sec">What you carry</div>';
+    h += I.c.map(c => {
+      const d = CONT[c.k], used = bulkOf(p, c.k), items = Object.entries(c.items), others = body.filter(o => o.k !== c.k);
+      let r = `<div class="kv"><span><b>${d.name}</b>${c.at === 'home' ? ' (at home)' : ''}</span><b>${used}/${d.cap}</b></div>`;
+      if (I.hide === c.k && p.crime && p.crime.stock) r += `<div class="ev">Product: ${p.crime.stock} units${looseProduct(p) ? ` (${looseProduct(p)} loose)` : ''}</div>`;
+      if (I.gunAt === c.k && p.gun) r += `<div class="ev">Gun: ${WEAPONS[p.gun.kind].name}</div>`;
+      r += items.map(([k, n]) => `<div class="kv"><span>${ITEMS[k].name}${n > 1 ? ' x' + n : ''} <small>${ITEMS[k].blurb || ''}</small></span><span>${c.at === 'body' ? (ITEMS[k].use ? `<button class="btn dim" data-inv="use:${k}:${c.k}">Use</button>` : '') + others.filter(o => roomIn(p, o.k) >= ITEMS[k].bulk).map(o => `<button class="btn dim" data-inv="move:${k}:${c.k}:${o.k}" title="Move to ${CONT[o.k].name}">→ ${CONT[o.k].name}</button>`).join('') : ''}<button class="btn dim" data-inv="drop:${k}:${c.k}">Drop</button></span></div>`).join('');
+      if (!d.fixed) r += `<div class="btns">${c.at === 'body' ? `<button class="btn dim" data-inv="leave:${c.k}" ${home ? '' : 'disabled'}>Leave at home</button>` : `<button class="btn dim" data-inv="take:${c.k}" ${home ? '' : 'disabled'}>Take it</button>`}</div>`;
+      return r;
+    }).join('');
+    if (p.crime) h += `<div class="sec">Where you hide the product</div><div class="btns">${body.map(c => `<button class="btn ${I.hide === c.k ? '' : 'dim'}" data-inv="hide:${c.k}">${CONT[c.k].name}</button>`).join('')}</div><p class="hint">Chosen well, a search can miss it. Product that does not fit is in plain sight. A suitcase is searched least, a waistband and pockets most.</p>`;
+    if (p.gun) h += `<div class="sec">Where you keep the gun</div><div class="btns">${body.map(c => `<button class="btn ${I.gunAt === c.k ? '' : 'dim'}" data-inv="gunat:${c.k}">${CONT[c.k].name}</button>`).join('')}</div>`;
+    h += `<div class="sec">Shop</div>` + (shop || (here && ['diner', 'cafe', 'bakery'].includes(here.kind)) ? `<div class="btns">${Object.entries(ITEMS).map(([k, it]) => `<button class="btn dim" data-inv="buy:${k}" title="${it.blurb || ''}">${it.name} $${it.price}</button>`).join('')}${Object.entries(CONT).filter(([k, d]) => !d.fixed && !contOf(p, k)).map(([k, d]) => `<button class="btn dim" data-inv="buyc:${k}">${d.name} $${d.price}</button>`).join('')}</div>` : '<p class="hint">Bags, a suitcase, food and tools are sold in the general store and the hardware store.</p>');
     return h;
   }
   garage() {
