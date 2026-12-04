@@ -1,3 +1,4 @@
-ml/out/
-ml/train.log
+out/*.log
+out/world_model.pt
+train.log
 __pycache__/

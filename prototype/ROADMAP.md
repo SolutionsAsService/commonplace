@@ -125,3 +125,7 @@ Buy, improve, sell and inherit shops; see D33. Next candidates: playing as a chi
 ## Slice 13: Commerce (built)
 
 Prices, hours, staff, competition, closures, loans and rentals; see D34. Next candidates: playing as a child, wills and disputes, a balance pass by playing, bus riders and tiered simulation for City, an independent critic round, building placement.
+
+## ML: agent and world model (built)
+
+`ml/`, see D35. Next candidates: longer episodes so the agent learns to run a business, an agent for the dynasty, a world model that can stand in for the sim at city scale, imitation from human play.

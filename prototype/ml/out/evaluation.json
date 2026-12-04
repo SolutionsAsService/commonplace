@@ -1,0 +1,17 @@
+{
+ "random": {
+  "return": -91.59898193913419,
+  "return_std": 7.266032916426626,
+  "net_worth_change": -449.99749999999995
+ },
+ "scripted": {
+  "return": -84.46933453506443,
+  "return_std": 11.059940163732858,
+  "net_worth_change": 291.25
+ },
+ "ppo": {
+  "return": 48.98070050013327,
+  "return_std": 3.3195542672357274,
+  "net_worth_change": 752.3125
+ }
+}
