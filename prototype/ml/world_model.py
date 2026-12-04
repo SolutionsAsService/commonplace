@@ -19,10 +19,10 @@ def collect(pol_fn, seeds, days, workers=4):
         env.close(); return ep
     with ThreadPoolExecutor(workers) as ex: return list(ex.map(run, list(enumerate(seeds))))
 
-def make_policies(A):
+def make_policies(A, path=None):
     import torch
     from ppo import AC
-    path = os.path.join(OUT, "policy.pt"); net = None
+    path = path or os.path.join(OUT, "policy.pt"); net = None
     if os.path.exists(path):
         net = AC(52 - 2, len(A)); net.load_state_dict(torch.load(path)); net.eval()
     def ppo_pol(eps):
@@ -53,8 +53,8 @@ def flatten(eps):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--episodes", type=int, default=120); ap.add_argument("--test", type=int, default=24); ap.add_argument("--days", type=int, default=30)
-    ap.add_argument("--epochs", type=int, default=60); ap.add_argument("--dreams", type=int, default=16); a = ap.parse_args(); torch.manual_seed(0); torch.set_num_threads(4)
-    env0 = CommonplaceEnv("small", 2); A = env0.actions; od = env0.obs_dim; env0.close(); pick, net = make_policies(A)
+    ap.add_argument("--epochs", type=int, default=60); ap.add_argument("--dreams", type=int, default=16); ap.add_argument("--unroll", type=int, default=0, help="finetune with K-step rollouts of the model's own predictions"); ap.add_argument("--policy", default=None); ap.add_argument("--tag", default=""); a = ap.parse_args(); torch.manual_seed(0); torch.set_num_threads(4)
+    env0 = CommonplaceEnv("small", 2); A = env0.actions; od = env0.obs_dim; env0.close(); pick, net = make_policies(A, a.policy)
     t0 = time.time(); tr = collect(pick, [100 + i for i in range(a.episodes)], a.days); te = collect(pick, [20000 + i for i in range(a.test)], a.days)
     print(f"collected {sum(map(len, tr))} train / {sum(map(len, te))} test transitions in {time.time()-t0:.0f}s (policy {'PPO+random+scripted' if net else 'random+scripted'})", flush=True)
     O, O2, R, DT, M2, Ac = flatten(tr); Ot, O2t, Rt, DTt, M2t, At = flatten(te)
@@ -73,7 +73,31 @@ def main():
         if ep % 10 == 9 or ep == 0:
             with torch.no_grad(): tl = np.mean([loss_fn(model(TE[0], TE[5], j), TE).item() for j in range(model.k)])
             print(f"epoch {ep+1} train {tot / (N / 512):.3f} test {tl:.3f}", flush=True)
-    torch.save({"model": model.state_dict(), "dmu": dmu, "dsd": dsd, "rmu": rmu, "rsd": rsd, "tmu": tmu, "tsd": tsd}, os.path.join(OUT, "world_model.pt"))
+    if a.unroll:
+        K = a.unroll; sd_t = torch.as_tensor(np.concatenate([O, O2]).std(0) + 1e-3); dmu_t, dsd_t = torch.as_tensor(dmu), torch.as_tensor(dsd)
+        def windows(eps):
+            W = []
+            for ep in eps:
+                if len(ep) < K: continue
+                o = np.array([x[0] for x in ep], np.float32); a_ = np.array([x[1] for x in ep], np.int64); o2 = np.array([x[2] for x in ep], np.float32)
+                for i in range(0, len(ep) - K + 1, 2): W.append((o[i], a_[i:i + K], o2[i:i + K]))
+            return W
+        W = windows(tr); Wt = windows(te); print(f"unroll {K}: {len(W)} windows", flush=True)
+        def unroll_loss(j, batch):
+            o = torch.as_tensor(np.array([b[0] for b in batch])); acts = torch.as_tensor(np.array([b[1] for b in batch])); real = torch.as_tensor(np.array([b[2] for b in batch])); tot = 0
+            for k in range(K):
+                out = model(o, acts[:, k], j); o = o + out[:, :od] * dsd_t + dmu_t; tot = tot + (((o - real[:, k]) / sd_t) ** 2).mean()
+            return tot / K
+        opts2 = [torch.optim.Adam(n.parameters(), 3e-4) for n in model.nets]
+        for ep in range(max(8, a.epochs // 3)):
+            for j in range(model.k):
+                perm = np.random.permutation(len(W)); tot = 0; cnt = 0
+                for s0 in range(0, len(perm), 256):
+                    b = [W[i] for i in perm[s0:s0 + 256]]; l = unroll_loss(j, b); lo = loss_fn(model(TR[0][:256], TR[5][:256], j), [x[:256] for x in TR]); (l + 0.3 * lo).backward(); nn.utils.clip_grad_norm_(model.nets[j].parameters(), 1.0); opts2[j].step(); opts2[j].zero_grad(); tot += l.item(); cnt += 1
+            if ep % 4 == 3:
+                with torch.no_grad(): tl = np.mean([unroll_loss(j, Wt[:512]).item() for j in range(model.k)])
+                print(f"unroll epoch {ep+1} train {tot / cnt:.3f} test {tl:.3f}", flush=True)
+    torch.save({"model": model.state_dict(), "dmu": dmu, "dsd": dsd, "rmu": rmu, "rsd": rsd, "tmu": tmu, "tsd": tsd}, os.path.join(OUT, f"world_model{a.tag}.pt"))
 
     # ---------- 1. one-step accuracy against held-out real transitions ----------
     def predict(o, a_, noise=0.0, j=None):
@@ -132,6 +156,6 @@ def main():
                               "real_wellbeing": float(nm([x[1] for x in real]) * 100), "dream_wellbeing": float(nm([x[1] for x in dr]) * 100)}
         print(name, json.dumps(rep["dream"][name]), flush=True)
     rep["data"] = {"train_transitions": int(N), "test_transitions": int(len(TE[0])), "episodes": a.episodes, "ensemble": model.k}
-    json.dump(rep, open(os.path.join(OUT, "world_model_report.json"), "w"), indent=1); print(json.dumps(rep["one_step"], indent=1))
+    json.dump(rep, open(os.path.join(OUT, f"world_model_report{a.tag}.json"), "w"), indent=1); print(json.dumps(rep["one_step"], indent=1))
 
 if __name__ == "__main__": main()

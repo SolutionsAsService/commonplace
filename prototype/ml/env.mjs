@@ -12,14 +12,14 @@ const SKILLS = ['writing', 'social', 'tech', 'service', 'trades', 'management'];
 const sgn = x => Math.sign(x) * Math.log1p(Math.abs(x) / 100) / 4;
 
 export class MacroEnv {
-  constructor(o = {}) { this.size = o.size || 'small'; this.days = o.days || 30; this.theme = o.theme || 'river'; }
+  constructor(o = {}) { this.size = o.size || 'small'; this.days = o.days || 30; this.theme = o.theme || 'river'; this.money = o.money ?? 250; }
   reset(seed) {
     this.sim = createSim(seed, { size: this.size, theme: this.theme, warm: 60 }); this.t0 = this.sim.t; this.steps = 0; this.nw0 = this.worth();
-    this.sim.player.money = 250; this.nw0 = this.worth(); this.last = this.nw0; return this.out(0, false);
+    this.sim.player.money = this.money; this.nw0 = this.worth(); this.last = this.nw0; return this.out(0, false);
   }
   worth() {
     const s = this.sim, p = s.player; let w = p.money - (p.debt || 0);
-    for (const id of ownedBy(s, p)) w += 0.7 * bizPrice(s, s.world.bldgs[id]);
+    for (const id of ownedBy(s, p)) w += 0.85 * bizPrice(s, s.world.bldgs[id]);
     return w;
   }
   wellbeing() { const n = this.sim.player.needs; return (n.energy + n.hunger + n.hygiene + n.social + n.fun) / 5; }
@@ -89,7 +89,7 @@ export class MacroEnv {
     this.last = nw; const done = (s.t - this.t0) >= this.days * DAY || !!s.player.dead;
     return this.out(reward, done, ok);
   }
-  out(reward, done, ok = true) { return { obs: this.obs(), mask: this.mask(), reward, done, ok, worth: this.worth() - this.nw0, minutes: this.sim.t - this.t0 }; }
+  out(reward, done, ok = true) { return { obs: this.obs(), mask: this.mask(), reward, done, ok, shops: ownedBy(this.sim, this.sim.player).length, worth: this.worth() - this.nw0, minutes: this.sim.t - this.t0 }; }
   obs() {
     const s = this.sim, p = s.player, N = p.needs, h = hourOf(s.t), own = ownedBy(s, p), j = p.job, b = p.in != null ? s.world.bldgs[p.in] : null;
     const vac = vacancies(s), bestOdds = vac.length ? Math.max(...vac.map(v => odds(s, v))) : 0, buy = this.buyable();

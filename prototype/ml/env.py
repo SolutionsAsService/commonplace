@@ -22,8 +22,8 @@ class CommonplaceEnv:
     def _pack(r):
         return np.asarray(r["obs"], np.float32), np.asarray(r["mask"], np.float32), r
 
-    def reset(self, seed):
-        return self._pack(self._call({"cmd": "reset", "seed": int(seed), "size": self.size, "days": self.days, "theme": self.theme}))
+    def reset(self, seed, size=None, money=None):
+        return self._pack(self._call({"cmd": "reset", "seed": int(seed), "size": size or self.size, "days": self.days, "theme": self.theme, "money": 250 if money is None else money}))
 
     def step(self, a):
         o, m, r = self._pack(self._call({"cmd": "step", "a": int(a)}))
@@ -58,10 +58,10 @@ def scripted_policy(obs, mask, rng, A=None):
     return ix["wait"]
 
 
-def evaluate(policy, seeds, days=30, size="small", rng=None):
+def evaluate(policy, seeds, days=30, size="small", rng=None, money=None):
     rng = rng or np.random.default_rng(0); env = CommonplaceEnv(size, days); out = []
     for s in seeds:
-        o, m, _ = env.reset(s); R = 0.0; info = {}
+        o, m, _ = env.reset(s, money=money); R = 0.0; info = {}
         while True:
             a = policy(o, m, rng); o, m, r, d, info = env.step(a); R += r
             if d: break
