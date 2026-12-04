@@ -8,7 +8,7 @@ net = AC(od, na); net.load_state_dict(torch.load(os.path.join(HERE, pdir, "polic
 def ppo(o, m, rng):
     with torch.no_grad(): d, _ = net(torch.as_tensor(o)[None], torch.as_tensor(m)[None]); return int(d.sample())
 pols = [("random", random_policy), ("scripted", lambda o, m, r: scripted_policy(o, m, r, names)), ("ppo", ppo)]
-cells = [("hamlet", 250), ("small", 250), ("small", 6000), ("large", 250), ("city", 250)]; res = {}; seeds = [40000 + i for i in range(8)]
+cells = [("small", 250), ("large", 6000), ("large", 12000), ("city", 12000)]; res = {}; seeds = [40000 + i for i in range(8)]
 print(f"{'town / start money':20s}" + "".join(f"{n:>26s}" for n, _ in pols), flush=True)
 for size, money in cells:
     line = f"{size + ' $' + str(money):20s}"; res[f"{size}_{money}"] = {}
