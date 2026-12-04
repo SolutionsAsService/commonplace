@@ -28,4 +28,11 @@ const mk = (seed = 1842) => { let s = createSim(seed, { size: 'small' }); while 
   ok(r.ok && crowd[0].alive === false && crowd[1].hurt > s.t && s.npcs.length === n0 - 1, 'a bystander hit in the street is that very person'); ok(s.cases.some(c => c.murder && s.facts[c.fact].killer === p.id), 'and the shooter is the culprit of that case');
   ok(fightAction(s, 'play', {}).ok === false, 'no fight, no result');
 }
+{ // where everyone ends up is part of the result
+  const { s, p } = mk(); s.manualFights = true; const foes = sideMembers(s, 'rival').slice(0, 2); startEncounter(s, { kind: 'ambush', title: 'x', text: 'y', enemyIds: foes.map(n => n.id), civilians: 0, zone: null });
+  const pos = { [foes[0].id]: [10.5, 12.25], [p.id]: [11, 13], [foes[1].id]: [9999, -5] }; fightAction(s, 'play', { outcome: 'fled', hp: 80, dead: [], hurt: [], positions: pos });
+  ok(foes[0].alive === false || (foes[0].x === 10.5 && foes[0].y === 12.25), 'people end up where the fight left them'); ok(p.x === 11 && p.y === 13, 'including you'); ok(foes[1].alive === false || foes[1].x < 1000, 'a forged position outside the map is ignored');
+  const mkr = () => { const { s, p } = mk(9); s.manualFights = true; const f = sideMembers(s, 'rival').slice(0, 2); startEncounter(s, { kind: 'ambush', title: 'x', text: 'y', enemyIds: f.map(n => n.id), civilians: 0, zone: null }); fightAction(s, 'play', { outcome: 'fled', hp: 70, dead: [], hurt: [], positions: { [f[0].id]: [12.5, 14.5], [p.id]: [13, 15] } }); for (let i = 0; i < 400; i++) tick(s); return s; };
+  const a = mkr(), b = mkr(); ok(a.byId[sideMembers(a, 'rival')[0].id] && JSON.stringify([a.t, a.player.x, a.player.y]) === JSON.stringify([b.t, b.player.x, b.player.y]), 'a replay puts everyone in the same places');
+}
 process.exit(fails ? 1 : 0);

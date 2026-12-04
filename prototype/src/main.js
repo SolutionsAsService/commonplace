@@ -34,7 +34,6 @@ class Game {
     this.bindInput();
     this.ui.renderNeeds(); this.ui.update(true);
     document.getElementById('tpop').textContent = this.sim.npcs.length; this.townCard();
-    this.fightMode = (() => { try { return localStorage.getItem('cp_fightmode') || 'world'; } catch (e) { return 'world'; } })();
     this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     window.game = this; window.__tick = n => { for (let i = 0; i < n; i++) tick(this.sim); };
     if (new URLSearchParams(location.search).has('play')) this.titleAction('play');
@@ -86,7 +85,7 @@ class Game {
       case 'job': return jobAction(sim, cmd.what, cmd.a, cmd.b);
       case 'biz': return bizAction(sim, cmd.what, cmd.id, cmd.n);
       case 'car': return carAction(sim, cmd.what);
-      case 'fight': return fightAction(sim, cmd.mode, cmd.result);
+      case 'fight': return fightAction(sim, cmd.mode, cmd.result, cmd.pos);
       case 'gun': return gunAction(sim, cmd.what, cmd.id);
       case 'crew': return crewAction(sim, cmd.what, cmd.id);
       case 'ship': return shipAction(sim, cmd.route, cmd.escort);
@@ -149,7 +148,6 @@ class Game {
     else if (s === 'cam-hood') { r.cam.tz = 1.2; r.follow = true; }
     else if (s === 'cam-street') { r.cam.tz = 1.9; r.follow = true; }
     else if (s === 'follow') r.follow = !r.follow;
-    else if (s === 'fight-world' || s === 'fight-arena') { this.fightMode = s === 'fight-world' ? 'world' : 'arena'; try { localStorage.setItem('cp_fightmode', this.fightMode); } catch (e) { /* private mode */ } }
     else if (s === 'mute') setMuted(!soundState().muted);
     else if (s === 'vol+') setVolume(soundState().vol + 0.1);
     else if (s === 'vol-') setVolume(soundState().vol - 0.1);

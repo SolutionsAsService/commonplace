@@ -73,19 +73,25 @@ export function arenaSpec(sim, enc) {
   return { player: { hp: Math.max(25, 100 - (p.hurt > sim.t ? 30 : 0)), gun: p.gun && p.gun.ammo > 0 ? p.gun.kind : null, ammo: p.gun ? p.gun.ammo : 0, look: look(p), name: p.name, fit: p.fit ?? 50, crewBonus: allies.length * 0.5 }, enemies: es, allies, civilians: enc.civilians || 0, cops: enc.cops || null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: enc.kind, noCops: !!enc.noCops };
 }
 // mode 'play' carries the arena's result; 'auto' rolls it; 'flee' leaves
-export function fightAction(sim, mode, res) {
+export function fightAction(sim, mode, res, pos) {
   const enc = sim.encounter; if (!enc) return { ok: false, text: 'There is no fight.' };
-  if (enc.kind === 'watch') { sim.encounter = null; return resolveWatch(sim, enc, mode === 'play' && res ? sanitize(res, true) : null); }
+  if (pos) placeThem(sim, pos);
+  if (enc.kind === 'watch') { sim.encounter = null; const wr = mode === 'play' && res ? sanitize(res, true) : null; if (wr && wr.positions) placeThem(sim, wr.positions); return resolveWatch(sim, enc, wr); }
   let r;
   if (mode === 'play' && res) r = sanitize(res); else if (mode === 'flee') r = { outcome: 'fled', hp: 100, shots: 0, hits: 0, kills: { e: 0, cop: 0, civ: 0 }, civDead: 0, civHurt: 0, dead: [], hurt: [], ammoLeft: sim.player.gun ? sim.player.gun.ammo : 0, copsKilled: 0, secs: 0 };
   else r = autoFight(sim.rng, arenaSpec(sim, enc));
   sim.encounter = null; return resolveFight(sim, enc, r);
 }
+function placeThem(sim, pos) {
+  if (!pos || typeof pos !== 'object') return; const w = sim.world;
+  for (const k of Object.keys(pos).slice(0, 24)) { const n = sim.byId[+k], v = pos[k]; if (!n || n.alive === false || !Array.isArray(v)) continue; const x = +v[0], y = +v[1]; if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > w.W || y > w.H) continue; n.x = n.px = x; n.y = n.py = y; n.in = null; n.path = []; n.plan = []; n.pi = 0; n.st = 'idle'; n.nextDecide = sim.t + 3; }
+}
 function sanitize(r, watch) {
-  const ids = a => (Array.isArray(a) ? a : []).map(Number).filter(Number.isFinite).slice(0, 12); const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), civDeadIds: ids(r.civDeadIds), civHurtIds: ids(r.civHurtIds), dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
+  const ids = a => (Array.isArray(a) ? a : []).map(Number).filter(Number.isFinite).slice(0, 12); const n = (x, a, b) => Math.max(a, Math.min(b, Math.round(+x || 0))); return { outcome: watch ? 'watched' : ['won', 'down', 'fled'].includes(r.outcome) ? r.outcome : 'fled', hp: n(r.hp, 0, 100), shots: n(r.shots, 0, 999), hits: n(r.hits, 0, 999), kills: { e: n(r.kills && r.kills.e, 0, 12), cop: n(r.kills && r.kills.cop, 0, 6), civ: n(r.kills && r.kills.civ, 0, 12) }, civDead: n(r.civDead, 0, 12), civHurt: n(r.civHurt, 0, 12), civDeadIds: ids(r.civDeadIds), civHurtIds: ids(r.civHurtIds), positions: r.positions && typeof r.positions === 'object' ? r.positions : null, dead: (r.dead || []).map(Number).filter(Number.isFinite).slice(0, 12), hurt: (r.hurt || []).map(Number).filter(Number.isFinite).slice(0, 12), ammoLeft: n(r.ammoLeft, 0, 999), copsKilled: n(r.copsKilled, 0, 6), secs: n(r.secs, 0, 300) }; }
 
 export function resolveFight(sim, enc, res) {
   const p = sim.player, C = p.crime, rng = sim.rng; let text = '';
+  if (res && res.positions) placeThem(sim, res.positions);
   if (p.gun) p.gun.ammo = Math.min(p.gun.ammo, res.ammoLeft ?? p.gun.ammo);
   const killers = liveIds(sim, enc.enemyIds || []);
   for (const id of res.dead || []) { const n = sim.byId[id]; if (n && n.alive !== false && !n.isPlayer) { killShot(sim, n, p, 'shot dead in a gunfight', false); } }

@@ -15,7 +15,6 @@ import { RANKS, RANK_AT, DRUG_COST, LAB_COST, SMUGGLE_COST, HIRE_COST, LAUNDER_C
 import { BRIBE_COP, BRIBE_JUDGE, MEET_FEE, PUSH_COST, DEN_COST, SCAM_COST } from './crimes.js';
 import { egoGraph, TIE_COLOR } from './network.js';
 import { trappedIn } from './emergency.js';
-import { ArenaView } from './arena_view.js';
 import { WorldFight } from './world_fight.js';
 import { WEAPONS } from './arena.js';
 import { ROUTES, ESCORT_FEE, customsOdds, hijackOdds } from './smuggle.js';
@@ -131,11 +130,7 @@ export class UI {
   // ----- per-frame update (cheap; rebuilds only on change) -----
   update(force) {
     const sim = this.sim, p = sim.player, t = sim.t;
-    if (!this.arenaView) this.arenaView = new ArenaView(this.g);
-    if (sim.encounter && !this.arenaView.isOpen && !(this.g.worldFight && this.g.worldFight.active)) {
-      if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g);
-      if (this.g.fightMode === 'world' && p.in == null && !this.g.ui.state.title) this.g.worldFight.start(sim.encounter); else this.arenaView.open(sim.encounter);
-    }
+    if (sim.encounter && !(this.g.worldFight && this.g.worldFight.active) && !this.g.ui.state.title) { if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g); this.g.worldFight.start(sim.encounter); }
     if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else engineStop();
     this.$('dt').textContent = `${fmtDate(t)} ${fmtTime(t)}`;
     const h = hourOf(t); this.$('sun').classList.toggle('moon', h < 6 || h >= 19.5);
@@ -597,7 +592,6 @@ export class UI {
     return `<div class="btns"><button class="btn" data-set="save">Save</button><button class="btn dim" data-set="load">Load</button><button class="btn alt" data-set="new">New world</button></div>
       <div class="sec">Camera</div><div class="btns"><button class="btn dim" data-set="cam-city">City</button><button class="btn dim" data-set="cam-hood">Neighbourhood</button><button class="btn dim" data-set="cam-street">Street</button><button class="btn dim" data-set="follow">${g.renderer.follow ? 'Following you' : 'Follow you'}</button></div>
       <div class="sec">Share this world</div><textarea class="stbox" rows="3" readonly aria-label="Share code" onfocus="this.select()">${encodeShare(g.config())}</textarea>
-      <div class="sec">Fights</div><div class="btns"><button class="btn ${g.fightMode === 'world' ? '' : 'dim'}" data-set="fight-world">In the world</button><button class="btn ${g.fightMode === 'arena' ? '' : 'dim'}" data-set="fight-arena">Separate arena</button></div><p class="hint">In the world: the shooting happens in the street you are standing in, with the people who are really there. Separate arena: a top-down scene, like the first GTA. The rules and results are the same.</p>
       <div class="sec">Sound</div><div class="btns"><button class="btn dim" data-set="mute">${soundState().muted ? 'Unmute' : 'Mute'}</button><button class="btn dim" data-set="vol-">Quieter</button><button class="btn dim" data-set="vol+">Louder</button></div><p class="hint">Volume ${Math.round(soundState().vol * 100)}%. All sounds are made in your browser.</p>
       <div class="sec">World</div><div class="kv"><span>Seed</span><b>${g.seed}</b></div><div class="kv"><span>Replay hash</span><b>${g.hash()}</b></div>
       <p class="hint">The simulation is deterministic: the same seed and the same commands give the same town. Saving stores the seed and your commands, and loading replays them.</p>`;

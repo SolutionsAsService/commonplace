@@ -48,13 +48,14 @@ export class WorldFight {
   }
   start(enc) {
     const g = this.g, sim = g.sim, r = g.renderer; this.enc = enc; this.spectate = enc.kind === 'watch';
+    { const p = sim.player; if (p.in != null) { const b = sim.world.bldgs[p.in]; p.in = null; p.x = p.px = b.front.x + 0.5; p.y = p.py = b.front.y + 0.5; p.path = []; } }
     const spec = arenaSpec(sim, enc), L = buildLayout(sim, spec); spec.layout = L; this.spec = spec; this.L = L;
     this.A = makeArena(spec.seed, spec); this.active = true; this.over = false; this.keys.clear(); this.firing = false; this.aim = null; this.fast = false; this.prev = new Map();
-    if (r.rot) r.rotateBy(-r.rot); this.saved = { tz: r.cam.tz, follow: r.follow }; r.cam.tz = this.spectate ? 1.1 : 1.3; r.follow = !this.spectate; r.fight = this;
+    this.saved = { tz: r.cam.tz, follow: r.follow }; r.cam.tz = this.spectate ? 1.1 : 1.3; r.follow = !this.spectate; r.fight = this;
     for (const u of this.A.units) { const n = u.team === 'obs' ? null : sim.byId[u.npcId]; if (n && !n.isPlayer) { n.in = null; n.path = []; n.plan = []; n.pi = 0; n.bubble = null; } }
     const p = sim.player, pu = this.A.player; if (!this.spectate) { p.path = []; p.plan = []; p.pending = null; p.driving = false; }
     this.sync(true);
-    const bar = this.bar; bar.classList.remove('hidden'); bar.querySelector('#wf-title').textContent = enc.title; bar.querySelector('#wf-help').textContent = this.spectate ? 'You are watching from the corner. Skip ahead if you would rather not.' : 'Move: W A S D. Aim with the mouse, click or Space to fire, R to reload. Reach the edge of the block to run.';
+    const bar = this.bar; bar.classList.remove('hidden'); bar.querySelector('#wf-title').textContent = enc.title; bar.querySelector('#wf-help').textContent = this.spectate ? 'You are watching from the corner. Skip ahead if you would rather not.' : 'Move: W A S D. Aim with the mouse, click or Space to fire, R to reload. Q and E turn the camera. Reach the edge of the block to run.';
     bar.querySelector('#wf-fast').style.display = this.spectate ? '' : 'none'; bar.querySelector('#wf-flee').style.display = this.spectate ? 'none' : ''; bar.querySelector('#wf-auto').textContent = this.spectate ? 'Skip ahead' : 'Leave it to chance';
     g.setSpeed && g.setSpeed(0);
   }
@@ -62,6 +63,7 @@ export class WorldFight {
   input() {
     const K = this.keys, sx = (K.has('d') || K.has('right') ? 1 : 0) - (K.has('a') || K.has('left') ? 1 : 0), sy = (K.has('s') || K.has('down') ? 1 : 0) - (K.has('w') || K.has('up') ? 1 : 0);
     let mx = (sx / 32 + sy / 16) / 2, my = (sy / 16 - sx / 32) / 2; const m = Math.hypot(mx, my) || 1; mx /= m; my /= m; if (!sx && !sy) { mx = 0; my = 0; }
+    for (let i = 0; i < (4 - this.g.renderer.rot) % 4; i++) { const t = mx; mx = -my; my = t; }          // the camera may be turned: screen directions map back to the world
     const inp = { mx, my, fire: this.firing || K.has('fire'), reload: K.has('r') };
     if (this.aim) { const [ax, ay] = this.toWorld(this.aim[0], this.aim[1]); inp.ax = ax; inp.ay = ay; }
     if (!this.spec.player.gun) inp.fire = false; return inp;
@@ -83,7 +85,7 @@ export class WorldFight {
       const moving = Math.hypot(n.x - n.px, n.y - n.py) > 0.004; n.st = moving ? 'moving' : 'idle'; n.hidden = !!u.dead && !u.left && false;
     }
     if (!this.spectate) { const pu = A.player; const p = sim.player; p.x = L.ox + pu.x / TILE; p.y = L.oy + pu.y / TILE; }
-    else { const live = A.units.filter(u => !u.dead && u.team !== 'obs'); if (live.length) { const cx = live.reduce((a, u) => a + u.x, 0) / live.length, cy = live.reduce((a, u) => a + u.y, 0) / live.length, r = this.g.renderer, [sx, sy] = [(L.ox + cx / TILE - (L.oy + cy / TILE)) * 32, (L.ox + cx / TILE + L.oy + cy / TILE) * 16]; r.cam.x += (sx - r.cam.x) * 0.1; r.cam.y += (sy - 20 - r.cam.y) * 0.1; } }
+    else { const live = A.units.filter(u => !u.dead && u.team !== 'obs'); if (live.length) { const cx = live.reduce((a, u) => a + u.x, 0) / live.length, cy = live.reduce((a, u) => a + u.y, 0) / live.length, r = this.g.renderer, [qx, qy] = rotPt(r.rot, L.ox + cx / TILE, L.oy + cy / TILE, sim.world.W, sim.world.H), [sx, sy] = [(qx - qy) * 32, (qx + qy) * 16]; r.cam.x += (sx - r.cam.x) * 0.1; r.cam.y += (sy - 20 - r.cam.y) * 0.1; } }
   }
   hud() {
     const A = this.A, P = A.player, g = P.gun, foes = A.units.filter(u => !u.dead && (u.team === 'e' || u.team === 'cop')).length;
@@ -94,8 +96,17 @@ export class WorldFight {
     this.active = false; r.fight = null; r.cam.tz = this.saved.tz; r.follow = this.saved.follow || true; this.bar.classList.add('hidden');
     for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) { n.st = 'idle'; n.path = []; n.plan = []; n.pi = 0; n.px = n.x; n.py = n.y; n.nextDecide = sim.t + 3; } }
     const p = sim.player; p.st = 'idle'; p.px = p.x; p.py = p.y;
-    const out = this.g.exec({ k: 'fight', mode: mode === 'play' ? 'play' : mode, result: mode === 'play' ? res : undefined });
+    const pos = {}; for (const u of A.units) { const n = u.npcId != null ? sim.byId[u.npcId] : null; if (n && !n.isPlayer) pos[n.id] = [Math.round(n.x * 100) / 100, Math.round(n.y * 100) / 100]; } pos[p.id] = [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100];
+    const out = this.g.exec({ k: 'fight', mode: mode === 'play' ? 'play' : mode, result: mode === 'play' ? { ...res, positions: pos } : undefined, pos: mode === 'play' ? undefined : pos });
     if (out && out.text) this.g.ui.toast(out.text, 7000); this.g.ui.renderNeeds && this.g.ui.renderNeeds(true); this.g.ui.update(true);
+  }
+  // buildings in front of a fighter fade, so the street is always readable
+  prepare(mp) { const L = this.L; this.pts = this.A.units.filter(u => u.team !== 'obs' && !u.dead).map(u => { const [x, y] = mp(L.ox + u.x / TILE, L.oy + u.y / TILE); return { x, y, k: x + y }; }); }
+  hides(b, v, Ht) {
+    if (!this.pts || !this.pts.length) return false; const bk = b.x + b.w / 2 + b.y + b.h / 2; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [px, py, pz] of [[b.x, b.y, 0], [b.x + b.w, b.y, 0], [b.x + b.w, b.y + b.h, 0], [b.x, b.y + b.h, 0], [b.x, b.y, Ht], [b.x + b.w, b.y, Ht], [b.x + b.w, b.y + b.h, Ht], [b.x, b.y + b.h, Ht]]) { const [sx, sy] = v.p(px, py, pz); x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
+    for (const q of this.pts) { if (q.k >= bk) continue; const [sx, sy] = v.p(q.x, q.y, 16); if (sx > x0 && sx < x1 && sy > y0 && sy < y1) return true; }
+    return false;
   }
   // drawn on top of the street, in the renderer's depth order
   overlay(items, v, mp, ctx, now) {

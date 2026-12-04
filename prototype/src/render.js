@@ -56,7 +56,8 @@ export class Renderer {
     // depth-sorted objects
     const items = [];
     const seen = (b) => { const Ht = totalHeight(b); let a = 1e9, c = -1e9, d = 1e9, e = -1e9; for (const [px, py, pz] of [[b.x, b.y, 0], [b.x + b.w, b.y, 0], [b.x + b.w, b.y + b.h, 0], [b.x, b.y + b.h, 0], [b.x, b.y, Ht + 60], [b.x + b.w, b.y + b.h, Ht + 60]]) { const [qx, qy] = v.p(px, py, pz); a = Math.min(a, qx); c = Math.max(c, qx); d = Math.min(d, qy); e = Math.max(e, qy); } return c > -80 && a < this.cw + 80 && e > -80 && d < this.ch + 80; };
-    for (const b of rw.bldgs) if (seen(b)) items.push({ L: 'bld:' + b.kind, k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => (ui.xray === b.id ? drawDollhouse(ctx, v, rsim, env, b, ui) : drawBuilding(ctx, v, rsim, env, b)) });
+    const fw = this.fight && this.fight.active ? this.fight : null; if (fw) fw.prepare(mp);
+    for (const b of rw.bldgs) if (seen(b)) items.push({ L: 'bld:' + b.kind, k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => { const fade = fw && fw.hides(b, v, totalHeight(b)); if (fade) ctx.globalAlpha = 0.3; if (ui.xray === b.id) drawDollhouse(ctx, v, rsim, env, b, ui); else drawBuilding(ctx, v, rsim, env, b); if (fade) ctx.globalAlpha = 1; } });
     for (const t of rw.trees) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
     for (const l of rw.lamps) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
     for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
