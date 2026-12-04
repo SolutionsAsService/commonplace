@@ -1,2 +1,6 @@
 small  $6000   ppo           return   100.6 ±  2.9  worth    2852  shops 0.0
 small  $6000   ppo+business  return    72.4 ± 14.8  worth   -2107  shops 0.3
+large  $12000  ppo           return   107.9 ±  4.3  worth    3053  shops 0.0
+large  $12000  ppo+business  return    49.9 ± 11.2  worth   -8370  shops 0.3
+city   $12000  ppo           return   106.9 ±  3.5  worth    3284  shops 0.0
+city   $12000  ppo+business  return    40.4 ± 12.9  worth   -9532  shops 0.2
