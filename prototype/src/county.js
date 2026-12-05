@@ -30,11 +30,22 @@ export class County {
       let name = ''; for (let k = 0; k < 40; k++) { name = rng.pick(PRE) + rng.pick(SUF); if (!used.has(name)) break; } used.add(name);
       towns.push({ id: 't' + idx, idx, name, x, y, houses: cl.length, size: CLASS_OF(cl.length), seed: deriveSeed(this.genome, 'town-seed:' + idx), theme: THEME_FOR(this.data.kind), rural: true });
     });
-    towns.sort((a, b) => a.x - b.x || a.y - b.y); towns.forEach((t, i) => { t.id = 't' + i; t.idx = i; t.seed = deriveSeed(this.genome, 'town-seed:' + i + ':' + t.name); });
+    towns.sort((a, b) => a.x - b.x || a.y - b.y); towns.forEach((t, i) => { t.id = this.key + '/t' + i; t.idx = i; t.county = this.key; t.seed = deriveSeed(this.genome, 'town-seed:' + i + ':' + t.name); });
+    for (const t of towns) t.setting = this.settingOf(t);
     return towns;
+  }
+  // what the land around a town is like, read from the county's terrain: the river it sits on, the woods about it, the hills behind
+  settingOf(t, R = 12) {
+    let n = 0, wat = 0, tree = 0, cliff = 0, road = 0;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const x = t.x + dx, y = t.y + dy; if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue; n++; const c = this.tiles[y][x]; if (c === '~' || c === '-') wat++; else if (c === 'T' || c === '&') tree++; else if (c === '^') cliff++; else if (c === '=' || c === 'H') road++; }
+    const w = wat / n, f = tree / n, h = cliff / n, rw = w > 0.2 ? 4 : w > 0.09 ? 3 : 2, tr = Math.round(Math.max(0.5, Math.min(2.2, 0.6 + f * 4)) * 100) / 100;
+    const kind = w > 0.2 ? 'lake town' : w > 0.09 ? 'river town' : f > 0.3 ? 'forest town' : h > 0.04 ? 'hill town' : road / n > 0.06 ? 'crossroads town' : 'prairie town';
+    return { rw, tree: tr, kind, water: Math.round(w * 100) / 100, forest: Math.round(f * 100) / 100, hills: Math.round(h * 100) / 100 };
   }
   farmsOf() { return this._clusters.filter(cl => cl.length < 4).map(cl => ({ x: this._hs[cl[0]].x, y: this._hs[cl[0]].y })); }
   town(id) { return this.towns.find(t => t.id === id) || null; }
+  // the biggest town, where the long-distance coach stops
+  hub() { return this.towns.slice().sort((a, b) => b.houses - a.houses || a.idx - b.idx)[0]; }
   startTown() { return this.towns.slice().sort((a, b) => a.houses - b.houses)[Math.floor(this.towns.length / 3)] || this.towns[0]; }
   passable(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H && STEP[this.tiles[y][x]] != null; }
   // the cheapest way from one town to another over the roads and the open ground (Dijkstra on the tile grid)

@@ -2,7 +2,7 @@
 // (from a seed derived from the county's SHADW genome) and frozen while you are away; when you come back it catches up, so the
 // town you left has lived on. You are one person: your money, skills, car, gun and looks travel with you, while the people,
 // the crew, the job and the stash stay in the town they belong to and are waiting if you return.
-import { County, TILE_KM } from './county.js';
+import { County, COUNTY_KEYS } from './county.js';
 import { createSim, tick } from './sim.js';
 import { skipTime } from './dynasty.js';
 import { makeNpc, resetIds, getNextId, setNextId } from './people.js';
@@ -17,7 +17,7 @@ import { roadEvent } from './road.js';
 
 const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday', 'rustleTown'];
 const clone = v => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
-export const MODES = { walk: 'On foot', hitch: 'Hitch a ride', bus: 'The county bus', car: 'Drive your car' };
+export const MODES = { walk: 'On foot', hitch: 'Hitch a ride', bus: 'The county bus', car: 'Drive your car', coach: 'Long-distance coach' };
 
 export function packHero(p) {
   const h = {}; for (const k of HERO_KEYS) if (p[k] !== undefined) h[k] = clone(p[k]);
@@ -28,16 +28,20 @@ const freshCrime = c => ({ rank: c.rank, stock: c.stock, rev: c.rev, heat: c.hea
 
 export class Realm {
   constructor(countyKey, o = {}) {
-    this.county = new County(countyKey); this.towns = new Map(); this.current = null; this.hero = null; this.visited = new Set(); this.manualFights = !!o.manualFights; this.opts = o; this.trips = 0;
+    this.startKey = countyKey; this.counties = new Map(); this.getCounty(countyKey); this.towns = new Map(); this.current = null; this.hero = null; this.visited = new Set(); this.manualFights = !!o.manualFights; this.opts = o; this.trips = 0;
   }
   get sim() { return this.current ? this.towns.get(this.current).sim : null; }
-  get town() { return this.county.town(this.current); }
+  getCounty(k) { if (!this.counties.has(k)) this.counties.set(k, new County(k)); return this.counties.get(k); }
+  get county() { return this.getCounty(this.current ? this.current.split('/')[0] : this.startKey); }
+  // a town by id, in any county; a bare id (an older save) means a town of the county you are in
+  townById(id) { if (id == null) return null; if (!String(id).includes('/')) id = this.county.key + '/' + id; const k = id.split('/')[0]; return COUNTY_KEYS.includes(k) ? this.getCounty(k).town(id) : null; }
+  get town() { return this.townById(this.current); }
   // the first town: the default person there is you
   open(townId) {
     const t = this.county.town(townId || this.county.startTown().id); const sim = this.build(t); this.towns.set(t.id, { sim }); this.current = t.id; this.visited.add(t.id); setNextId(sim.nextNpcId); sim.body = sim.player; return sim;
   }
   build(t) {
-    resetIds(); const sim = createSim(t.seed, { size: t.size, theme: t.theme, edits: [], mods: this.opts.mods }); sim.manualFights = this.manualFights; sim.townId = t.id; sim.townName = t.name; sim.nextNpcId = getNextId(); sim.realmKey = this.county.key; return sim;
+    resetIds(); const sim = createSim(t.seed, { size: t.size, theme: t.theme, edits: [], mods: this.opts.mods, setting: t.setting }); sim.manualFights = this.manualFights; sim.townId = t.id; sim.townName = t.name; sim.nextNpcId = getNextId(); sim.realmKey = t.id.split('/')[0]; return sim;
   }
   // the person leaves a town: the body stays behind as nobody (out of the list), a harmless stand-in keeps the old code happy
   park(sim) {
@@ -56,10 +60,13 @@ export class Realm {
   }
   // can you go, and how: the checks that do not move you
   plan(toId, mode) {
-    const sim = this.sim, p = sim.player, t = this.county.town(toId); if (!t) return { ok: false, text: 'No such town.' }; if (toId === this.current) return { ok: false, text: 'You are already here.' };
+    if (toId != null && !String(toId).includes('/')) toId = this.county.key + '/' + toId;
+    const sim = this.sim, p = sim.player, t = this.townById(toId); if (!t) return { ok: false, text: 'No such town.' }; if (toId === this.current) return { ok: false, text: 'You are already here.' };
     if (!MODES[mode]) return { ok: false, text: 'How?' }; if (p.arrested) return { ok: false, text: 'Not from a cell.' }; if (sim.encounter) return { ok: false, text: 'Not now.' };
     if (mode === 'car' && !p.car) return { ok: false, text: 'You have no car.' }; if (p.age < 16 && mode === 'car') return { ok: false, text: 'You are too young to drive.' };
-    const trip = this.county.trip(this.current, toId, mode, new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)));
+    const rng = new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)), other = t.county !== this.county.key;
+    if (other && mode !== 'coach') return { ok: false, text: 'Only the long-distance coach crosses the county line.' }; if (!other && mode === 'coach') return { ok: false, text: 'The coach only runs between counties.' };
+    const trip = other ? { minutes: 300 + rng.int(0, 60), cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, rng);
     if (!trip) return { ok: false, text: 'There is no way through.' }; if (p.money < trip.cost) return { ok: false, text: `That costs $${trip.cost}.` };
     return { ok: true, trip, town: t };
   }
@@ -74,6 +81,7 @@ export class Realm {
     if (C && C.stock > 0 && mode !== 'walk' && rng.chance(0.08 + C.heat / 500)) { startChase(from, 'stop'); return { ok: false, text: `A ${flavorOf(from).cop.toLowerCase()} flags you down at a checkpoint on the way to ${town.name}.`, stopped: true }; }
     const ev = roadEvent(from, mode, trip); if (ev && ev.stop) return { ok: false, text: ev.text, stopped: true };
     const T2 = T + ((ev && ev.minutes) || 0); if (ev && ev.cost) p.money = Math.max(0, p.money - ev.cost);
+    const fromName = this.townById(from.townId).name;
     const hero = packHero(p); hero.needs.energy = clamp(hero.needs.energy - Math.min(40, trip.minutes / 14)); hero.needs.hunger = clamp(hero.needs.hunger - Math.min(40, trip.minutes / 12)); hero.money = p.money;
     this.park(from); from.leftAt = from.t;
     let rec = this.towns.get(town.id), isNew = false; if (!rec) { const sim = this.build(town); rec = { sim }; this.towns.set(town.id, rec); isNew = true; sim.body = sim.player; this.park(sim); }
@@ -83,8 +91,8 @@ export class Realm {
     this.bring(dest, hero); setNextId(dest.nextNpcId);
     this.current = town.id; this.visited.add(town.id); dest.nextNpcId = getNextId();
     const home = dest.player.home;
-    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${this.county.town(from.townId).name}. You are put up at ${home.name || home.title || 'a room'}.${ev && ev.text ? ' On the road: ' + ev.text : ''}` });
-    chron(dest, `${dest.player.name} arrives from ${this.county.town(from.townId).name}.`);
+    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${fromName}. You are put up at ${home.name || home.title || 'a room'}.${ev && ev.text ? ' On the road: ' + ev.text : ''}` });
+    chron(dest, `${dest.player.name} arrives from ${fromName}.`);
     return { ok: true, road: ev && ev.text, text: `${ev && ev.text ? ev.text + ' ' : ''}You arrive in ${town.name}${isNew ? ' (your first time here)' : ''}${days >= 1 ? `; ${days} day${days > 1 ? 's' : ''} have passed there` : ''}.`, trip, days, isNew, from: from.townId, to: town.id };
   }
 }

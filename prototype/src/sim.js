@@ -33,7 +33,7 @@ export function createSim(seed = 1842, opts = {}) {
   const size = opts.size || 'small';
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
     results: [], couples: {}, nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
-  sim.size = size; sim.theme = opts.theme || 'river'; sim.world = genWorld(seed, size, sim.theme);
+  sim.size = size; sim.theme = opts.theme || 'river'; sim.setting = opts.setting || null; sim.world = genWorld(seed, size, sim.theme, sim.setting);
   sim.edits = opts.edits || []; sim.editReport = applyEdits(sim.world, sim.edits, 'structure');
   sim.laws = { guns: (WTHEMES_LAW[sim.theme] || 'licence') };
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }

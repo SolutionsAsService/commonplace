@@ -3,7 +3,7 @@
 // Rustling: take calves from a farm at night, carry them in the trunk, and sell them in another town of the county. A calf cannot be
 // hidden: a checkpoint, or an auctioneer who knows the brand, ends it. Nothing here runs outside a county.
 import { DAY, hourOf, clamp, log, bld } from './state.js';
-import { ITEMS, ensureInv, contOf, roomIn, searchMisses, searchTools, placeItem } from './inventory.js';
+import { ITEMS, ensureInv, contOf, roomIn, searchMisses, searchTools, placeItem, hasItem } from './inventory.js';
 import { fileCase } from './court.js';
 import { startChase } from './crime.js';
 import { copWord, isRural } from './flavor.js';
@@ -83,7 +83,17 @@ function moonshine(sim, p, what, here, rng) {
 }
 // each morning: a still can be reported or can blow up
 export function roadDaily(sim) {
+  thiefDaily(sim);
   const p = sim.player, S = p.still; if (!S || !S.batch || p.arrested || !isRural(sim)) return;
   const rng = sim.rng; if (rng.chance(0.015)) { p.hurt = Math.max(p.hurt || 0, sim.t + 4 * DAY); p.still = null; sim.alerts.push({ kind: 'still', title: 'Boom', text: 'The still blows. You are hurt and the back room is a mess.' }); return; }
   if (rng.chance(0.03 + (copsOf(sim).length ? 0 : -0.03))) { const fine = Math.min(p.money, 250); p.money -= fine; p.still = null; sim.stats.arrests++; sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy follows his nose to your back room. The still is smashed and the fine is $${fine}.` }); }
+}
+
+// a pickpocket in the crowd: it can happen to you too. A money belt makes it rarer, and a thin purse is not worth the risk.
+export const THIEF_CHANCE = { hamlet: 0.01, small: 0.025, large: 0.045, city: 0.07, metropolis: 0.09 };
+export function thiefDaily(sim) {
+  const p = sim.player; if (!p || p.dummy || p.arrested || p.age < 12 || p.money < 60) return;
+  const base = THIEF_CHANCE[sim.size] || 0.03, odds = base * (hasItem(p, 'moneybelt') ? 0.25 : 1);
+  if (!sim.rng.chance(odds)) return;
+  const lost = Math.min(Math.round(p.money * 0.2), 120); p.money -= lost; sim.alerts.push({ kind: 'thief', title: 'Pickpocketed', text: `In the crowd someone bumps you. Later you find $${lost} gone.` });
 }

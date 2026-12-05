@@ -13,6 +13,7 @@ export const ITEMS = {
   burner: { name: 'Burner phone', bulk: 1, price: 20, dirty: 0.8, blurb: 'Looks bad if found' },
   picks: { name: 'Lockpick set', bulk: 1, price: 15, dirty: 0.9, blurb: 'Burglar tools' },
   crowbar: { name: 'Crowbar', bulk: 3, price: 18, dirty: 0.4, blurb: 'Handy, and suspicious' },
+  moneybelt: { name: 'Money belt', bulk: 1, price: 25, blurb: 'Pickpockets miss you more often' },
   moonshine: { name: 'Jar of moonshine', bulk: 2, price: 0, dirty: 0.6, blurb: 'Corn liquor, unlicensed' },
   wallet: { name: "Someone's wallet", bulk: 1, price: 0, dirty: 0.7, use: 'cashout', blurb: 'Cards and ID. Cash them out or ditch it.' },
   cattle: { name: 'Rustled calf', bulk: 8, price: 0, livestock: true, blurb: 'Branded. Not yours.' },
@@ -60,6 +61,7 @@ export function searchTools(sim) {
   if (!n) return null; const fine = Math.min(p.money, 30 * n); p.money -= fine; return `${n} illegal item${n > 1 ? 's' : ''} found and taken. Fine: $${fine}.`;
 }
 
+export const hasItem = (p, id) => !!(p.inv && p.inv.c.some(c => c.items[id]));
 export const placeItem = (p, id) => place(p, id);
 // seconds to get the gun out: ready in the waistband, slow from a suitcase or the trunk
 export const drawDelay = p => { const I = p.inv; if (!p.gun) return 0; const at = I && I.gunAt; return at === 'waistband' ? 0.15 : at === 'pockets' ? 0.5 : at === 'bag' ? 1.3 : at === 'suitcase' ? 2.6 : at === 'trunk' ? 3.2 : 0.5; };

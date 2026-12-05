@@ -602,16 +602,16 @@ const FILL = {
 const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'Rowan Lofts', 'Maple Mews'];
 const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
-function genWorld(seed, sizeKey = 'small', theme = 'river') {
+function genWorld(seed, sizeKey = 'small', theme = 'river', setting = null) {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const w = build(seed + attempt * 7919, sizeKey, theme);
-    if (w && validate(w).ok) { w.seed = seed; return w; }
+    const w = build(seed + attempt * 7919, sizeKey, theme, setting);
+    if (w && validate(w).ok) { w.seed = seed; w.setting = setting; return w; }
   }
   throw new Error('world generation failed for seed ' + seed);
 }
 
 const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
-function build(seed, sizeKey, theme = 'river') {
+function build(seed, sizeKey, theme = 'river', setting = null) {
   const TH = WTHEMES[theme] || WTHEMES.river, S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
   const tiles = new Uint8Array(W * H).fill(T.GRASS);
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
@@ -619,7 +619,7 @@ function build(seed, sizeKey, theme = 'river') {
   const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
   // ---- 1. river with a gentle meander, bridges where roads cross ----
-  const rw = TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
+  const rw = setting && setting.rw ? setting.rw : TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
   for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
   const landR = Math.min(...xr) - 2;            // last interior x for blocks
   // ---- 2. street grid ----
@@ -736,7 +736,7 @@ function build(seed, sizeKey, theme = 'river') {
     const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
     const edge = x < 3 || y < 2 || y >= H - 3 || x > xr[y] + rw;
     const bank = x > xr[y] + rw - 1 || x < xr[y] && x > xr[y] - 3;
-    const p = (edge ? 0.62 : t === T.PARK ? 0.2 : 0.12) * TH.tree;
+    const p = (edge ? 0.62 : t === T.PARK ? 0.2 : 0.12) * TH.tree * (setting && setting.tree ? setting.tree : 1);
     if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15), style: treeStyle(TH, x, y) }); }
   }
   if (TH.beach) for (let y = 0; y < H; y++) for (let x = Math.max(0, xr[y] - TH.beach); x < xr[y]; x++) if (get(x, y) === T.GRASS) set(x, y, T.SAND);
@@ -3568,11 +3568,22 @@ class County {
       let name = ''; for (let k = 0; k < 40; k++) { name = rng.pick(PRE) + rng.pick(SUF); if (!used.has(name)) break; } used.add(name);
       towns.push({ id: 't' + idx, idx, name, x, y, houses: cl.length, size: CLASS_OF(cl.length), seed: deriveSeed(this.genome, 'town-seed:' + idx), theme: THEME_FOR(this.data.kind), rural: true });
     });
-    towns.sort((a, b) => a.x - b.x || a.y - b.y); towns.forEach((t, i) => { t.id = 't' + i; t.idx = i; t.seed = deriveSeed(this.genome, 'town-seed:' + i + ':' + t.name); });
+    towns.sort((a, b) => a.x - b.x || a.y - b.y); towns.forEach((t, i) => { t.id = this.key + '/t' + i; t.idx = i; t.county = this.key; t.seed = deriveSeed(this.genome, 'town-seed:' + i + ':' + t.name); });
+    for (const t of towns) t.setting = this.settingOf(t);
     return towns;
+  }
+  // what the land around a town is like, read from the county's terrain: the river it sits on, the woods about it, the hills behind
+  settingOf(t, R = 12) {
+    let n = 0, wat = 0, tree = 0, cliff = 0, road = 0;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const x = t.x + dx, y = t.y + dy; if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue; n++; const c = this.tiles[y][x]; if (c === '~' || c === '-') wat++; else if (c === 'T' || c === '&') tree++; else if (c === '^') cliff++; else if (c === '=' || c === 'H') road++; }
+    const w = wat / n, f = tree / n, h = cliff / n, rw = w > 0.2 ? 4 : w > 0.09 ? 3 : 2, tr = Math.round(Math.max(0.5, Math.min(2.2, 0.6 + f * 4)) * 100) / 100;
+    const kind = w > 0.2 ? 'lake town' : w > 0.09 ? 'river town' : f > 0.3 ? 'forest town' : h > 0.04 ? 'hill town' : road / n > 0.06 ? 'crossroads town' : 'prairie town';
+    return { rw, tree: tr, kind, water: Math.round(w * 100) / 100, forest: Math.round(f * 100) / 100, hills: Math.round(h * 100) / 100 };
   }
   farmsOf() { return this._clusters.filter(cl => cl.length < 4).map(cl => ({ x: this._hs[cl[0]].x, y: this._hs[cl[0]].y })); }
   town(id) { return this.towns.find(t => t.id === id) || null; }
+  // the biggest town, where the long-distance coach stops
+  hub() { return this.towns.slice().sort((a, b) => b.houses - a.houses || a.idx - b.idx)[0]; }
   startTown() { return this.towns.slice().sort((a, b) => a.houses - b.houses)[Math.floor(this.towns.length / 3)] || this.towns[0]; }
   passable(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H && STEP[this.tiles[y][x]] != null; }
   // the cheapest way from one town to another over the roads and the open ground (Dijkstra on the tile grid)
@@ -3657,6 +3668,7 @@ const ITEMS = {
   burner: { name: 'Burner phone', bulk: 1, price: 20, dirty: 0.8, blurb: 'Looks bad if found' },
   picks: { name: 'Lockpick set', bulk: 1, price: 15, dirty: 0.9, blurb: 'Burglar tools' },
   crowbar: { name: 'Crowbar', bulk: 3, price: 18, dirty: 0.4, blurb: 'Handy, and suspicious' },
+  moneybelt: { name: 'Money belt', bulk: 1, price: 25, blurb: 'Pickpockets miss you more often' },
   moonshine: { name: 'Jar of moonshine', bulk: 2, price: 0, dirty: 0.6, blurb: 'Corn liquor, unlicensed' },
   wallet: { name: "Someone's wallet", bulk: 1, price: 0, dirty: 0.7, use: 'cashout', blurb: 'Cards and ID. Cash them out or ditch it.' },
   cattle: { name: 'Rustled calf', bulk: 8, price: 0, livestock: true, blurb: 'Branded. Not yours.' },
@@ -3704,6 +3716,7 @@ function searchTools(sim) {
   if (!n) return null; const fine = Math.min(p.money, 30 * n); p.money -= fine; return `${n} illegal item${n > 1 ? 's' : ''} found and taken. Fine: $${fine}.`;
 }
 
+const hasItem = (p, id) => !!(p.inv && p.inv.c.some(c => c.items[id]));
 const placeItem = (p, id) => place(p, id);
 // seconds to get the gun out: ready in the waistband, slow from a suitcase or the trunk
 const drawDelay = p => { const I = p.inv; if (!p.gun) return 0; const at = I && I.gunAt; return at === 'waistband' ? 0.15 : at === 'pockets' ? 0.5 : at === 'bag' ? 1.3 : at === 'suitcase' ? 2.6 : at === 'trunk' ? 3.2 : 0.5; };
@@ -3831,9 +3844,19 @@ function moonshine(sim, p, what, here, rng) {
 }
 // each morning: a still can be reported or can blow up
 function roadDaily(sim) {
+  thiefDaily(sim);
   const p = sim.player, S = p.still; if (!S || !S.batch || p.arrested || !isRural(sim)) return;
   const rng = sim.rng; if (rng.chance(0.015)) { p.hurt = Math.max(p.hurt || 0, sim.t + 4 * DAY); p.still = null; sim.alerts.push({ kind: 'still', title: 'Boom', text: 'The still blows. You are hurt and the back room is a mess.' }); return; }
   if (rng.chance(0.03 + (copsOf(sim).length ? 0 : -0.03))) { const fine = Math.min(p.money, 250); p.money -= fine; p.still = null; sim.stats.arrests++; sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy follows his nose to your back room. The still is smashed and the fine is $${fine}.` }); }
+}
+
+// a pickpocket in the crowd: it can happen to you too. A money belt makes it rarer, and a thin purse is not worth the risk.
+const THIEF_CHANCE = { hamlet: 0.01, small: 0.025, large: 0.045, city: 0.07, metropolis: 0.09 };
+function thiefDaily(sim) {
+  const p = sim.player; if (!p || p.dummy || p.arrested || p.age < 12 || p.money < 60) return;
+  const base = THIEF_CHANCE[sim.size] || 0.03, odds = base * (hasItem(p, 'moneybelt') ? 0.25 : 1);
+  if (!sim.rng.chance(odds)) return;
+  const lost = Math.min(Math.round(p.money * 0.2), 120); p.money -= lost; sim.alerts.push({ kind: 'thief', title: 'Pickpocketed', text: `In the crowd someone bumps you. Later you find $${lost} gone.` });
 }
 
 // ---- realm.js ----
@@ -3855,7 +3878,7 @@ function roadDaily(sim) {
 
 const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday', 'rustleTown'];
 const clone = v => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
-const MODES = { walk: 'On foot', hitch: 'Hitch a ride', bus: 'The county bus', car: 'Drive your car' };
+const MODES = { walk: 'On foot', hitch: 'Hitch a ride', bus: 'The county bus', car: 'Drive your car', coach: 'Long-distance coach' };
 
 function packHero(p) {
   const h = {}; for (const k of HERO_KEYS) if (p[k] !== undefined) h[k] = clone(p[k]);
@@ -3866,16 +3889,20 @@ const freshCrime = c => ({ rank: c.rank, stock: c.stock, rev: c.rev, heat: c.hea
 
 class Realm {
   constructor(countyKey, o = {}) {
-    this.county = new County(countyKey); this.towns = new Map(); this.current = null; this.hero = null; this.visited = new Set(); this.manualFights = !!o.manualFights; this.opts = o; this.trips = 0;
+    this.startKey = countyKey; this.counties = new Map(); this.getCounty(countyKey); this.towns = new Map(); this.current = null; this.hero = null; this.visited = new Set(); this.manualFights = !!o.manualFights; this.opts = o; this.trips = 0;
   }
   get sim() { return this.current ? this.towns.get(this.current).sim : null; }
-  get town() { return this.county.town(this.current); }
+  getCounty(k) { if (!this.counties.has(k)) this.counties.set(k, new County(k)); return this.counties.get(k); }
+  get county() { return this.getCounty(this.current ? this.current.split('/')[0] : this.startKey); }
+  // a town by id, in any county; a bare id (an older save) means a town of the county you are in
+  townById(id) { if (id == null) return null; if (!String(id).includes('/')) id = this.county.key + '/' + id; const k = id.split('/')[0]; return COUNTY_KEYS.includes(k) ? this.getCounty(k).town(id) : null; }
+  get town() { return this.townById(this.current); }
   // the first town: the default person there is you
   open(townId) {
     const t = this.county.town(townId || this.county.startTown().id); const sim = this.build(t); this.towns.set(t.id, { sim }); this.current = t.id; this.visited.add(t.id); setNextId(sim.nextNpcId); sim.body = sim.player; return sim;
   }
   build(t) {
-    resetIds(); const sim = createSim(t.seed, { size: t.size, theme: t.theme, edits: [], mods: this.opts.mods }); sim.manualFights = this.manualFights; sim.townId = t.id; sim.townName = t.name; sim.nextNpcId = getNextId(); sim.realmKey = this.county.key; return sim;
+    resetIds(); const sim = createSim(t.seed, { size: t.size, theme: t.theme, edits: [], mods: this.opts.mods, setting: t.setting }); sim.manualFights = this.manualFights; sim.townId = t.id; sim.townName = t.name; sim.nextNpcId = getNextId(); sim.realmKey = t.id.split('/')[0]; return sim;
   }
   // the person leaves a town: the body stays behind as nobody (out of the list), a harmless stand-in keeps the old code happy
   park(sim) {
@@ -3894,10 +3921,13 @@ class Realm {
   }
   // can you go, and how: the checks that do not move you
   plan(toId, mode) {
-    const sim = this.sim, p = sim.player, t = this.county.town(toId); if (!t) return { ok: false, text: 'No such town.' }; if (toId === this.current) return { ok: false, text: 'You are already here.' };
+    if (toId != null && !String(toId).includes('/')) toId = this.county.key + '/' + toId;
+    const sim = this.sim, p = sim.player, t = this.townById(toId); if (!t) return { ok: false, text: 'No such town.' }; if (toId === this.current) return { ok: false, text: 'You are already here.' };
     if (!MODES[mode]) return { ok: false, text: 'How?' }; if (p.arrested) return { ok: false, text: 'Not from a cell.' }; if (sim.encounter) return { ok: false, text: 'Not now.' };
     if (mode === 'car' && !p.car) return { ok: false, text: 'You have no car.' }; if (p.age < 16 && mode === 'car') return { ok: false, text: 'You are too young to drive.' };
-    const trip = this.county.trip(this.current, toId, mode, new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)));
+    const rng = new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)), other = t.county !== this.county.key;
+    if (other && mode !== 'coach') return { ok: false, text: 'Only the long-distance coach crosses the county line.' }; if (!other && mode === 'coach') return { ok: false, text: 'The coach only runs between counties.' };
+    const trip = other ? { minutes: 300 + rng.int(0, 60), cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, rng);
     if (!trip) return { ok: false, text: 'There is no way through.' }; if (p.money < trip.cost) return { ok: false, text: `That costs $${trip.cost}.` };
     return { ok: true, trip, town: t };
   }
@@ -3912,6 +3942,7 @@ class Realm {
     if (C && C.stock > 0 && mode !== 'walk' && rng.chance(0.08 + C.heat / 500)) { startChase(from, 'stop'); return { ok: false, text: `A ${flavorOf(from).cop.toLowerCase()} flags you down at a checkpoint on the way to ${town.name}.`, stopped: true }; }
     const ev = roadEvent(from, mode, trip); if (ev && ev.stop) return { ok: false, text: ev.text, stopped: true };
     const T2 = T + ((ev && ev.minutes) || 0); if (ev && ev.cost) p.money = Math.max(0, p.money - ev.cost);
+    const fromName = this.townById(from.townId).name;
     const hero = packHero(p); hero.needs.energy = clamp(hero.needs.energy - Math.min(40, trip.minutes / 14)); hero.needs.hunger = clamp(hero.needs.hunger - Math.min(40, trip.minutes / 12)); hero.money = p.money;
     this.park(from); from.leftAt = from.t;
     let rec = this.towns.get(town.id), isNew = false; if (!rec) { const sim = this.build(town); rec = { sim }; this.towns.set(town.id, rec); isNew = true; sim.body = sim.player; this.park(sim); }
@@ -3921,8 +3952,8 @@ class Realm {
     this.bring(dest, hero); setNextId(dest.nextNpcId);
     this.current = town.id; this.visited.add(town.id); dest.nextNpcId = getNextId();
     const home = dest.player.home;
-    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${this.county.town(from.townId).name}. You are put up at ${home.name || home.title || 'a room'}.${ev && ev.text ? ' On the road: ' + ev.text : ''}` });
-    chron(dest, `${dest.player.name} arrives from ${this.county.town(from.townId).name}.`);
+    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${fromName}. You are put up at ${home.name || home.title || 'a room'}.${ev && ev.text ? ' On the road: ' + ev.text : ''}` });
+    chron(dest, `${dest.player.name} arrives from ${fromName}.`);
     return { ok: true, road: ev && ev.text, text: `${ev && ev.text ? ev.text + ' ' : ''}You arrive in ${town.name}${isNew ? ' (your first time here)' : ''}${days >= 1 ? `; ${days} day${days > 1 ? 's' : ''} have passed there` : ''}.`, trip, days, isNew, from: from.townId, to: town.id };
   }
 }
@@ -4756,7 +4787,7 @@ function createSim(seed = 1842, opts = {}) {
   const size = opts.size || 'small';
   const sim = { seed, rng: new RNG(seed), t: START - 360, kinds: D.KINDS, events: [], facts: [], cases: [], news: [], alerts: [], feed: [], pending: [],
     results: [], couples: {}, nextFact: 0, stats: { talks: 0, gossip: 0, distorted: 0, thefts: 0, arrests: 0, romances: 0, arguments: 0, stories: 0, meals: 0 }, biz: {}, deliveries: 0 };
-  sim.size = size; sim.theme = opts.theme || 'river'; sim.world = genWorld(seed, size, sim.theme);
+  sim.size = size; sim.theme = opts.theme || 'river'; sim.setting = opts.setting || null; sim.world = genWorld(seed, size, sim.theme, sim.setting);
   sim.edits = opts.edits || []; sim.editReport = applyEdits(sim.world, sim.edits, 'structure');
   sim.laws = { guns: (WTHEMES_LAW[sim.theme] || 'licence') };
   for (const b of sim.world.bldgs) { b.title = D.KINDS[b.kind].title; sim.biz[b.id] = { rev: 0, today: 0, visits: 0 }; }
@@ -7454,8 +7485,10 @@ class UI {
     const g = this.g, R = g.realm; if (!R) return ''; const c = R.county, here = R.current, sel = this.cSel && this.cSel !== here ? c.town(this.cSel) : null, p = this.sim.player;
     let h = `<div class="sec">${esc(R.town.name)} · ${esc(c.phrase)}</div><canvas id="cmap" width="420" height="420" style="width:100%;max-width:420px;image-rendering:pixelated;border:2px solid #2a1a21;border-radius:8px;display:block;margin:0 auto" aria-label="Map of ${esc(c.phrase)}"></canvas>`;
     h += `<p class="hint">Terrain from SHADW: genome ${esc(c.genome.hash.slice(0, 12))}. Pale dots are towns you have reached. Roads are brown.</p>`;
-    h += c.towns.map(t => { const seen = R.visited.has(t.id), r = t.id === here ? null : c.route(here, t.id); return `<button class="row" data-cty="${t.id}"><span class="sw" style="background:${t.id === here ? '#f6c91c' : seen ? '#fcf3df' : '#e0e0e8'}"></span><span><b>${esc(t.name)}</b><small>${t.size === 'large' ? 'Large town' : t.size === 'small' ? 'Small town' : 'Hamlet'}${seen ? '' : ' · not visited'}${r ? ' · ' + r.km + ' km' : ' · you are here'}</small></span></button>`; }).join('');
-    if (sel) { const pl = m => R.plan(sel.id, m); h += `<div class="sec">To ${esc(sel.name)}</div><div class="btns">` + Object.entries(MODES).map(([m, lab]) => { const q = pl(m), tr = c.trip(here, sel.id, m); const when = tr ? (tr.minutes < 90 ? tr.minutes + ' min' : (tr.minutes / 60).toFixed(1) + ' h') : ''; return `<button class="btn ${q.ok ? '' : 'dim'}" data-trav="${sel.id}:${m}" ${q.ok ? '' : 'disabled'} title="${esc(q.ok ? '' : q.text)}">${lab} · ${when}${tr && tr.cost ? ' · $' + Math.round(tr.cost) : ''}</button>`; }).join('') + '</div><p class="hint">Your money, skills and car come with you. Your job, crew and stash stay where they are; the town carries on without you.</p>'; }
+    h += c.towns.map(t => { const seen = R.visited.has(t.id), r = t.id === here ? null : c.route(here, t.id); return `<button class="row" data-cty="${t.id}"><span class="sw" style="background:${t.id === here ? '#f6c91c' : seen ? '#fcf3df' : '#e0e0e8'}"></span><span><b>${esc(t.name)}</b><small>${t.size === 'large' ? 'Large town' : t.size === 'small' ? 'Small town' : 'Hamlet'} · ${t.setting ? t.setting.kind : ''}${seen ? '' : ' · not visited'}${r ? ' · ' + r.km + ' km' : ' · you are here'}</small></span></button>`; }).join('');
+    const others = COUNTY_KEYS.filter(k => k !== c.key).map(k => R.getCounty(k).hub());
+    h += `<div class="sec">Beyond the county line</div>` + others.map(t => { const q = R.plan(t.id, 'coach'); return `<button class="row" data-trav="${t.id}:coach" ${q.ok ? '' : 'disabled'} title="${esc(q.ok ? '' : q.text)}"><span class="sw" style="background:${R.visited.has(t.id) ? '#fcf3df' : '#e0e0e8'}"></span><span><b>${esc(t.name)}</b><small>${esc(COUNTY_DATA[t.county].phrase)} · ${t.setting ? t.setting.kind : ''} · coach, about 5 hours, $70${R.visited.has(t.id) ? '' : ' · not visited'}</small></span></button>`; }).join('') + '<p class="hint">The coach runs to the biggest town of each other county. The county line inspects what you carry.</p>';
+    if (sel) { const pl = m => R.plan(sel.id, m); h += `<div class="sec">To ${esc(sel.name)}</div><div class="btns">` + Object.entries(MODES).filter(([m]) => m !== 'coach').map(([m, lab]) => { const q = pl(m), tr = c.trip(here, sel.id, m); const when = tr ? (tr.minutes < 90 ? tr.minutes + ' min' : (tr.minutes / 60).toFixed(1) + ' h') : ''; return `<button class="btn ${q.ok ? '' : 'dim'}" data-trav="${sel.id}:${m}" ${q.ok ? '' : 'disabled'} title="${esc(q.ok ? '' : q.text)}">${lab} · ${when}${tr && tr.cost ? ' · $' + Math.round(tr.cost) : ''}</button>`; }).join('') + '</div><p class="hint">Your money, skills and car come with you. Your job, crew and stash stay where they are; the town carries on without you.</p>'; }
     return h;
   }
   drawCountyMap() {

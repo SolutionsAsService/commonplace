@@ -36,16 +36,16 @@ const FILL = {
 const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'Rowan Lofts', 'Maple Mews'];
 const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
-export function genWorld(seed, sizeKey = 'small', theme = 'river') {
+export function genWorld(seed, sizeKey = 'small', theme = 'river', setting = null) {
   for (let attempt = 0; attempt < 12; attempt++) {
-    const w = build(seed + attempt * 7919, sizeKey, theme);
-    if (w && validate(w).ok) { w.seed = seed; return w; }
+    const w = build(seed + attempt * 7919, sizeKey, theme, setting);
+    if (w && validate(w).ok) { w.seed = seed; w.setting = setting; return w; }
   }
   throw new Error('world generation failed for seed ' + seed);
 }
 
 const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
-export function build(seed, sizeKey, theme = 'river') {
+export function build(seed, sizeKey, theme = 'river', setting = null) {
   const TH = WTHEMES[theme] || WTHEMES.river, S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
   const tiles = new Uint8Array(W * H).fill(T.GRASS);
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
@@ -53,7 +53,7 @@ export function build(seed, sizeKey, theme = 'river') {
   const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
   // ---- 1. river with a gentle meander, bridges where roads cross ----
-  const rw = TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
+  const rw = setting && setting.rw ? setting.rw : TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
   for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
   const landR = Math.min(...xr) - 2;            // last interior x for blocks
   // ---- 2. street grid ----
@@ -170,7 +170,7 @@ export function build(seed, sizeKey, theme = 'river') {
     const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
     const edge = x < 3 || y < 2 || y >= H - 3 || x > xr[y] + rw;
     const bank = x > xr[y] + rw - 1 || x < xr[y] && x > xr[y] - 3;
-    const p = (edge ? 0.62 : t === T.PARK ? 0.2 : 0.12) * TH.tree;
+    const p = (edge ? 0.62 : t === T.PARK ? 0.2 : 0.12) * TH.tree * (setting && setting.tree ? setting.tree : 1);
     if (!nearDoor(x, y) && rng.chance(p) && !(bank && !edge && rng.chance(0.4))) { set(x, y, T.TREE); trees.push({ x, y, hue: rng.pick(hues), r: rng.range(0.85, 1.15), style: treeStyle(TH, x, y) }); }
   }
   if (TH.beach) for (let y = 0; y < H; y++) for (let x = Math.max(0, xr[y] - TH.beach); x < xr[y]; x++) if (get(x, y) === T.GRASS) set(x, y, T.SAND);

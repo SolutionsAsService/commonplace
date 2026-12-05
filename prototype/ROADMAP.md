@@ -166,6 +166,10 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 29: Towns shaped by their land, the coach, thieves (built)
+
+See D51. Next candidates: rival moonshiners and a barn still, a county map you can scroll across counties, buildings placed to match the county's actual farms and fields, weather on the road, a critic round, a hand playtest.
+
 ## Slice 28: Shine, customs, draw time, wallets, heightfield counties (built)
 
 See D50. Next candidates: towns laid out from the county's own buildings and terrain (a river town on the river), rival moonshiners and a still in a barn, county-to-county travel with a second county, wallet theft against you, a day/night road, a critic round, a real playtest.
