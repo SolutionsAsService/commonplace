@@ -8,6 +8,8 @@ import { drawInterior } from './draw_interior.js';
 import { drawDollhouse, totalHeight } from './draw_dollhouse.js';
 import { IW, IH } from './interiors.js';
 import { hourOf } from './state.js';
+import { drawWeather, monthOf } from './draw_weather.js';
+import { skyOf } from './weather.js';
 
 export class Renderer {
   constructor(canvas, sim) {
@@ -93,7 +95,7 @@ export class Renderer {
     items.sort((a, b) => a.k - b.k);
     const T3 = performance.now(); const byL = {}; for (const it of items) { const a = performance.now(); it.f(); const d = performance.now() - a; const key = (it.L || '?').split(':')[0] + (it.L && it.L.startsWith('bld:') && d > 4 ? ':' + it.L.slice(4) : ''); byL[key] = (byL[key] || 0) + d; } this.byL = byL; const T4 = performance.now();
     this.lighting(ctx, env, dk, h); const T5 = performance.now();
-    this.leaves(ctx, v, now); const T6 = performance.now();
+    this.leaves(ctx, v, now); if (sim.realmKey) { const sk = skyOf(sim); drawWeather(ctx, this.cw, this.ch, sk.kind, monthOf(Math.floor(sim.t / 1440)), now, v.dpr); } const T6 = performance.now();
     this.prof = { ground: T1 - T0, shadows: T2 - T1, build: T3 - T2, draw: T4 - T3, light: T5 - T4, leaves: T6 - T5, items: items.length, glows: env.glows.length, total: T6 - T0 };
     // chips
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }

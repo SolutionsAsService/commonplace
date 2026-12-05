@@ -3,11 +3,13 @@
 // Rustling: take calves from a farm at night, carry them in the trunk, and sell them in another town of the county. A calf cannot be
 // hidden: a checkpoint, or an auctioneer who knows the brand, ends it. Nothing here runs outside a county.
 import { DAY, hourOf, clamp, log, bld } from './state.js';
+import { RNG, fnv } from './rng.js';
 import { ITEMS, ensureInv, contOf, roomIn, searchMisses, searchTools, placeItem, hasItem } from './inventory.js';
 import { fileCase } from './court.js';
 import { startChase } from './crime.js';
 import { copWord, isRural } from './flavor.js';
 import { skyOf, fairOf, SKIES } from './weather.js';
+import { monthOf } from './draw_weather.js';
 
 export const CALF_PRICE = 380;
 const rReply = (ok, text, extra) => ({ ok, text, ...extra });
@@ -63,6 +65,7 @@ export function roadAction(sim, what) {
   }
   if (what === 'still' || what === 'brew' || what === 'bottle' || what === 'drink' || what === 'sellshine') return moonshine(sim, p, what, here, rng);
   if (['fairgame', 'fairfood', 'rjoin'].includes(what)) return countyFun(sim, p, what, here, rng);
+  if (['farmwork', 'abuy', 'asell', 'atend', 'showcalf'].includes(what)) return farmLife(sim, p, what, here, rng);
   if (['barn', 'bstill', 'bbrew', 'bbottle'].includes(what)) return barnShine(sim, p, what, here, rng);
   if (['rscout', 'rtruce', 'rsabotage', 'rtip'].includes(what)) return rivalAction(sim, p, what, here, rng);
   if (what === 'sell') {
@@ -91,7 +94,7 @@ function moonshine(sim, p, what, here, rng) {
 }
 // each morning: a still can be reported or can blow up
 export function roadDaily(sim) {
-  thiefDaily(sim); rivalDaily(sim); barnDaily(sim); countyDaily(sim);
+  thiefDaily(sim); rivalDaily(sim); barnDaily(sim); countyDaily(sim); farmDaily(sim);
   const p = sim.player, S = p.still; if (!S || !S.batch || p.arrested || !isRural(sim)) return;
   const rng = sim.rng; if (rng.chance(0.015)) { p.hurt = Math.max(p.hurt || 0, sim.t + 4 * DAY); p.still = null; sim.alerts.push({ kind: 'still', title: 'Boom', text: 'The still blows. You are hurt and the back room is a mess.' }); return; }
   if (rng.chance(0.03 + (copsOf(sim).length ? 0 : -0.03))) { const fine = Math.min(p.money, 250); p.money -= fine; p.still = null; sim.stats.arrests++; sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy follows his nose to your back room. The still is smashed and the fine is $${fine}.` }); }
@@ -196,4 +199,49 @@ function countyDaily(sim) {
   if (d % 4 === 0 && H.n < H.max) H.n++;
   if (sim.rng.chance(0.3)) R.heat = clamp(R.heat + 4, 0, 60); R.heat = clamp(R.heat - 1.2, 0, 60);
   const f = fairOf(sim); if (f.on && f.day === 0) { sim.alerts.push({ kind: 'fair', title: 'The fair opens', text: `${f.name} opens on the green for three days: games, food, crowds and good prices. Pickpockets love it too.` }); log(sim, 'fair', `${f.name} opens today.`, [], false); }
+}
+
+// ---- honest country work: day labour, raising calves, the Saturday auction, the livestock show ----
+export const FARM_PAY = 55, CALF_BUY = 210, CALF_SELL = 330, CALF_FEED = 6, SHOW_ENTRY = 25, SHOW_PRIZE = 180, OWN_MAX = 4;
+const dayNo = sim => Math.floor(sim.t / DAY);
+export const harvestTime = sim => { const m = monthOf(dayNo(sim)); return m === 9 || m === 10; };
+export const auctionOn = sim => isRural(sim) && new Date(Date.UTC(2026, 9, 13 + dayNo(sim))).getUTCDay() === 6 && hourOf(sim.t) >= 8 && hourOf(sim.t) < 16;
+const auctionFactor = sim => { const r = new RNG(parseInt(fnv('auction' + (sim.townId || sim.seed) + dayNo(sim)), 16)); return 0.88 + r.next() * 0.3; };
+export const ownedOf = p => (p.owned || (p.owned = []));
+export const calfValue = (sim, c) => Math.round(CALF_SELL * (0.9 + c.care * 0.06) * auctionFactor(sim) + (c.ribbon ? 60 : 0));
+const mature = (sim, c) => dayNo(sim) - c.day >= 6;
+function farmLife(sim, p, what, here, rng) {
+  if (p.age < 14) return rReply(false, 'You are too young.'); if (!isRural(sim)) return rReply(false, 'That is country work.'); const d = dayNo(sim), O = ownedOf(p), H = herdOf(sim);
+  if (what === 'farmwork') {
+    if (here) return rReply(false, 'The work is out on the farms.'); if (H.max <= 0) return rReply(false, 'There are no farms near here.'); if (p.farmDay === d) return rReply(false, 'You have done a day already.'); if (p.needs.energy < 30) return rReply(false, 'Too tired.');
+    const sky = skyOf(sim); if (sky.kind === 'storm' || sky.kind === 'snow') return rReply(false, `Nobody works the fields in ${sky.name.toLowerCase()}.`);
+    const wet = sky.kind === 'rain' ? 0.8 : 1, harvest = harvestTime(sim), pay = Math.round(FARM_PAY * wet * (harvest ? 1.5 : 1) * (1 + (p.skills.trades || 0) / 200));
+    p.farmDay = d; p.money += pay; p.needs.energy = clamp(p.needs.energy - 30); p.needs.hunger = clamp(p.needs.hunger - 15); p.skills.trades = Math.min(100, (p.skills.trades || 0) + 1);
+    return rReply(true, `A day's work for $${pay}${harvest ? ' (harvest, time and a half)' : ''}${sky.kind === 'rain' ? ' (wet, so a short day)' : ''}.`);
+  }
+  if (what === 'abuy') {
+    if (!auctionOn(sim)) return rReply(false, 'The cattle auction is on Saturdays, 8 to 4.'); if (!here || !['mill', 'hardware', 'market'].includes(here.kind)) return rReply(false, 'Go to the auction at the elevator or the feed store.');
+    if (O.length >= OWN_MAX) return rReply(false, `You can graze ${OWN_MAX}.`); if (p.money < CALF_BUY) return rReply(false, `A calf is $${CALF_BUY}.`);
+    p.money -= CALF_BUY; O.push({ day: d, care: 1, tend: d - 1, ribbon: false }); return rReply(true, `You win a calf for $${CALF_BUY}. It needs six days and some feed before it sells well.`);
+  }
+  if (what === 'atend') {
+    if (!O.length) return rReply(false, 'You have no calves.'); if (here) return rReply(false, 'Be out in the pasture.'); if (O.every(c => c.tend === d)) return rReply(false, 'They have been fed today.'); const cost = CALF_FEED * O.length; if (p.money < cost) return rReply(false, `Feed for ${O.length} is $${cost}.`);
+    p.money -= cost; for (const c of O) { c.care = Math.min(5, c.care + 1); c.tend = d; } return rReply(true, `You feed and water ${O.length} calf${O.length > 1 ? 'ves' : ''} ($${cost}).`);
+  }
+  if (what === 'asell') {
+    if (!auctionOn(sim)) return rReply(false, 'The cattle auction is on Saturdays, 8 to 4.'); if (!here || !['mill', 'hardware', 'market'].includes(here.kind)) return rReply(false, 'Go to the auction at the elevator or the feed store.');
+    const ready = O.filter(c => mature(sim, c)); if (!ready.length) return rReply(false, O.length ? 'None of yours are fully grown yet (six days).' : 'You have no calves.');
+    const pay = ready.reduce((a, c) => a + calfValue(sim, c), 0); p.money += pay; p.owned = O.filter(c => !mature(sim, c)); return rReply(true, `${ready.length} calf${ready.length > 1 ? 'ves' : ''} sold for $${pay}. Honest money.`);
+  }
+  if (what === 'showcalf') {
+    const f = fairOf(sim); if (!f.on) return rReply(false, 'The fair is not on.'); if (here) return rReply(false, 'Be out at the show ring.'); const c = O.filter(x => mature(sim, x) && !x.ribbon).sort((a, b) => b.care - a.care)[0]; if (!c) return rReply(false, 'You need a fully grown calf that has not won yet.'); if (p.money < SHOW_ENTRY) return rReply(false, `Entry is $${SHOW_ENTRY}.`);
+    p.money -= SHOW_ENTRY; const odds = clamp(0.12 + c.care * 0.1, 0.12, 0.7); if (rng.chance(odds)) { c.ribbon = true; p.money += SHOW_PRIZE; return rReply(true, `Blue ribbon (${Math.round(odds * 100)}% chance)! $${SHOW_PRIZE}, and it will fetch $60 more at auction.`); } return rReply(false, `Not placed (${Math.round(odds * 100)}% chance). The judge liked the neighbour's.`);
+  }
+  return rReply(false, 'What?');
+}
+// calves that are not fed lose condition, and sometimes one sickens
+function farmDaily(sim) {
+  const p = sim.player; if (!p || p.dummy || !p.owned || !p.owned.length || !isRural(sim)) return; const d = dayNo(sim), keep = [];
+  for (const c of p.owned) { if (c.tend < d - 1) c.care = Math.max(0, c.care - 0.5); if (sim.rng.chance(c.care >= 3 ? 0.01 : 0.03)) { sim.alerts.push({ kind: 'farm', title: 'A calf sickens', text: 'One of your calves sickens and dies in the night.' }); continue; } keep.push(c); }
+  p.owned = keep;
 }

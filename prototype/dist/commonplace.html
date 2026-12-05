@@ -3679,7 +3679,8 @@ function skyOn(key, theme, day, depth = 0) {
   if (cold && (hills || m === 11 || m === 0 || m === 1) && x < (hills ? 0.3 : 0.16)) return 'snow';
   if (x < 0.42) return 'clear'; if (x < 0.62) return 'cloud'; if (x < 0.82) return 'rain'; if (x < 0.9) return 'fog'; return cold && !hills ? 'rain' : 'storm';
 }
-const skyOf = sim => { const key = sim.realmKey || ('seed' + sim.seed), k = skyOn(key, sim.theme, dayOf(sim.t)); return { kind: k, ...SKIES[k] }; };
+// sim.skyOverride pins the sky (screenshots, tests, mods)
+const skyOf = sim => { const key = sim.realmKey || ('seed' + sim.seed), k = sim.skyOverride || skyOn(key, sim.theme, dayOf(sim.t)); return { kind: k, ...SKIES[k] }; };
 const weatherAt = (sim, t) => { const k = skyOn(sim.realmKey || ('seed' + sim.seed), sim.theme, dayOf(t)); return { kind: k, ...SKIES[k] }; };
 
 // the fair: every 28 days for 3 days, on a different date in each town
@@ -3813,6 +3814,8 @@ function homeInv(p) { return p.inv ? p.inv.c.filter(c => !onBody(c)) : []; }
 
 
 
+
+
 const CALF_PRICE = 380;
 const rReply = (ok, text, extra) => ({ ok, text, ...extra });
 const copsOf = sim => sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested);
@@ -3867,6 +3870,7 @@ function roadAction(sim, what) {
   }
   if (what === 'still' || what === 'brew' || what === 'bottle' || what === 'drink' || what === 'sellshine') return moonshine(sim, p, what, here, rng);
   if (['fairgame', 'fairfood', 'rjoin'].includes(what)) return countyFun(sim, p, what, here, rng);
+  if (['farmwork', 'abuy', 'asell', 'atend', 'showcalf'].includes(what)) return farmLife(sim, p, what, here, rng);
   if (['barn', 'bstill', 'bbrew', 'bbottle'].includes(what)) return barnShine(sim, p, what, here, rng);
   if (['rscout', 'rtruce', 'rsabotage', 'rtip'].includes(what)) return rivalAction(sim, p, what, here, rng);
   if (what === 'sell') {
@@ -3895,7 +3899,7 @@ function moonshine(sim, p, what, here, rng) {
 }
 // each morning: a still can be reported or can blow up
 function roadDaily(sim) {
-  thiefDaily(sim); rivalDaily(sim); barnDaily(sim); countyDaily(sim);
+  thiefDaily(sim); rivalDaily(sim); barnDaily(sim); countyDaily(sim); farmDaily(sim);
   const p = sim.player, S = p.still; if (!S || !S.batch || p.arrested || !isRural(sim)) return;
   const rng = sim.rng; if (rng.chance(0.015)) { p.hurt = Math.max(p.hurt || 0, sim.t + 4 * DAY); p.still = null; sim.alerts.push({ kind: 'still', title: 'Boom', text: 'The still blows. You are hurt and the back room is a mess.' }); return; }
   if (rng.chance(0.03 + (copsOf(sim).length ? 0 : -0.03))) { const fine = Math.min(p.money, 250); p.money -= fine; p.still = null; sim.stats.arrests++; sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy follows his nose to your back room. The still is smashed and the fine is $${fine}.` }); }
@@ -4000,6 +4004,51 @@ function countyDaily(sim) {
   if (d % 4 === 0 && H.n < H.max) H.n++;
   if (sim.rng.chance(0.3)) R.heat = clamp(R.heat + 4, 0, 60); R.heat = clamp(R.heat - 1.2, 0, 60);
   const f = fairOf(sim); if (f.on && f.day === 0) { sim.alerts.push({ kind: 'fair', title: 'The fair opens', text: `${f.name} opens on the green for three days: games, food, crowds and good prices. Pickpockets love it too.` }); log(sim, 'fair', `${f.name} opens today.`, [], false); }
+}
+
+// ---- honest country work: day labour, raising calves, the Saturday auction, the livestock show ----
+const FARM_PAY = 55, CALF_BUY = 210, CALF_SELL = 330, CALF_FEED = 6, SHOW_ENTRY = 25, SHOW_PRIZE = 180, OWN_MAX = 4;
+const dayNo = sim => Math.floor(sim.t / DAY);
+const harvestTime = sim => { const m = monthOf(dayNo(sim)); return m === 9 || m === 10; };
+const auctionOn = sim => isRural(sim) && new Date(Date.UTC(2026, 9, 13 + dayNo(sim))).getUTCDay() === 6 && hourOf(sim.t) >= 8 && hourOf(sim.t) < 16;
+const auctionFactor = sim => { const r = new RNG(parseInt(fnv('auction' + (sim.townId || sim.seed) + dayNo(sim)), 16)); return 0.88 + r.next() * 0.3; };
+const ownedOf = p => (p.owned || (p.owned = []));
+const calfValue = (sim, c) => Math.round(CALF_SELL * (0.9 + c.care * 0.06) * auctionFactor(sim) + (c.ribbon ? 60 : 0));
+const mature = (sim, c) => dayNo(sim) - c.day >= 6;
+function farmLife(sim, p, what, here, rng) {
+  if (p.age < 14) return rReply(false, 'You are too young.'); if (!isRural(sim)) return rReply(false, 'That is country work.'); const d = dayNo(sim), O = ownedOf(p), H = herdOf(sim);
+  if (what === 'farmwork') {
+    if (here) return rReply(false, 'The work is out on the farms.'); if (H.max <= 0) return rReply(false, 'There are no farms near here.'); if (p.farmDay === d) return rReply(false, 'You have done a day already.'); if (p.needs.energy < 30) return rReply(false, 'Too tired.');
+    const sky = skyOf(sim); if (sky.kind === 'storm' || sky.kind === 'snow') return rReply(false, `Nobody works the fields in ${sky.name.toLowerCase()}.`);
+    const wet = sky.kind === 'rain' ? 0.8 : 1, harvest = harvestTime(sim), pay = Math.round(FARM_PAY * wet * (harvest ? 1.5 : 1) * (1 + (p.skills.trades || 0) / 200));
+    p.farmDay = d; p.money += pay; p.needs.energy = clamp(p.needs.energy - 30); p.needs.hunger = clamp(p.needs.hunger - 15); p.skills.trades = Math.min(100, (p.skills.trades || 0) + 1);
+    return rReply(true, `A day's work for $${pay}${harvest ? ' (harvest, time and a half)' : ''}${sky.kind === 'rain' ? ' (wet, so a short day)' : ''}.`);
+  }
+  if (what === 'abuy') {
+    if (!auctionOn(sim)) return rReply(false, 'The cattle auction is on Saturdays, 8 to 4.'); if (!here || !['mill', 'hardware', 'market'].includes(here.kind)) return rReply(false, 'Go to the auction at the elevator or the feed store.');
+    if (O.length >= OWN_MAX) return rReply(false, `You can graze ${OWN_MAX}.`); if (p.money < CALF_BUY) return rReply(false, `A calf is $${CALF_BUY}.`);
+    p.money -= CALF_BUY; O.push({ day: d, care: 1, tend: d - 1, ribbon: false }); return rReply(true, `You win a calf for $${CALF_BUY}. It needs six days and some feed before it sells well.`);
+  }
+  if (what === 'atend') {
+    if (!O.length) return rReply(false, 'You have no calves.'); if (here) return rReply(false, 'Be out in the pasture.'); if (O.every(c => c.tend === d)) return rReply(false, 'They have been fed today.'); const cost = CALF_FEED * O.length; if (p.money < cost) return rReply(false, `Feed for ${O.length} is $${cost}.`);
+    p.money -= cost; for (const c of O) { c.care = Math.min(5, c.care + 1); c.tend = d; } return rReply(true, `You feed and water ${O.length} calf${O.length > 1 ? 'ves' : ''} ($${cost}).`);
+  }
+  if (what === 'asell') {
+    if (!auctionOn(sim)) return rReply(false, 'The cattle auction is on Saturdays, 8 to 4.'); if (!here || !['mill', 'hardware', 'market'].includes(here.kind)) return rReply(false, 'Go to the auction at the elevator or the feed store.');
+    const ready = O.filter(c => mature(sim, c)); if (!ready.length) return rReply(false, O.length ? 'None of yours are fully grown yet (six days).' : 'You have no calves.');
+    const pay = ready.reduce((a, c) => a + calfValue(sim, c), 0); p.money += pay; p.owned = O.filter(c => !mature(sim, c)); return rReply(true, `${ready.length} calf${ready.length > 1 ? 'ves' : ''} sold for $${pay}. Honest money.`);
+  }
+  if (what === 'showcalf') {
+    const f = fairOf(sim); if (!f.on) return rReply(false, 'The fair is not on.'); if (here) return rReply(false, 'Be out at the show ring.'); const c = O.filter(x => mature(sim, x) && !x.ribbon).sort((a, b) => b.care - a.care)[0]; if (!c) return rReply(false, 'You need a fully grown calf that has not won yet.'); if (p.money < SHOW_ENTRY) return rReply(false, `Entry is $${SHOW_ENTRY}.`);
+    p.money -= SHOW_ENTRY; const odds = clamp(0.12 + c.care * 0.1, 0.12, 0.7); if (rng.chance(odds)) { c.ribbon = true; p.money += SHOW_PRIZE; return rReply(true, `Blue ribbon (${Math.round(odds * 100)}% chance)! $${SHOW_PRIZE}, and it will fetch $60 more at auction.`); } return rReply(false, `Not placed (${Math.round(odds * 100)}% chance). The judge liked the neighbour's.`);
+  }
+  return rReply(false, 'What?');
+}
+// calves that are not fed lose condition, and sometimes one sickens
+function farmDaily(sim) {
+  const p = sim.player; if (!p || p.dummy || !p.owned || !p.owned.length || !isRural(sim)) return; const d = dayNo(sim), keep = [];
+  for (const c of p.owned) { if (c.tend < d - 1) c.care = Math.max(0, c.care - 0.5); if (sim.rng.chance(c.care >= 3 ? 0.01 : 0.03)) { sim.alerts.push({ kind: 'farm', title: 'A calf sickens', text: 'One of your calves sickens and dies in the night.' }); continue; } keep.push(c); }
+  p.owned = keep;
 }
 
 // ---- realm.js ----
@@ -6624,7 +6673,55 @@ function drawDollhouse(ctx, view, sim, env, b, ui) {
   ctx.moveTo(...view.p(x0, y1, top)); ctx.lineTo(...view.p(x1, y1, top)); ctx.lineTo(...view.p(x1, y0, top)); ctx.stroke();
 }
 
+// ---- draw_weather.js ----
+// Weather and season, drawn over the world: rain and snow streaks, fog banks, the flash of a storm, a grey wash under cloud, an
+// autumn warmth and a white winter wash. Everything is a pure function of the time, so a still frame is the same twice.
+
+const WASH = { clear: null, cloud: ['rgba(120,128,146,0.10)', 'multiply'], rain: ['rgba(96,108,134,0.22)', 'multiply'], storm: ['rgba(58,64,96,0.38)', 'multiply'], fog: ['rgba(214,220,226,0.30)', 'source-over'], snow: ['rgba(225,232,244,0.20)', 'source-over'] };
+
+function streaks(ctx, w, h, t, dpr, n, len, slant, speed, col, width) {
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = width * dpr; ctx.lineCap = 'round'; ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = ((hash(i, 11) * (w + 160) + t * speed * slant) % (w + 160)) - 80, y = ((hash(i, 12) * h + t * speed) % (h + 60)) - 30, l = len * (0.6 + hash(i, 13) * 0.8) * dpr;
+    ctx.moveTo(x, y); ctx.lineTo(x + slant * l * 0.35, y + l);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function flakes(ctx, w, h, t, dpr, n) {
+  ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  for (let i = 0; i < n; i++) {
+    const sp = 0.03 + hash(i, 21) * 0.04, x = ((hash(i, 22) * w + Math.sin(t * 0.0008 + i) * 24 + t * 0.01) % (w + 40)) - 20, y = ((hash(i, 23) * h + t * sp) % (h + 20)) - 10, r = (1.2 + hash(i, 24) * 2.2) * dpr;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function fog(ctx, w, h, t, dpr) {
+  ctx.save();
+  for (let i = 0; i < 7; i++) {
+    const x = ((hash(i, 31) * w * 1.4 + t * 0.012 * (0.5 + hash(i, 32))) % (w * 1.4)) - w * 0.2, y = h * (0.15 + hash(i, 33) * 0.75), r = (140 + hash(i, 34) * 220) * dpr;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(230,234,238,0.34)'); g.addColorStop(1, 'rgba(230,234,238,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+}
+
+// kind: clear | cloud | rain | storm | fog | snow; month 0..11; t in milliseconds
+function drawWeather(ctx, w, h, kind, month, t, dpr = 1) {
+  const wash = WASH[kind]; if (wash) { ctx.save(); ctx.globalCompositeOperation = wash[1]; ctx.fillStyle = wash[0]; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+  if (kind === 'rain') streaks(ctx, w, h, t, dpr, 210, 24, 0.28, 1.1, 'rgba(200,220,245,0.75)', 1.3);
+  else if (kind === 'storm') {
+    streaks(ctx, w, h, t, dpr, 260, 30, 0.5, 1.7, 'rgba(180,200,230,0.6)', 1.3);
+    const cyc = t % 9000; if (cyc < 140 || (cyc > 260 && cyc < 330)) { ctx.save(); ctx.fillStyle = `rgba(255,255,245,${cyc < 140 ? 0.45 : 0.3})`; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+  } else if (kind === 'fog') fog(ctx, w, h, t, dpr);
+  else if (kind === 'snow') flakes(ctx, w, h, t, dpr, 150);
+  // the season: October and November are warm and golden, deep winter is pale
+  if (month === 9 || month === 10) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(230,140,60,0.10)'; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+  else if (month === 11 || month <= 1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(190,210,240,0.12)'; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+}
+const monthOf = day => new Date(Date.UTC(2026, 9, 13 + day)).getUTCMonth();
+
 // ---- render.js ----
+
+
 
 
 
@@ -6719,7 +6816,7 @@ class Renderer {
     items.sort((a, b) => a.k - b.k);
     const T3 = performance.now(); const byL = {}; for (const it of items) { const a = performance.now(); it.f(); const d = performance.now() - a; const key = (it.L || '?').split(':')[0] + (it.L && it.L.startsWith('bld:') && d > 4 ? ':' + it.L.slice(4) : ''); byL[key] = (byL[key] || 0) + d; } this.byL = byL; const T4 = performance.now();
     this.lighting(ctx, env, dk, h); const T5 = performance.now();
-    this.leaves(ctx, v, now); const T6 = performance.now();
+    this.leaves(ctx, v, now); if (sim.realmKey) { const sk = skyOf(sim); drawWeather(ctx, this.cw, this.ch, sk.kind, monthOf(Math.floor(sim.t / 1440)), now, v.dpr); } const T6 = performance.now();
     this.prof = { ground: T1 - T0, shadows: T2 - T1, build: T3 - T2, draw: T4 - T3, light: T5 - T4, leaves: T6 - T5, items: items.length, glows: env.glows.length, total: T6 - T0 };
     // chips
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
@@ -7569,10 +7666,11 @@ class UI {
     }).join('');
     if (p.crime) h += `<div class="sec">Where you hide the product</div><div class="btns">${body.map(c => `<button class="btn ${I.hide === c.k ? '' : 'dim'}" data-inv="hide:${c.k}">${CONT[c.k].name}</button>`).join('')}</div><p class="hint">Chosen well, a search can miss it. Product that does not fit is in plain sight. A suitcase is searched least, a waistband and pockets most.</p>`;
     if (p.gun) h += `<div class="sec">Where you keep the gun</div><div class="btns">${body.map(c => `<button class="btn ${I.gunAt === c.k ? '' : 'dim'}" data-inv="gunat:${c.k}">${CONT[c.k].name}</button>`).join('')}</div>`;
-    if (isRural(sim) && p.age >= 16) h += `<div class="sec">Country work</div><div class="btns"><button class="btn dim" data-road="rustle">Rustle a calf</button><button class="btn dim" data-road="sell">Sell calves</button><button class="btn dim" data-road="rjoin">Join the ring $100</button></div><p class="hint">${this.rusticLine()}</p>${fairOf(sim).on ? '<div class="btns"><button class="btn dim" data-road="fairgame">Ring toss $20</button><button class="btn dim" data-road="fairfood">Funnel cake $8</button></div>' : ''}<div class="btns">${p.still ? `<button class="btn dim" data-road="brew">Brew a batch $30</button><button class="btn dim" data-road="bottle">Bottle it</button>` : `<button class="btn dim" data-road="still">Buy a still $120</button>`}<button class="btn dim" data-road="sellshine">Sell moonshine</button></div>${this.barnBlock()}<p class="hint">Needs a car with room in the trunk. Best at night. Calves cannot be hidden: sell them in another town, and watch for checkpoints.</p>`;
+    if (isRural(sim) && p.age >= 16) h += `<div class="sec">Country work</div><div class="btns"><button class="btn dim" data-road="rustle">Rustle a calf</button><button class="btn dim" data-road="sell">Sell calves</button><button class="btn dim" data-road="rjoin">Join the ring $100</button></div><div class="sec">Honest country work</div><div class="btns"><button class="btn dim" data-road="farmwork">Farm work</button><button class="btn dim" data-road="atend">Tend your calves</button>${auctionOn(sim) ? '<button class="btn dim" data-road="abuy">Auction: buy a calf $210</button><button class="btn dim" data-road="asell">Auction: sell calves</button>' : ''}${fairOf(sim).on ? '<button class="btn dim" data-road="showcalf">Enter the livestock show $25</button>' : ''}</div><p class="hint">${this.ownLine()}</p><p class="hint">${this.rusticLine()}</p>${fairOf(sim).on ? '<div class="btns"><button class="btn dim" data-road="fairgame">Ring toss $20</button><button class="btn dim" data-road="fairfood">Funnel cake $8</button></div>' : ''}<div class="btns">${p.still ? `<button class="btn dim" data-road="brew">Brew a batch $30</button><button class="btn dim" data-road="bottle">Bottle it</button>` : `<button class="btn dim" data-road="still">Buy a still $120</button>`}<button class="btn dim" data-road="sellshine">Sell moonshine</button></div>${this.barnBlock()}<p class="hint">Needs a car with room in the trunk. Best at night. Calves cannot be hidden: sell them in another town, and watch for checkpoints.</p>`;
     h += `<div class="sec">Shop</div>` + (shop || (here && ['diner', 'cafe', 'bakery'].includes(here.kind)) ? `<div class="btns">${Object.entries(ITEMS).map(([k, it]) => `<button class="btn dim" data-inv="buy:${k}" title="${it.blurb || ''}">${it.name} $${it.price}</button>`).join('')}${Object.entries(CONT).filter(([k, d]) => !d.fixed && !contOf(p, k)).map(([k, d]) => `<button class="btn dim" data-inv="buyc:${k}">${d.name} $${d.price}</button>`).join('')}</div>` : '<p class="hint">Bags, a suitcase, food and tools are sold in the general store and the hardware store.</p>');
     return h;
   }
+  ownLine() { const sim = this.sim, O = sim.player.owned || [], d = Math.floor(sim.t / 1440); return (harvestTime(sim) ? 'Harvest: farm work pays time and a half. ' : '') + (auctionOn(sim) ? 'The cattle auction is on today. ' : 'The cattle auction is on Saturdays. ') + (O.length ? `You are raising ${O.length}: ${O.map(c => (d - c.day >= 6 ? 'grown' : 'day ' + (d - c.day)) + ', care ' + c.care.toFixed(1) + (c.ribbon ? ', ribbon' : '')).join('; ')}.` : 'You are not raising any calves.'); }
   rusticLine() { const sim = this.sim, H = isRural(sim) ? herdOf(sim) : null, k = skyOf(sim); return `${esc(k.name)}. Farms about: ${sim.setting && sim.setting.farms != null ? sim.setting.farms : '?'}${H ? `, ${H.n} of ${H.max} calves in the pastures` : ''}. ${sim.ring ? 'Rustling ring heat ' + Math.round(sim.ring.heat) + '.' : ''}`; }
   // the barn, the big still and the other shiners in the county
   barnBlock() {

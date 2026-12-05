@@ -166,6 +166,10 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 32: Weather you can see, honest country work (built)
+
+See D54. Next candidates: weather indoors (rain on the windows, a leak), snow cover on the ground, a tractor, hired hands for calves, the Saturday market, a rodeo, a critic round, a hand playtest.
+
 ## Slice 31: Weather, the fair, pastures, the ring, country gangs (built)
 
 See D53. Next candidates: weather in the world view (rain and fog drawn), seasons in the town (harvest, snow cover), a cattle auction day, farm work as a job, fair contests and a livestock show, a critic round, a hand playtest.

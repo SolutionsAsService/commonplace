@@ -23,7 +23,8 @@ export function skyOn(key, theme, day, depth = 0) {
   if (cold && (hills || m === 11 || m === 0 || m === 1) && x < (hills ? 0.3 : 0.16)) return 'snow';
   if (x < 0.42) return 'clear'; if (x < 0.62) return 'cloud'; if (x < 0.82) return 'rain'; if (x < 0.9) return 'fog'; return cold && !hills ? 'rain' : 'storm';
 }
-export const skyOf = sim => { const key = sim.realmKey || ('seed' + sim.seed), k = skyOn(key, sim.theme, dayOf(sim.t)); return { kind: k, ...SKIES[k] }; };
+// sim.skyOverride pins the sky (screenshots, tests, mods)
+export const skyOf = sim => { const key = sim.realmKey || ('seed' + sim.seed), k = sim.skyOverride || skyOn(key, sim.theme, dayOf(sim.t)); return { kind: k, ...SKIES[k] }; };
 export const weatherAt = (sim, t) => { const k = skyOn(sim.realmKey || ('seed' + sim.seed), sim.theme, dayOf(t)); return { kind: k, ...SKIES[k] }; };
 
 // the fair: every 28 days for 3 days, on a different date in each town
