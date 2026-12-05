@@ -13,12 +13,14 @@ export const ITEMS = {
   burner: { name: 'Burner phone', bulk: 1, price: 20, dirty: 0.8, blurb: 'Looks bad if found' },
   picks: { name: 'Lockpick set', bulk: 1, price: 15, dirty: 0.9, blurb: 'Burglar tools' },
   crowbar: { name: 'Crowbar', bulk: 3, price: 18, dirty: 0.4, blurb: 'Handy, and suspicious' },
+  cattle: { name: 'Rustled calf', bulk: 8, price: 0, livestock: true, blurb: 'Branded. Not yours.' },
 };
 export const CONT = {
   pockets: { name: 'Pockets', cap: 4, conceal: 0.35, fixed: true },
   waistband: { name: 'Waistband', cap: 2, conceal: 0.55, fixed: true },
   bag: { name: 'Backpack', cap: 10, conceal: 0.5, price: 35 },
   suitcase: { name: 'Suitcase', cap: 24, conceal: 0.7, price: 60, hands: true },
+  trunk: { name: 'Car trunk', cap: 16, conceal: 0.6, fixed: true },
 };
 const SHOPS = new Set(['market', 'hardware', 'gunshop', 'general']);
 const PER_BULK = 10;                                     // units of product in one bulk of space
@@ -28,6 +30,8 @@ const sum = (o, f) => Object.entries(o).reduce((a, [k, n]) => a + n * f(k), 0);
 
 export function ensureInv(p) {
   if (!p.inv) p.inv = { c: [{ k: 'pockets', at: 'body', items: {} }, { k: 'waistband', at: 'body', items: {} }], hide: null, gunAt: null };
+  const has = p.inv.c.find(c => c.k === 'trunk');
+  if (p.car && !has) p.inv.c.push({ k: 'trunk', at: 'body', items: {} }); else if (!p.car && has) { p.inv.c = p.inv.c.filter(c => c.k !== 'trunk'); if (p.inv.hide === 'trunk') p.inv.hide = null; if (p.inv.gunAt === 'trunk') p.inv.gunAt = null; }
   return p.inv;
 }
 export const contOf = (p, k) => (p.inv ? p.inv.c.find(c => c.k === k) : null);
@@ -43,18 +47,18 @@ export function looseProduct(p) { const I = p.inv; if (!I || !I.hide || !p.crime
 
 // when an officer stops you: does the search miss what you carry? only once you have chosen a hiding place
 export function searchMisses(sim) {
-  const p = sim.player, I = p.inv; if (!I || !I.hide || !contOf(p, I.hide)) return false;
+  const p = sim.player, I = p.inv; if (!I) return false; ensureInv(p); if (!I.hide || !contOf(p, I.hide)) return false;
   const c = CONT[I.hide], loose = looseProduct(p) > 0; if (loose) return false;
   return sim.rng.chance(c.conceal);
 }
 // the tools found on you in a search: confiscated and fined
 export function searchTools(sim) {
   const p = sim.player, I = p.inv; if (!I) return null; let n = 0;
-  for (const c of I.c) if (onBody(c)) for (const [k, q] of Object.entries(c.items)) if (ITEMS[k].dirty && sim.rng.chance(ITEMS[k].dirty * (1 - CONT[c.k].conceal * 0.6))) { n += q; delete c.items[k]; }
+  for (const c of I.c) if (onBody(c)) for (const [k, q] of Object.entries(c.items)) if (ITEMS[k].dirty && !ITEMS[k].livestock && sim.rng.chance(ITEMS[k].dirty * (1 - CONT[c.k].conceal * 0.6))) { n += q; delete c.items[k]; }
   if (!n) return null; const fine = Math.min(p.money, 30 * n); p.money -= fine; return `${n} burglar tool${n > 1 ? 's' : ''} found and taken. Fine: $${fine}.`;
 }
 
-const place = (p, id) => { const order = ['pockets', 'waistband', 'bag', 'suitcase']; for (const k of order) { const c = contOf(p, k); if (c && onBody(c) && roomIn(p, k) >= ITEMS[id].bulk) { c.items[id] = (c.items[id] || 0) + 1; return k; } } return null; };
+const place = (p, id) => { const order = ['pockets', 'waistband', 'bag', 'suitcase', 'trunk']; for (const k of order) { const c = contOf(p, k); if (c && onBody(c) && roomIn(p, k) >= ITEMS[id].bulk) { c.items[id] = (c.items[id] || 0) + 1; return k; } } return null; };
 
 export function invAction(sim, what, id) {
   const p = sim.player; if (p.age < 6) return iReply(false, 'Too young to carry much.'); const I = ensureInv(p), parts = String(id == null ? '' : id).split(':');

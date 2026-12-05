@@ -24,6 +24,7 @@ import { spriteSheet, spriteMetrics, optionSheet, facingSheet } from './spritela
 
 import { Realm } from './realm.js';
 import { invAction } from './inventory.js';
+import { roadAction } from './road.js';
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -111,6 +112,7 @@ class Game {
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'travel': return this.travel(cmd.to, cmd.mode);
       case 'inv': return invAction(sim, cmd.what, cmd.id);
+      case 'road': return roadAction(sim, cmd.what);
     }
   }
   travel(to, mode) {

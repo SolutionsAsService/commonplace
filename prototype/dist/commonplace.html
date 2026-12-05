@@ -3656,12 +3656,14 @@ const ITEMS = {
   burner: { name: 'Burner phone', bulk: 1, price: 20, dirty: 0.8, blurb: 'Looks bad if found' },
   picks: { name: 'Lockpick set', bulk: 1, price: 15, dirty: 0.9, blurb: 'Burglar tools' },
   crowbar: { name: 'Crowbar', bulk: 3, price: 18, dirty: 0.4, blurb: 'Handy, and suspicious' },
+  cattle: { name: 'Rustled calf', bulk: 8, price: 0, livestock: true, blurb: 'Branded. Not yours.' },
 };
 const CONT = {
   pockets: { name: 'Pockets', cap: 4, conceal: 0.35, fixed: true },
   waistband: { name: 'Waistband', cap: 2, conceal: 0.55, fixed: true },
   bag: { name: 'Backpack', cap: 10, conceal: 0.5, price: 35 },
   suitcase: { name: 'Suitcase', cap: 24, conceal: 0.7, price: 60, hands: true },
+  trunk: { name: 'Car trunk', cap: 16, conceal: 0.6, fixed: true },
 };
 const SHOPS = new Set(['market', 'hardware', 'gunshop', 'general']);
 const PER_BULK = 10;                                     // units of product in one bulk of space
@@ -3671,6 +3673,8 @@ const sum = (o, f) => Object.entries(o).reduce((a, [k, n]) => a + n * f(k), 0);
 
 function ensureInv(p) {
   if (!p.inv) p.inv = { c: [{ k: 'pockets', at: 'body', items: {} }, { k: 'waistband', at: 'body', items: {} }], hide: null, gunAt: null };
+  const has = p.inv.c.find(c => c.k === 'trunk');
+  if (p.car && !has) p.inv.c.push({ k: 'trunk', at: 'body', items: {} }); else if (!p.car && has) { p.inv.c = p.inv.c.filter(c => c.k !== 'trunk'); if (p.inv.hide === 'trunk') p.inv.hide = null; if (p.inv.gunAt === 'trunk') p.inv.gunAt = null; }
   return p.inv;
 }
 const contOf = (p, k) => (p.inv ? p.inv.c.find(c => c.k === k) : null);
@@ -3686,18 +3690,18 @@ function looseProduct(p) { const I = p.inv; if (!I || !I.hide || !p.crime) retur
 
 // when an officer stops you: does the search miss what you carry? only once you have chosen a hiding place
 function searchMisses(sim) {
-  const p = sim.player, I = p.inv; if (!I || !I.hide || !contOf(p, I.hide)) return false;
+  const p = sim.player, I = p.inv; if (!I) return false; ensureInv(p); if (!I.hide || !contOf(p, I.hide)) return false;
   const c = CONT[I.hide], loose = looseProduct(p) > 0; if (loose) return false;
   return sim.rng.chance(c.conceal);
 }
 // the tools found on you in a search: confiscated and fined
 function searchTools(sim) {
   const p = sim.player, I = p.inv; if (!I) return null; let n = 0;
-  for (const c of I.c) if (onBody(c)) for (const [k, q] of Object.entries(c.items)) if (ITEMS[k].dirty && sim.rng.chance(ITEMS[k].dirty * (1 - CONT[c.k].conceal * 0.6))) { n += q; delete c.items[k]; }
+  for (const c of I.c) if (onBody(c)) for (const [k, q] of Object.entries(c.items)) if (ITEMS[k].dirty && !ITEMS[k].livestock && sim.rng.chance(ITEMS[k].dirty * (1 - CONT[c.k].conceal * 0.6))) { n += q; delete c.items[k]; }
   if (!n) return null; const fine = Math.min(p.money, 30 * n); p.money -= fine; return `${n} burglar tool${n > 1 ? 's' : ''} found and taken. Fine: $${fine}.`;
 }
 
-const place = (p, id) => { const order = ['pockets', 'waistband', 'bag', 'suitcase']; for (const k of order) { const c = contOf(p, k); if (c && onBody(c) && roomIn(p, k) >= ITEMS[id].bulk) { c.items[id] = (c.items[id] || 0) + 1; return k; } } return null; };
+const place = (p, id) => { const order = ['pockets', 'waistband', 'bag', 'suitcase', 'trunk']; for (const k of order) { const c = contOf(p, k); if (c && onBody(c) && roomIn(p, k) >= ITEMS[id].bulk) { c.items[id] = (c.items[id] || 0) + 1; return k; } } return null; };
 
 function invAction(sim, what, id) {
   const p = sim.player; if (p.age < 6) return iReply(false, 'Too young to carry much.'); const I = ensureInv(p), parts = String(id == null ? '' : id).split(':');
@@ -3736,6 +3740,71 @@ function invAction(sim, what, id) {
 function packInv(p) { const I = p.inv; if (!I) return null; return { c: JSON.parse(JSON.stringify(I.c.filter(onBody))), hide: I.hide, gunAt: I.gunAt }; }
 function homeInv(p) { return p.inv ? p.inv.c.filter(c => !onBody(c)) : []; }
 
+// ---- road.js ----
+// The road: what happens between towns, and the country crime that needs one. Journeys can break down, pick up a kind or a
+// dangerous driver, find a roadside stand, or run into a sheriff's checkpoint that really searches what you carry (see inventory.js).
+// Rustling: take calves from a farm at night, carry them in the trunk, and sell them in another town of the county. A calf cannot be
+// hidden: a checkpoint, or an auctioneer who knows the brand, ends it. Nothing here runs outside a county.
+
+
+
+
+
+const CALF_PRICE = 380;
+const rReply = (ok, text, extra) => ({ ok, text, ...extra });
+const copsOf = sim => sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested);
+const calves = p => (p.inv ? p.inv.c.reduce((a, c) => a + (c.items.cattle || 0), 0) : 0);
+const takeCalves = p => { for (const c of p.inv.c) c.items.cattle = 0; for (const c of p.inv.c) if (!c.items.cattle) Reflect.deleteProperty(c.items, 'cattle'); };
+const roadName = p => p.name.split(' ').slice(1).join(' ') || p.name;
+
+// held in the county jail: the same path every arrest in a town takes
+function lockUp(sim, p, title, charge) {
+  const pd = sim.world.bldgs.find(b => b.kind === 'police'); if (!pd) return;
+  p.arrested = sim.t + 2 * DAY; p.in = pd.id; p.path = []; p.st = 'doing'; p.act = 'held'; p.plan = []; p.until = p.arrested; p.driving = false; sim.stats.arrests++;
+  fileCase(sim, { kind: 'criminal', title, charge, def: p.id, ev: 0.95, truth: true, place: pd.id });
+}
+
+// What the road does on a journey. Returns extra minutes, a cost and a line for the arrival note, or a stop that ends the trip.
+function roadEvent(sim, mode, trip) {
+  const p = sim.player, rng = sim.rng, C = p.crime, cow = calves(p) > 0, cw = copWord(sim).toLowerCase(); ensureInv(p);
+  // a checkpoint: more likely if the sheriff has reason to look, and it searches what is on you
+  if (rng.chance(cow ? 0.4 : 0.1)) {
+    if (cow) { takeCalves(p); lockUp(sim, p, `State v. ${roadName(p)} (livestock theft)`, 'theft'); if (C) C.heat = clamp(C.heat + 20, 0, 100); return { stop: true, text: `A ${cw} at a checkpoint looks in your trunk and calls the brand inspector. The calves are not yours. You are held.` }; }
+    if (C && C.stock > 0) { if (searchMisses(sim)) return { minutes: 8, text: `A ${cw} checkpoint waves you through after a look at your things.` }; startChase(sim, 'stop'); return { stop: true, text: `A ${cw} at a checkpoint finds what you are carrying.` }; }
+    const t = searchTools(sim); return { minutes: 12, text: t ? `A ${cw} checkpoint searches you. ${t}` : `A ${cw} checkpoint checks your papers and waves you on.` };
+  }
+  if (mode === 'car' && rng.chance(0.09)) { const cost = Math.min(p.money, 45); return { minutes: 110, cost, text: `The car breaks down on the county road. A farmer tows you for $${cost}.` }; }
+  if (mode === 'hitch') {
+    if (rng.chance(0.12)) { const lose = Math.min(p.money, 50); if (lose > 0 && !(p.gun && p.gun.ammo > 0)) return { cost: lose, text: `The driver pulls over and takes $${lose} off you before you get out.` }; }
+    if (rng.chance(0.15)) { p.needs.hunger = clamp(p.needs.hunger + 25); return { minutes: -15, text: 'A woman in a pickup shares her lunch and drives you most of the way.' }; }
+  }
+  if (rng.chance(0.1) && p.money >= 4) { for (const k of ['pockets', 'waistband', 'bag', 'suitcase', 'trunk']) { const c = contOf(p, k); if (c && roomIn(p, k) >= ITEMS.sandwich.bulk) { c.items.sandwich = (c.items.sandwich || 0) + 1; return { cost: 4, text: 'You stop at a roadside stand and buy a sandwich for $4.' }; } } }
+  return null;
+}
+
+function roadAction(sim, what) {
+  const p = sim.player; if (p.age < 16) return rReply(false, 'You are too young.'); if (p.arrested) return rReply(false, 'Not from a cell.');
+  if (!isRural(sim)) return rReply(false, 'That is country work.');
+  ensureInv(p); const here = bld(sim, p.in), rng = sim.rng;
+  if (what === 'rustle') {
+    if (here) return rReply(false, 'Be out on the farms, not in a building.'); if (!p.car) return rReply(false, 'You need a truck or car to haul them.'); const tr = contOf(p, 'trunk'); if (!tr || roomIn(p, 'trunk') < ITEMS.cattle.bulk) return rReply(false, 'There is no room in the trunk.');
+    if (p.needs.energy < 25) return rReply(false, 'Too tired.'); p.needs.energy = clamp(p.needs.energy - 15);
+    const h = hourOf(sim.t), night = h >= 22 || h < 5, odds = clamp(0.4 + (p.skills.trades || 0) / 250 + (night ? 0.25 : -0.1), 0.15, 0.85);
+    if (!rng.chance(odds)) {
+      if (rng.chance(0.4)) { p.hurt = Math.max(p.hurt || 0, sim.t + 2 * DAY); return rReply(false, `A farmer with a shotgun finds you at the fence (${Math.round(odds * 100)}% chance). You get away hurt.`); }
+      if (copsOf(sim).length && rng.chance(0.4)) startChase(sim, 'stop');
+      return rReply(false, `The dogs start up and you leave empty-handed (${Math.round(odds * 100)}% chance).`);
+    }
+    tr.items.cattle = (tr.items.cattle || 0) + 1; p.rustleTown = sim.townId || sim.seed; return rReply(true, `You load a calf into the trunk (${Math.round(odds * 100)}% chance). Get it out of this county before the sheriff hears.`);
+  }
+  if (what === 'sell') {
+    const n = calves(p); if (!n) return rReply(false, 'You have no calves.'); if (!here || !['mill', 'hardware', 'market'].includes(here.kind)) return rReply(false, 'Sell them at the grain elevator or the feed store.');
+    if ((sim.townId || sim.seed) === p.rustleTown) { takeCalves(p); lockUp(sim, p, `State v. ${roadName(p)} (livestock theft)`, 'theft'); return rReply(false, 'The auctioneer knows these brands. He calls the sheriff.', { arrested: true }); }
+    takeCalves(p); const pay = n * CALF_PRICE; p.money += pay; p.rustleTown = null; log(sim, 'crime', `${p.name} sells ${n} calf${n > 1 ? 'ves' : ''} at the auction.`, [p.id], false); return rReply(true, `The buyer asks no questions. ${n} calf${n > 1 ? 'ves' : ''} for $${pay}.`);
+  }
+  return rReply(false, 'What?');
+}
+
 // ---- realm.js ----
 // The connected world: a county of towns you can travel between. Each town is its own simulation, built the first time you arrive
 // (from a seed derived from the county's SHADW genome) and frozen while you are away; when you come back it catches up, so the
@@ -3752,7 +3821,8 @@ function homeInv(p) { return p.inv ? p.inv.c.filter(c => !onBody(c)) : []; }
 
 
 
-const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday'];
+
+const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday', 'rustleTown'];
 const clone = v => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 const MODES = { walk: 'On foot', hitch: 'Hitch a ride', bus: 'The county bus', car: 'Drive your car' };
 
@@ -3809,18 +3879,20 @@ class Realm {
       return { ok: false, text: `A ${flavorOf(from).cop.toLowerCase()} pulls you over on the county road. The car was hot.`, stopped: true };
     }
     if (C && C.stock > 0 && mode !== 'walk' && rng.chance(0.08 + C.heat / 500)) { startChase(from, 'stop'); return { ok: false, text: `A ${flavorOf(from).cop.toLowerCase()} flags you down at a checkpoint on the way to ${town.name}.`, stopped: true }; }
+    const ev = roadEvent(from, mode, trip); if (ev && ev.stop) return { ok: false, text: ev.text, stopped: true };
+    const T2 = T + ((ev && ev.minutes) || 0); if (ev && ev.cost) p.money = Math.max(0, p.money - ev.cost);
     const hero = packHero(p); hero.needs.energy = clamp(hero.needs.energy - Math.min(40, trip.minutes / 14)); hero.needs.hunger = clamp(hero.needs.hunger - Math.min(40, trip.minutes / 12)); hero.money = p.money;
     this.park(from); from.leftAt = from.t;
     let rec = this.towns.get(town.id), isNew = false; if (!rec) { const sim = this.build(town); rec = { sim }; this.towns.set(town.id, rec); isNew = true; sim.body = sim.player; this.park(sim); }
     const dest = rec.sim; setNextId(dest.nextNpcId);
-    const days = Math.floor((T - dest.t) / DAY); if (days >= 1) { skipTime(dest, days); }
-    if (dest.t < T) dest.t = T; dest.nextNpcId = getNextId();
+    const days = Math.floor((T2 - dest.t) / DAY); if (days >= 1) { skipTime(dest, days); }
+    if (dest.t < T2) dest.t = T2; dest.nextNpcId = getNextId();
     this.bring(dest, hero); setNextId(dest.nextNpcId);
     this.current = town.id; this.visited.add(town.id); dest.nextNpcId = getNextId();
     const home = dest.player.home;
-    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${this.county.town(from.townId).name}. You are put up at ${home.name || home.title || 'a room'}.` });
+    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${this.county.town(from.townId).name}. You are put up at ${home.name || home.title || 'a room'}.${ev && ev.text ? ' On the road: ' + ev.text : ''}` });
     chron(dest, `${dest.player.name} arrives from ${this.county.town(from.townId).name}.`);
-    return { ok: true, text: `You arrive in ${town.name}${isNew ? ' (your first time here)' : ''}${days >= 1 ? `; ${days} day${days > 1 ? 's' : ''} have passed there` : ''}.`, trip, days, isNew, from: from.townId, to: town.id };
+    return { ok: true, road: ev && ev.text, text: `${ev && ev.text ? ev.text + ' ' : ''}You arrive in ${town.name}${isNew ? ' (your first time here)' : ''}${days >= 1 ? `; ${days} day${days > 1 ? 's' : ''} have passed there` : ''}.`, trip, days, isNew, from: from.townId, to: town.id };
   }
 }
 
@@ -6887,8 +6959,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road]'); if (!t) return;
       const d = t.dataset;
+      if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cty) { this.cSel = d.cty; this.renderPanel(); return; }
       if (d.trav) { const [to, mode] = d.trav.split(':'), r = this.g.exec({ k: 'travel', to, mode }); this.toast(r && r.text, 7000); this.cSel = null; this.state.selected = null; this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
@@ -7282,6 +7355,7 @@ class UI {
     }).join('');
     if (p.crime) h += `<div class="sec">Where you hide the product</div><div class="btns">${body.map(c => `<button class="btn ${I.hide === c.k ? '' : 'dim'}" data-inv="hide:${c.k}">${CONT[c.k].name}</button>`).join('')}</div><p class="hint">Chosen well, a search can miss it. Product that does not fit is in plain sight. A suitcase is searched least, a waistband and pockets most.</p>`;
     if (p.gun) h += `<div class="sec">Where you keep the gun</div><div class="btns">${body.map(c => `<button class="btn ${I.gunAt === c.k ? '' : 'dim'}" data-inv="gunat:${c.k}">${CONT[c.k].name}</button>`).join('')}</div>`;
+    if (isRural(sim) && p.age >= 16) h += `<div class="sec">Country work</div><div class="btns"><button class="btn dim" data-road="rustle">Rustle a calf</button><button class="btn dim" data-road="sell">Sell calves</button></div><p class="hint">Needs a car with room in the trunk. Best at night. Calves cannot be hidden: sell them in another town, and watch for checkpoints.</p>`;
     h += `<div class="sec">Shop</div>` + (shop || (here && ['diner', 'cafe', 'bakery'].includes(here.kind)) ? `<div class="btns">${Object.entries(ITEMS).map(([k, it]) => `<button class="btn dim" data-inv="buy:${k}" title="${it.blurb || ''}">${it.name} $${it.price}</button>`).join('')}${Object.entries(CONT).filter(([k, d]) => !d.fixed && !contOf(p, k)).map(([k, d]) => `<button class="btn dim" data-inv="buyc:${k}">${d.name} $${d.price}</button>`).join('')}</div>` : '<p class="hint">Bags, a suitcase, food and tools are sold in the general store and the hardware store.</p>');
     return h;
   }
@@ -7491,6 +7565,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -7578,6 +7653,7 @@ class Game {
       case 'pet': return petAction(sim, cmd.what, cmd.id, cmd.extra);
       case 'travel': return this.travel(cmd.to, cmd.mode);
       case 'inv': return invAction(sim, cmd.what, cmd.id);
+      case 'road': return roadAction(sim, cmd.what);
     }
   }
   travel(to, mode) {

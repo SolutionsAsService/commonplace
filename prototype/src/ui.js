@@ -1,4 +1,4 @@
-import { roleLabel, flavorOf } from './flavor.js';
+import { roleLabel, flavorOf, isRural } from './flavor.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
 import { COUNTY_KEYS, drawCounty } from './county.js';
 import { COUNTY_DATA } from './county_data.js';
@@ -75,8 +75,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road]'); if (!t) return;
       const d = t.dataset;
+      if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cty) { this.cSel = d.cty; this.renderPanel(); return; }
       if (d.trav) { const [to, mode] = d.trav.split(':'), r = this.g.exec({ k: 'travel', to, mode }); this.toast(r && r.text, 7000); this.cSel = null; this.state.selected = null; this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
@@ -470,6 +471,7 @@ export class UI {
     }).join('');
     if (p.crime) h += `<div class="sec">Where you hide the product</div><div class="btns">${body.map(c => `<button class="btn ${I.hide === c.k ? '' : 'dim'}" data-inv="hide:${c.k}">${CONT[c.k].name}</button>`).join('')}</div><p class="hint">Chosen well, a search can miss it. Product that does not fit is in plain sight. A suitcase is searched least, a waistband and pockets most.</p>`;
     if (p.gun) h += `<div class="sec">Where you keep the gun</div><div class="btns">${body.map(c => `<button class="btn ${I.gunAt === c.k ? '' : 'dim'}" data-inv="gunat:${c.k}">${CONT[c.k].name}</button>`).join('')}</div>`;
+    if (isRural(sim) && p.age >= 16) h += `<div class="sec">Country work</div><div class="btns"><button class="btn dim" data-road="rustle">Rustle a calf</button><button class="btn dim" data-road="sell">Sell calves</button></div><p class="hint">Needs a car with room in the trunk. Best at night. Calves cannot be hidden: sell them in another town, and watch for checkpoints.</p>`;
     h += `<div class="sec">Shop</div>` + (shop || (here && ['diner', 'cafe', 'bakery'].includes(here.kind)) ? `<div class="btns">${Object.entries(ITEMS).map(([k, it]) => `<button class="btn dim" data-inv="buy:${k}" title="${it.blurb || ''}">${it.name} $${it.price}</button>`).join('')}${Object.entries(CONT).filter(([k, d]) => !d.fixed && !contOf(p, k)).map(([k, d]) => `<button class="btn dim" data-inv="buyc:${k}">${d.name} $${d.price}</button>`).join('')}</div>` : '<p class="hint">Bags, a suitcase, food and tools are sold in the general store and the hardware store.</p>');
     return h;
   }

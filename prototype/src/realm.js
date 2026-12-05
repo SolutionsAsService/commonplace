@@ -13,8 +13,9 @@ import { fileCase } from './court.js';
 import { engineStop } from './sound.js';
 import { flavorOf } from './flavor.js';
 import { packInv, homeInv, ensureInv } from './inventory.js';
+import { roadEvent } from './road.js';
 
-const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday'];
+const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday', 'rustleTown'];
 const clone = v => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 export const MODES = { walk: 'On foot', hitch: 'Hitch a ride', bus: 'The county bus', car: 'Drive your car' };
 
@@ -71,17 +72,19 @@ export class Realm {
       return { ok: false, text: `A ${flavorOf(from).cop.toLowerCase()} pulls you over on the county road. The car was hot.`, stopped: true };
     }
     if (C && C.stock > 0 && mode !== 'walk' && rng.chance(0.08 + C.heat / 500)) { startChase(from, 'stop'); return { ok: false, text: `A ${flavorOf(from).cop.toLowerCase()} flags you down at a checkpoint on the way to ${town.name}.`, stopped: true }; }
+    const ev = roadEvent(from, mode, trip); if (ev && ev.stop) return { ok: false, text: ev.text, stopped: true };
+    const T2 = T + ((ev && ev.minutes) || 0); if (ev && ev.cost) p.money = Math.max(0, p.money - ev.cost);
     const hero = packHero(p); hero.needs.energy = clamp(hero.needs.energy - Math.min(40, trip.minutes / 14)); hero.needs.hunger = clamp(hero.needs.hunger - Math.min(40, trip.minutes / 12)); hero.money = p.money;
     this.park(from); from.leftAt = from.t;
     let rec = this.towns.get(town.id), isNew = false; if (!rec) { const sim = this.build(town); rec = { sim }; this.towns.set(town.id, rec); isNew = true; sim.body = sim.player; this.park(sim); }
     const dest = rec.sim; setNextId(dest.nextNpcId);
-    const days = Math.floor((T - dest.t) / DAY); if (days >= 1) { skipTime(dest, days); }
-    if (dest.t < T) dest.t = T; dest.nextNpcId = getNextId();
+    const days = Math.floor((T2 - dest.t) / DAY); if (days >= 1) { skipTime(dest, days); }
+    if (dest.t < T2) dest.t = T2; dest.nextNpcId = getNextId();
     this.bring(dest, hero); setNextId(dest.nextNpcId);
     this.current = town.id; this.visited.add(town.id); dest.nextNpcId = getNextId();
     const home = dest.player.home;
-    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${this.county.town(from.townId).name}. You are put up at ${home.name || home.title || 'a room'}.` });
+    dest.alerts.push({ kind: 'arrive', title: 'Arrived', text: `${town.name}, ${Math.round(trip.km)} km and ${trip.minutes < 90 ? trip.minutes + ' minutes' : (trip.minutes / 60).toFixed(1) + ' hours'} from ${this.county.town(from.townId).name}. You are put up at ${home.name || home.title || 'a room'}.${ev && ev.text ? ' On the road: ' + ev.text : ''}` });
     chron(dest, `${dest.player.name} arrives from ${this.county.town(from.townId).name}.`);
-    return { ok: true, text: `You arrive in ${town.name}${isNew ? ' (your first time here)' : ''}${days >= 1 ? `; ${days} day${days > 1 ? 's' : ''} have passed there` : ''}.`, trip, days, isNew, from: from.townId, to: town.id };
+    return { ok: true, road: ev && ev.text, text: `${ev && ev.text ? ev.text + ' ' : ''}You arrive in ${town.name}${isNew ? ' (your first time here)' : ''}${days >= 1 ? `; ${days} day${days > 1 ? 's' : ''} have passed there` : ''}.`, trip, days, isNew, from: from.townId, to: town.id };
   }
 }
