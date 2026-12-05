@@ -40,7 +40,8 @@ export class County {
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const x = t.x + dx, y = t.y + dy; if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue; n++; const c = this.tiles[y][x]; if (c === '~' || c === '-') wat++; else if (c === 'T' || c === '&') tree++; else if (c === '^') cliff++; else if (c === '=' || c === 'H') road++; }
     const w = wat / n, f = tree / n, h = cliff / n, rw = w > 0.2 ? 4 : w > 0.09 ? 3 : 2, tr = Math.round(Math.max(0.5, Math.min(2.2, 0.6 + f * 4)) * 100) / 100;
     const kind = w > 0.2 ? 'lake town' : w > 0.09 ? 'river town' : f > 0.3 ? 'forest town' : h > 0.04 ? 'hill town' : road / n > 0.06 ? 'crossroads town' : 'prairie town';
-    return { rw, tree: tr, kind, water: Math.round(w * 100) / 100, forest: Math.round(f * 100) / 100, hills: Math.round(h * 100) / 100 };
+    const farms = this._clusters.filter(cl => cl.length < 4).filter(cl => Math.hypot(this._hs[cl[0]].x - t.x, this._hs[cl[0]].y - t.y) <= 26).length;
+    return { rw, tree: tr, farms, kind, water: Math.round(w * 100) / 100, forest: Math.round(f * 100) / 100, hills: Math.round(h * 100) / 100 };
   }
   farmsOf() { return this._clusters.filter(cl => cl.length < 4).map(cl => ({ x: this._hs[cl[0]].x, y: this._hs[cl[0]].y })); }
   town(id) { return this.towns.find(t => t.id === id) || null; }

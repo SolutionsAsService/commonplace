@@ -19,6 +19,7 @@ import { hierarchyDaily } from './hierarchy.js';
 export const RANKS = ['', 'Runner', 'Dealer', 'Supplier', 'Boss', 'Kingpin'];
 export const RANK_AT = [0, 0, 600, 3000, 10000, 30000];
 export const DRUG_COST = 18, BASE_PRICE = 40, LAB_COST = [0, 800, 1200, 4000], SMUGGLE_COST = 400, HIRE_COST = 100, LAUNDER_COST = 300;
+import { flavorOf } from './flavor.js';
 const GANGS = [['The Larch Street Boys', '#c8362a'], ['The Riverside Wolves', '#3a78c8']];
 const RIVAL = ['The Brannigan Outfit', 'The Harbour Syndicate', 'The Night Ledger'];
 const npcAlive = (sim, i) => { const n = sim.byId[i]; return n && n.alive !== false ? n : null; };
@@ -26,6 +27,7 @@ export const liveOf = (sim, ids) => ids.map(i => npcAlive(sim, i)).filter(Boolea
 export const streetPrice = (sim, C) => Math.round(sim.under.price * (0.8 + 0.25 * (C ? C.q || 1 : 1)));
 export const shareOf = (sim, C) => { if (!C || !sim.under.turf) return 0; const zs = Object.values(sim.under.turf); return zs.reduce((a, T) => a + (T.inf.player + 1 + C.rank * 1.5) / (T.inf.fam + T.inf.rival + T.inf.player + 1 + C.rank * 1.5 + 5), 0) / Math.max(1, zs.length); };
 
+const gangOf = (sim, g) => (flavorOf(sim).gangs || GANGS)[g];
 export function initUnder(sim) {
   const M = sim.mafia; if (!M) { sim.under = null; return; }
   const rng = sim.rng, taken = new Set(M.ids), ok = n => !n.isPlayer && !n.cast && !taken.has(n.id) && !(n.job && SAFE.has(n.job.role)) && n.home !== sim.player.home;
@@ -34,12 +36,12 @@ export function initUnder(sim) {
   const rboss = take(pool.filter(n => n.age >= 34 && !taken.has(n.id)).sort((a, b) => a.tr.agree - b.tr.agree || a.id - b.id)[0] || pool[0]);
   const rcrew = pool.filter(n => !taken.has(n.id) && n.home !== rboss.home).sort((a, b) => a.tr.consc - b.tr.consc || a.id - b.id).slice(0, 2).map(take);
   rboss.crew = 'rival'; for (const n of rcrew) n.crew = 'rival';
-  const U = sim.under = { rival: { name: rng.pick(RIVAL), boss: rboss.id, ids: [rboss.id, ...rcrew.map(n => n.id)] }, gangs: [], price: BASE_PRICE, users: [], war: 0, sold: { fam: 0, rival: 0, player: 0 }, police: { corrupt: 0, informants: [] }, contract: null };
+  const U = sim.under = { rival: { name: rng.pick(flavorOf(sim).rival || RIVAL), boss: rboss.id, ids: [rboss.id, ...rcrew.map(n => n.id)] }, gangs: [], price: BASE_PRICE, users: [], war: 0, sold: { fam: 0, rival: 0, player: 0 }, police: { corrupt: 0, informants: [] }, contract: null };
   for (let g = 0; g < 2; g++) {
     const kids = sim.npcs.filter(n => !n.isPlayer && !n.cast && !taken.has(n.id) && !(n.job && SAFE.has(n.job.role)) && n.age >= 16 && n.age <= 45 && n.home !== sim.player.home).sort((a, b) => b.tr.impulse - a.tr.impulse || a.id - b.id).slice(0, 4);
     if (kids.length < 2) break; kids.forEach(take);
-    for (const n of kids) { n.gang = g + 1; n.look = { ...n.look, hat: 'bandana', hatCol: GANGS[g][1] }; }
-    U.gangs.push({ name: GANGS[g][0], color: GANGS[g][1], boss: kids[0].id, ids: kids.map(n => n.id) });
+    for (const n of kids) { n.gang = g + 1; n.look = { ...n.look, hat: 'bandana', hatCol: gangOf(sim, g)[1] }; }
+    U.gangs.push({ name: gangOf(sim, g)[0], color: gangOf(sim, g)[1], boss: kids[0].id, ids: kids.map(n => n.id) });
   }
   // the secret: the gang bosses answer to the Family boss, and a few people suspect it
   for (const g of U.gangs) {

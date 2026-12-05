@@ -14,6 +14,7 @@ import { engineStop } from './sound.js';
 import { flavorOf } from './flavor.js';
 import { packInv, homeInv, ensureInv } from './inventory.js';
 import { roadEvent } from './road.js';
+import { skyOf } from './weather.js';
 
 const HERO_KEYS = ['name', 'sex', 'age', 'stage', 'look', 'tr', 'skills', 'level', 'cred', 'xp', 'subs', 'dispatch', 'money', 'fit', 'needs', 'mood', 'ill', 'hurt', 'gun', 'car', 'licence', 'record', 'born', 'bday', 'rustleTown'];
 const clone = v => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
@@ -58,15 +59,17 @@ export class Realm {
     if (hero.crime) { const fresh = freshCrime(hero.crime); const old = s && s.crime; if (old) { fresh.crew = old.crew; fresh.dealers = old.dealers; fresh.stand = old.stand; fresh.sup = old.sup; fresh.ships = old.ships; fresh.stash = old.stash; fresh.loans = old.loans; fresh.den = old.den; fresh.lab = old.lab; } body.crime = fresh; } else body.crime = null;
     if (!sim.npcs.includes(body)) sim.npcs.push(body); sim.byId[body.id] = body; sim.player = body; body.in = null; const f = body.home.front; body.x = body.px = f.x + 0.5; body.y = body.py = f.y + 0.5; body.nextDecide = sim.t; delete sim.body;
   }
+  // what a journey would cost and take today, weather included (no side effects)
+  quote(toId, mode) { const sim = this.sim, t = this.townById(toId); if (!t || t.id === this.current) return null; const other = t.county !== this.county.key; if (other !== (mode === 'coach')) return null; const sky = skyOf(sim), tr = other ? { minutes: 330, cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, null); if (!tr) return null; return { ...tr, minutes: Math.round(tr.minutes * sky.road), sky: sky.kind }; }
   // can you go, and how: the checks that do not move you
   plan(toId, mode) {
     if (toId != null && !String(toId).includes('/')) toId = this.county.key + '/' + toId;
     const sim = this.sim, p = sim.player, t = this.townById(toId); if (!t) return { ok: false, text: 'No such town.' }; if (toId === this.current) return { ok: false, text: 'You are already here.' };
     if (!MODES[mode]) return { ok: false, text: 'How?' }; if (p.arrested) return { ok: false, text: 'Not from a cell.' }; if (sim.encounter) return { ok: false, text: 'Not now.' };
     if (mode === 'car' && !p.car) return { ok: false, text: 'You have no car.' }; if (p.age < 16 && mode === 'car') return { ok: false, text: 'You are too young to drive.' };
-    const rng = new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)), other = t.county !== this.county.key;
+    const rng = new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)), other = t.county !== this.county.key, sky = skyOf(sim);
     if (other && mode !== 'coach') return { ok: false, text: 'Only the long-distance coach crosses the county line.' }; if (!other && mode === 'coach') return { ok: false, text: 'The coach only runs between counties.' };
-    const trip = other ? { minutes: 300 + rng.int(0, 60), cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, rng);
+    const trip = other ? { minutes: 300 + rng.int(0, 60), cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, rng); if (trip) { trip.minutes = Math.round(trip.minutes * sky.road); trip.sky = sky.kind; }
     if (!trip) return { ok: false, text: 'There is no way through.' }; if (p.money < trip.cost) return { ok: false, text: `That costs $${trip.cost}.` };
     return { ok: true, trip, town: t };
   }

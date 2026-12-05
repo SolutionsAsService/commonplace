@@ -3578,7 +3578,8 @@ class County {
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const x = t.x + dx, y = t.y + dy; if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue; n++; const c = this.tiles[y][x]; if (c === '~' || c === '-') wat++; else if (c === 'T' || c === '&') tree++; else if (c === '^') cliff++; else if (c === '=' || c === 'H') road++; }
     const w = wat / n, f = tree / n, h = cliff / n, rw = w > 0.2 ? 4 : w > 0.09 ? 3 : 2, tr = Math.round(Math.max(0.5, Math.min(2.2, 0.6 + f * 4)) * 100) / 100;
     const kind = w > 0.2 ? 'lake town' : w > 0.09 ? 'river town' : f > 0.3 ? 'forest town' : h > 0.04 ? 'hill town' : road / n > 0.06 ? 'crossroads town' : 'prairie town';
-    return { rw, tree: tr, kind, water: Math.round(w * 100) / 100, forest: Math.round(f * 100) / 100, hills: Math.round(h * 100) / 100 };
+    const farms = this._clusters.filter(cl => cl.length < 4).filter(cl => Math.hypot(this._hs[cl[0]].x - t.x, this._hs[cl[0]].y - t.y) <= 26).length;
+    return { rw, tree: tr, farms, kind, water: Math.round(w * 100) / 100, forest: Math.round(f * 100) / 100, hills: Math.round(h * 100) / 100 };
   }
   farmsOf() { return this._clusters.filter(cl => cl.length < 4).map(cl => ({ x: this._hs[cl[0]].x, y: this._hs[cl[0]].y })); }
   town(id) { return this.towns.find(t => t.id === id) || null; }
@@ -3652,6 +3653,44 @@ function applyFlavor(sim) {
   const F = flavorOf(sim); if (!F.rural) return;
   for (const b of sim.world.bldgs) { const t = F.titles[b.kind]; if (t) b.title = t; }
 }
+
+// ---- weather.js ----
+// Weather and the county fair. Weather is a pure function of the county, the day and the season, so every town of a county has the
+// same sky and a replay sees the same days. It slows the road, changes the odds of country work, and shows in the City tab. The fair
+// comes round to each country town every four weeks for three days: crowds, games, food, higher prices and more pickpockets.
+
+
+
+const SKIES = {
+  clear: { name: 'Clear', road: 1, risk: 1, rustle: 0, blurb: 'A dry day on the roads.' },
+  cloud: { name: 'Overcast', road: 1, risk: 1, rustle: 0.03, blurb: 'Grey, but dry.' },
+  rain: { name: 'Rain', road: 1.25, risk: 1.5, rustle: 0.08, blurb: 'Slow, wet roads. The dogs stay in.' },
+  storm: { name: 'Thunderstorm', road: 1.6, risk: 2.2, rustle: -0.05, blurb: 'Washouts and flooded fords. Stay in if you can.' },
+  fog: { name: 'Fog', road: 1.15, risk: 1.3, rustle: 0.12, blurb: 'You cannot see the fence from the road. Nor can they.' },
+  snow: { name: 'Snow', road: 1.5, risk: 1.8, rustle: 0.02, blurb: 'Chains on, and tracks in the snow.' },
+};
+const month = day => new Date(Date.UTC(2026, 9, 13 + day)).getUTCMonth();       // 0 = January; the game starts in mid October
+
+// the sky on a day: a seeded draw for the season, repeated from the day before about half the time so weather comes in spells
+function skyOn(key, theme, day, depth = 0) {
+  const r = new RNG(parseInt(fnv(key + '|' + day), 16)), m = month(day), cold = m >= 10 || m <= 2, hills = theme === 'mountain';
+  if (depth < 6 && day > 0 && r.next() < 0.5) return skyOn(key, theme, day - 1, depth + 1);
+  const x = r.next();
+  if (cold && (hills || m === 11 || m === 0 || m === 1) && x < (hills ? 0.3 : 0.16)) return 'snow';
+  if (x < 0.42) return 'clear'; if (x < 0.62) return 'cloud'; if (x < 0.82) return 'rain'; if (x < 0.9) return 'fog'; return cold && !hills ? 'rain' : 'storm';
+}
+const skyOf = sim => { const key = sim.realmKey || ('seed' + sim.seed), k = skyOn(key, sim.theme, dayOf(sim.t)); return { kind: k, ...SKIES[k] }; };
+const weatherAt = (sim, t) => { const k = skyOn(sim.realmKey || ('seed' + sim.seed), sim.theme, dayOf(t)); return { kind: k, ...SKIES[k] }; };
+
+// the fair: every 28 days for 3 days, on a different date in each town
+const FAIR_EVERY = 28, FAIR_DAYS = 3;
+function fairOf(sim) {
+  if (!isRural(sim)) return { on: false };
+  const off = parseInt(fnv(String(sim.townId || sim.seed)), 16) % FAIR_EVERY, d = dayOf(sim.t), phase = (d + off) % FAIR_EVERY;
+  if (phase < FAIR_DAYS) return { on: true, name: `${sim.townName || 'County'} Fair`, daysLeft: FAIR_DAYS - phase, day: phase };
+  return { on: false, startsIn: FAIR_EVERY - phase };
+}
+const fairCrowd = sim => (fairOf(sim).on && hourOf(sim.t) >= 9 && hourOf(sim.t) < 23 ? 3 : 1);
 
 // ---- inventory.js ----
 // What you carry, and where. Pockets and a waistband are always with you; a backpack and a suitcase are bought, and a suitcase or bag
@@ -3773,6 +3812,7 @@ function homeInv(p) { return p.inv ? p.inv.c.filter(c => !onBody(c)) : []; }
 
 
 
+
 const CALF_PRICE = 380;
 const rReply = (ok, text, extra) => ({ ok, text, ...extra });
 const copsOf = sim => sim.npcs.filter(o => o.job && sim.world.bldgs[o.job.bid].kind === 'police' && !o.arrested);
@@ -3793,14 +3833,16 @@ function roadEvent(sim, mode, trip) {
   // the county line: a long haul crosses an inspection that looks harder and charges a small duty
   const line = trip && trip.km >= 45 && rng.chance(0.35);
   // a checkpoint: more likely if the sheriff has reason to look, and it searches what is on you
-  if (line || rng.chance(cow ? 0.4 : 0.1)) {
+  if (line || rng.chance(cow ? 0.4 + ringHeat(sim) / 200 : 0.1)) {
     if (cow) { takeCalves(p); lockUp(sim, p, `State v. ${roadName(p)} (livestock theft)`, 'theft'); if (C) C.heat = clamp(C.heat + 20, 0, 100); return { stop: true, text: `A ${cw} at a checkpoint looks in your trunk and calls the brand inspector. The calves are not yours. You are held.` }; }
     if (C && C.stock > 0) { if (searchMisses(sim)) return { minutes: 8, text: `A ${cw} checkpoint waves you through after a look at your things.` }; startChase(sim, 'stop'); return { stop: true, text: `A ${cw} at a checkpoint finds what you are carrying.` }; }
     const t = searchTools(sim) || (line ? searchTools(sim) : null), duty = line ? Math.min(p.money, 12) : 0; return { minutes: line ? 25 : 12, cost: duty, text: line ? `At the county line a ${cw} inspects your things${duty ? ` and charges $${duty} duty` : ''}. ${t || 'Nothing found.'}` : t ? `A ${cw} checkpoint searches you. ${t}` : `A ${cw} checkpoint checks your papers and waves you on.` };
   }
-  if (mode === 'car' && rng.chance(0.09)) { const cost = Math.min(p.money, 45); return { minutes: 110, cost, text: `The car breaks down on the county road. A farmer tows you for $${cost}.` }; }
+  const sky = skyOf(sim);
+  if (sky.kind === 'storm' && rng.chance(0.2)) return { minutes: 120, text: 'A ford is flooded and you wait two hours for the water to drop.' };
+  if (mode === 'car' && rng.chance(0.09 * sky.risk)) { const cost = Math.min(p.money, 45); return { minutes: 110, cost, text: `The car breaks down on the county road. A farmer tows you for $${cost}.` }; }
   if (mode === 'hitch') {
-    if (rng.chance(0.12)) { const lose = Math.min(p.money, 50); if (lose > 0 && !(p.gun && p.gun.ammo > 0)) return { cost: lose, text: `The driver pulls over and takes $${lose} off you before you get out.` }; }
+    if (rng.chance(0.12 * (sky.kind === 'fog' ? 1.3 : 1))) { const lose = Math.min(p.money, 50); if (lose > 0 && !(p.gun && p.gun.ammo > 0)) return { cost: lose, text: `The driver pulls over and takes $${lose} off you before you get out.` }; }
     if (rng.chance(0.15)) { p.needs.hunger = clamp(p.needs.hunger + 25); return { minutes: -15, text: 'A woman in a pickup shares her lunch and drives you most of the way.' }; }
   }
   if (rng.chance(0.1) && p.money >= 4) { for (const k of ['pockets', 'waistband', 'bag', 'suitcase', 'trunk']) { const c = contOf(p, k); if (c && roomIn(p, k) >= ITEMS.sandwich.bulk) { c.items.sandwich = (c.items.sandwich || 0) + 1; return { cost: 4, text: 'You stop at a roadside stand and buy a sandwich for $4.' }; } } }
@@ -3814,21 +3856,23 @@ function roadAction(sim, what) {
   if (what === 'rustle') {
     if (here) return rReply(false, 'Be out on the farms, not in a building.'); if (!p.car) return rReply(false, 'You need a truck or car to haul them.'); const tr = contOf(p, 'trunk'); if (!tr || roomIn(p, 'trunk') < ITEMS.cattle.bulk) return rReply(false, 'There is no room in the trunk.');
     if (p.needs.energy < 25) return rReply(false, 'Too tired.'); p.needs.energy = clamp(p.needs.energy - 15);
-    const h = hourOf(sim.t), night = h >= 22 || h < 5, odds = clamp(0.4 + (p.skills.trades || 0) / 250 + (night ? 0.25 : -0.1), 0.15, 0.85);
+    const H = herdOf(sim); if (H.n <= 0) return rReply(false, 'The pastures nearby are bare. Give the farmers time to restock.');
+    const h = hourOf(sim.t), night = h >= 22 || h < 5, odds = clamp(0.4 + (p.skills.trades || 0) / 250 + (night ? 0.25 : -0.1) + skyOf(sim).rustle - ringHeat(sim) / 400, 0.12, 0.88);
     if (!rng.chance(odds)) {
       if (rng.chance(0.4)) { p.hurt = Math.max(p.hurt || 0, sim.t + 2 * DAY); return rReply(false, `A farmer with a shotgun finds you at the fence (${Math.round(odds * 100)}% chance). You get away hurt.`); }
       if (copsOf(sim).length && rng.chance(0.4)) startChase(sim, 'stop');
       return rReply(false, `The dogs start up and you leave empty-handed (${Math.round(odds * 100)}% chance).`);
     }
-    tr.items.cattle = (tr.items.cattle || 0) + 1; p.rustleTown = sim.townId || sim.seed; return rReply(true, `You load a calf into the trunk (${Math.round(odds * 100)}% chance). Get it out of this county before the sheriff hears.`);
+    H.n--; ringBump(sim, 3); tr.items.cattle = (tr.items.cattle || 0) + 1; p.rustleTown = sim.townId || sim.seed; return rReply(true, `You load a calf into the trunk (${Math.round(odds * 100)}% chance). Get it out of this county before the sheriff hears.`);
   }
   if (what === 'still' || what === 'brew' || what === 'bottle' || what === 'drink' || what === 'sellshine') return moonshine(sim, p, what, here, rng);
+  if (['fairgame', 'fairfood', 'rjoin'].includes(what)) return countyFun(sim, p, what, here, rng);
   if (['barn', 'bstill', 'bbrew', 'bbottle'].includes(what)) return barnShine(sim, p, what, here, rng);
   if (['rscout', 'rtruce', 'rsabotage', 'rtip'].includes(what)) return rivalAction(sim, p, what, here, rng);
   if (what === 'sell') {
     const n = calves(p); if (!n) return rReply(false, 'You have no calves.'); if (!here || !['mill', 'hardware', 'market'].includes(here.kind)) return rReply(false, 'Sell them at the grain elevator or the feed store.');
     if ((sim.townId || sim.seed) === p.rustleTown) { takeCalves(p); lockUp(sim, p, `State v. ${roadName(p)} (livestock theft)`, 'theft'); return rReply(false, 'The auctioneer knows these brands. He calls the sheriff.', { arrested: true }); }
-    takeCalves(p); const pay = n * CALF_PRICE; p.money += pay; p.rustleTown = null; log(sim, 'crime', `${p.name} sells ${n} calf${n > 1 ? 'ves' : ''} at the auction.`, [p.id], false); return rReply(true, `The buyer asks no questions. ${n} calf${n > 1 ? 'ves' : ''} for $${pay}.`);
+    takeCalves(p); const pay = Math.round(n * CALF_PRICE * (sim.ring && sim.ring.joined ? 1.2 : 1)); p.money += pay; p.rustleTown = null; log(sim, 'crime', `${p.name} sells ${n} calf${n > 1 ? 'ves' : ''} at the auction.`, [p.id], false); return rReply(true, `The buyer asks no questions. ${n} calf${n > 1 ? 'ves' : ''} for $${pay}.`);
   }
   return rReply(false, 'What?');
 }
@@ -3841,8 +3885,9 @@ function moonshine(sim, p, what, here, rng) {
   if (what === 'brew') { if (!S) return rReply(false, 'You have no still.'); if (!home) return rReply(false, 'Brew at home.'); if (S.batch) return rReply(false, 'A batch is already running.'); if (p.money < MASH_COST) return rReply(false, `The mash costs $${MASH_COST}.`); p.money -= MASH_COST; const q = clamp(0.4 + (p.skills.trades || 0) / 150 + rng.next() * 0.2, 0.3, 1); S.batch = 1; S.ready = sim.t + BREW_DAYS * DAY; S.jars = 4 + Math.round(q * 4); S.q = Math.round(q * 100) / 100; return rReply(true, `A batch is on. Ready in ${BREW_DAYS} days (about ${S.jars} jars).`); }
   if (what === 'bottle') { if (!S || !S.batch) return rReply(false, 'Nothing is brewing.'); if (sim.t < S.ready) return rReply(false, 'It is not ready.'); if (!home) return rReply(false, 'Collect it at home.'); ensureInv(p); let n = 0; while (S.jars > 0 && placeItem(p, 'moonshine')) { S.jars--; n++; } if (!S.jars) S.batch = 0; return rReply(n > 0, n ? `You bottle ${n} jar${n > 1 ? 's' : ''}${S.jars ? `; ${S.jars} more wait for room` : ''}.` : 'You have nowhere to put the jars.'); }
   if (what === 'sellshine') {
-    const jars = p.inv ? p.inv.c.reduce((a, c) => a + (c.items.moonshine || 0), 0) : 0; if (!jars) return rReply(false, 'You have no jars.'); if (!here || !['bar', 'diner', 'hotel'].includes(here.kind)) return rReply(false, 'Sell it at the roadhouse or the diner, quietly.');
-    const q = (S && S.q) || 0.6, pay = Math.round(jars * JAR_PRICE * (0.7 + q * 0.6) * rivalFactor(sim)); for (const c of p.inv.c) c.items.moonshine = 0; for (const c of p.inv.c) if (!c.items.moonshine) Reflect.deleteProperty(c.items, 'moonshine');
+    const jars = p.inv ? p.inv.c.reduce((a, c) => a + (c.items.moonshine || 0), 0) : 0; if (!jars) return rReply(false, 'You have no jars.'); const atFair = fairOf(sim).on && !here; if (!atFair && (!here || !['bar', 'diner', 'hotel'].includes(here.kind))) return rReply(false, 'Sell it at the roadhouse or the diner, quietly.');
+    if (atFair && rng.chance(0.1)) { dropShine(p); const fine = Math.min(p.money, 80); p.money -= fine; if (p.crime) p.crime.heat += 6; return rReply(false, `A deputy walking the fairgrounds spots the jars. They are poured out and the fine is $${fine}.`); }
+    const q = (S && S.q) || 0.6, pay = Math.round(jars * JAR_PRICE * (0.7 + q * 0.6) * rivalFactor(sim) * (fairOf(sim).on && !here ? 1.4 : 1)); for (const c of p.inv.c) c.items.moonshine = 0; for (const c of p.inv.c) if (!c.items.moonshine) Reflect.deleteProperty(c.items, 'moonshine');
     p.money += pay; if (p.crime) p.crime.heat += 2; if (rng.chance(0.08)) { sim.under && (sim.under.tip = (sim.under.tip || 0) + 1); log(sim, 'crime', 'Word gets round about someone selling shine.', [p.id], false); } return rReply(true, `${jars} jar${jars > 1 ? 's' : ''} for $${pay}. No questions.`);
   }
   if (what === 'drink') return rReply(false, 'Not on duty.');
@@ -3850,7 +3895,7 @@ function moonshine(sim, p, what, here, rng) {
 }
 // each morning: a still can be reported or can blow up
 function roadDaily(sim) {
-  thiefDaily(sim); rivalDaily(sim); barnDaily(sim);
+  thiefDaily(sim); rivalDaily(sim); barnDaily(sim); countyDaily(sim);
   const p = sim.player, S = p.still; if (!S || !S.batch || p.arrested || !isRural(sim)) return;
   const rng = sim.rng; if (rng.chance(0.015)) { p.hurt = Math.max(p.hurt || 0, sim.t + 4 * DAY); p.still = null; sim.alerts.push({ kind: 'still', title: 'Boom', text: 'The still blows. You are hurt and the back room is a mess.' }); return; }
   if (rng.chance(0.03 + (copsOf(sim).length ? 0 : -0.03))) { const fine = Math.min(p.money, 250); p.money -= fine; p.still = null; sim.stats.arrests++; sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy follows his nose to your back room. The still is smashed and the fine is $${fine}.` }); }
@@ -3860,7 +3905,7 @@ function roadDaily(sim) {
 const THIEF_CHANCE = { hamlet: 0.01, small: 0.025, large: 0.045, city: 0.07, metropolis: 0.09 };
 function thiefDaily(sim) {
   const p = sim.player; if (!p || p.dummy || p.arrested || p.age < 12 || p.money < 60) return;
-  const base = THIEF_CHANCE[sim.size] || 0.03, odds = base * (hasItem(p, 'moneybelt') ? 0.25 : 1);
+  const base = THIEF_CHANCE[sim.size] || 0.03, odds = base * (hasItem(p, 'moneybelt') ? 0.25 : 1) * (fairOf(sim).on ? 3 : 1);
   if (!sim.rng.chance(odds)) return;
   const lost = Math.min(Math.round(p.money * 0.2), 120); p.money -= lost; sim.alerts.push({ kind: 'thief', title: 'Pickpocketed', text: `In the crowd someone bumps you. Later you find $${lost} gone.` });
 }
@@ -3933,11 +3978,36 @@ function barnDaily(sim) {
   if (rng.chance(copsOf(sim).length ? 0.012 : 0)) { const fine = Math.min(p.money, 300); p.money -= fine; p.bstill = null; p.barn = null; ensureInv(p); sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy finds the barn. The still is smashed, the loft emptied and the fine is $${fine}.` }); }
 }
 
+// ---- the pastures, the rustling ring, the fair ----
+// farms near the town set how many calves graze about; they come back slowly
+function herdOf(sim) { if (!sim.herd) { const f = sim.setting && sim.setting.farms != null ? sim.setting.farms : 2, max = Math.max(2, f * 3); sim.herd = { n: max, max }; } return sim.herd; }
+// other thieves work the county too: the more calves go missing, the harder the sheriff looks
+function ringOf(sim) { if (!sim.ring) sim.ring = { heat: 0, joined: false }; return sim.ring; }
+const ringHeat = sim => (sim.ring ? sim.ring.heat : 0);
+const ringBump = (sim, n) => { const R = ringOf(sim); R.heat = clamp(R.heat + n * (R.joined ? 1.5 : 1), 0, 60); };
+
+function countyFun(sim, p, what, here, rng) {
+  if (what === 'rjoin') { const R = ringOf(sim); if (R.joined) return rReply(false, 'You already ride with them.'); if (p.money < 100) return rReply(false, 'The Rail Spur Boys want $100 to let you in.'); p.money -= 100; R.joined = true; return rReply(true, 'The Rail Spur Boys take your money and your word. They know a buyer who pays 20% over, and the sheriff will look at them harder.'); }
+  const f = fairOf(sim); if (!f.on) return rReply(false, 'The fair is not on.'); if (here) return rReply(false, 'Be out on the fairgrounds.');
+  if (what === 'fairfood') { if (p.money < 8) return rReply(false, 'A funnel cake costs $8.'); p.money -= 8; p.needs.hunger = clamp(p.needs.hunger + 40); p.needs.fun = clamp(p.needs.fun + 10); return rReply(true, 'Funnel cake, sugar to the elbows.'); }
+  if (what === 'fairgame') { if (p.money < 20) return rReply(false, 'The ring toss is $20 a go.'); p.money -= 20; p.needs.fun = clamp(p.needs.fun + 10); const odds = 0.42 + (p.skills.social || 0) / 500; if (rng.chance(odds)) { p.money += 45; return rReply(true, `The ring lands (${Math.round(odds * 100)}% chance). $45 and a stuffed bear.`); } return rReply(false, `The ring bounces off (${Math.round(odds * 100)}% chance). $20 gone.`); }
+  return rReply(false, 'What?');
+}
+
+// each morning: the herds recover, other rustlers come and go, the fair opens
+function countyDaily(sim) {
+  if (!isRural(sim)) return; const H = herdOf(sim), R = sim.ring || ringOf(sim), d = Math.floor(sim.t / DAY);
+  if (d % 4 === 0 && H.n < H.max) H.n++;
+  if (sim.rng.chance(0.3)) R.heat = clamp(R.heat + 4, 0, 60); R.heat = clamp(R.heat - 1.2, 0, 60);
+  const f = fairOf(sim); if (f.on && f.day === 0) { sim.alerts.push({ kind: 'fair', title: 'The fair opens', text: `${f.name} opens on the green for three days: games, food, crowds and good prices. Pickpockets love it too.` }); log(sim, 'fair', `${f.name} opens today.`, [], false); }
+}
+
 // ---- realm.js ----
 // The connected world: a county of towns you can travel between. Each town is its own simulation, built the first time you arrive
 // (from a seed derived from the county's SHADW genome) and frozen while you are away; when you come back it catches up, so the
 // town you left has lived on. You are one person: your money, skills, car, gun and looks travel with you, while the people,
 // the crew, the job and the stash stay in the town they belong to and are waiting if you return.
+
 
 
 
@@ -3993,15 +4063,17 @@ class Realm {
     if (hero.crime) { const fresh = freshCrime(hero.crime); const old = s && s.crime; if (old) { fresh.crew = old.crew; fresh.dealers = old.dealers; fresh.stand = old.stand; fresh.sup = old.sup; fresh.ships = old.ships; fresh.stash = old.stash; fresh.loans = old.loans; fresh.den = old.den; fresh.lab = old.lab; } body.crime = fresh; } else body.crime = null;
     if (!sim.npcs.includes(body)) sim.npcs.push(body); sim.byId[body.id] = body; sim.player = body; body.in = null; const f = body.home.front; body.x = body.px = f.x + 0.5; body.y = body.py = f.y + 0.5; body.nextDecide = sim.t; delete sim.body;
   }
+  // what a journey would cost and take today, weather included (no side effects)
+  quote(toId, mode) { const sim = this.sim, t = this.townById(toId); if (!t || t.id === this.current) return null; const other = t.county !== this.county.key; if (other !== (mode === 'coach')) return null; const sky = skyOf(sim), tr = other ? { minutes: 330, cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, null); if (!tr) return null; return { ...tr, minutes: Math.round(tr.minutes * sky.road), sky: sky.kind }; }
   // can you go, and how: the checks that do not move you
   plan(toId, mode) {
     if (toId != null && !String(toId).includes('/')) toId = this.county.key + '/' + toId;
     const sim = this.sim, p = sim.player, t = this.townById(toId); if (!t) return { ok: false, text: 'No such town.' }; if (toId === this.current) return { ok: false, text: 'You are already here.' };
     if (!MODES[mode]) return { ok: false, text: 'How?' }; if (p.arrested) return { ok: false, text: 'Not from a cell.' }; if (sim.encounter) return { ok: false, text: 'Not now.' };
     if (mode === 'car' && !p.car) return { ok: false, text: 'You have no car.' }; if (p.age < 16 && mode === 'car') return { ok: false, text: 'You are too young to drive.' };
-    const rng = new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)), other = t.county !== this.county.key;
+    const rng = new RNG(sim.seed ^ (this.trips * 2654435761 >>> 0)), other = t.county !== this.county.key, sky = skyOf(sim);
     if (other && mode !== 'coach') return { ok: false, text: 'Only the long-distance coach crosses the county line.' }; if (!other && mode === 'coach') return { ok: false, text: 'The coach only runs between counties.' };
-    const trip = other ? { minutes: 300 + rng.int(0, 60), cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, rng);
+    const trip = other ? { minutes: 300 + rng.int(0, 60), cost: 70, km: 220 } : this.county.trip(this.current, toId, mode, rng); if (trip) { trip.minutes = Math.round(trip.minutes * sky.road); trip.sky = sky.kind; }
     if (!trip) return { ok: false, text: 'There is no way through.' }; if (p.money < trip.cost) return { ok: false, text: `That costs $${trip.cost}.` };
     return { ok: true, trip, town: t };
   }
@@ -4053,6 +4125,7 @@ class Realm {
 const RANKS = ['', 'Runner', 'Dealer', 'Supplier', 'Boss', 'Kingpin'];
 const RANK_AT = [0, 0, 600, 3000, 10000, 30000];
 const DRUG_COST = 18, BASE_PRICE = 40, LAB_COST = [0, 800, 1200, 4000], SMUGGLE_COST = 400, HIRE_COST = 100, LAUNDER_COST = 300;
+
 const GANGS = [['The Larch Street Boys', '#c8362a'], ['The Riverside Wolves', '#3a78c8']];
 const RIVAL = ['The Brannigan Outfit', 'The Harbour Syndicate', 'The Night Ledger'];
 const npcAlive = (sim, i) => { const n = sim.byId[i]; return n && n.alive !== false ? n : null; };
@@ -4060,6 +4133,7 @@ const liveOf = (sim, ids) => ids.map(i => npcAlive(sim, i)).filter(Boolean);
 const streetPrice = (sim, C) => Math.round(sim.under.price * (0.8 + 0.25 * (C ? C.q || 1 : 1)));
 const shareOf = (sim, C) => { if (!C || !sim.under.turf) return 0; const zs = Object.values(sim.under.turf); return zs.reduce((a, T) => a + (T.inf.player + 1 + C.rank * 1.5) / (T.inf.fam + T.inf.rival + T.inf.player + 1 + C.rank * 1.5 + 5), 0) / Math.max(1, zs.length); };
 
+const gangOf = (sim, g) => (flavorOf(sim).gangs || GANGS)[g];
 function initUnder(sim) {
   const M = sim.mafia; if (!M) { sim.under = null; return; }
   const rng = sim.rng, taken = new Set(M.ids), ok = n => !n.isPlayer && !n.cast && !taken.has(n.id) && !(n.job && SAFE.has(n.job.role)) && n.home !== sim.player.home;
@@ -4068,12 +4142,12 @@ function initUnder(sim) {
   const rboss = take(pool.filter(n => n.age >= 34 && !taken.has(n.id)).sort((a, b) => a.tr.agree - b.tr.agree || a.id - b.id)[0] || pool[0]);
   const rcrew = pool.filter(n => !taken.has(n.id) && n.home !== rboss.home).sort((a, b) => a.tr.consc - b.tr.consc || a.id - b.id).slice(0, 2).map(take);
   rboss.crew = 'rival'; for (const n of rcrew) n.crew = 'rival';
-  const U = sim.under = { rival: { name: rng.pick(RIVAL), boss: rboss.id, ids: [rboss.id, ...rcrew.map(n => n.id)] }, gangs: [], price: BASE_PRICE, users: [], war: 0, sold: { fam: 0, rival: 0, player: 0 }, police: { corrupt: 0, informants: [] }, contract: null };
+  const U = sim.under = { rival: { name: rng.pick(flavorOf(sim).rival || RIVAL), boss: rboss.id, ids: [rboss.id, ...rcrew.map(n => n.id)] }, gangs: [], price: BASE_PRICE, users: [], war: 0, sold: { fam: 0, rival: 0, player: 0 }, police: { corrupt: 0, informants: [] }, contract: null };
   for (let g = 0; g < 2; g++) {
     const kids = sim.npcs.filter(n => !n.isPlayer && !n.cast && !taken.has(n.id) && !(n.job && SAFE.has(n.job.role)) && n.age >= 16 && n.age <= 45 && n.home !== sim.player.home).sort((a, b) => b.tr.impulse - a.tr.impulse || a.id - b.id).slice(0, 4);
     if (kids.length < 2) break; kids.forEach(take);
-    for (const n of kids) { n.gang = g + 1; n.look = { ...n.look, hat: 'bandana', hatCol: GANGS[g][1] }; }
-    U.gangs.push({ name: GANGS[g][0], color: GANGS[g][1], boss: kids[0].id, ids: kids.map(n => n.id) });
+    for (const n of kids) { n.gang = g + 1; n.look = { ...n.look, hat: 'bandana', hatCol: gangOf(sim, g)[1] }; }
+    U.gangs.push({ name: gangOf(sim, g)[0], color: gangOf(sim, g)[1], boss: kids[0].id, ids: kids.map(n => n.id) });
   }
   // the secret: the gang bosses answer to the Family boss, and a few people suspect it
   for (const g of U.gangs) {
@@ -7059,6 +7133,8 @@ class WorldFight {
 
 
 
+
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -7493,10 +7569,11 @@ class UI {
     }).join('');
     if (p.crime) h += `<div class="sec">Where you hide the product</div><div class="btns">${body.map(c => `<button class="btn ${I.hide === c.k ? '' : 'dim'}" data-inv="hide:${c.k}">${CONT[c.k].name}</button>`).join('')}</div><p class="hint">Chosen well, a search can miss it. Product that does not fit is in plain sight. A suitcase is searched least, a waistband and pockets most.</p>`;
     if (p.gun) h += `<div class="sec">Where you keep the gun</div><div class="btns">${body.map(c => `<button class="btn ${I.gunAt === c.k ? '' : 'dim'}" data-inv="gunat:${c.k}">${CONT[c.k].name}</button>`).join('')}</div>`;
-    if (isRural(sim) && p.age >= 16) h += `<div class="sec">Country work</div><div class="btns"><button class="btn dim" data-road="rustle">Rustle a calf</button><button class="btn dim" data-road="sell">Sell calves</button></div><div class="btns">${p.still ? `<button class="btn dim" data-road="brew">Brew a batch $30</button><button class="btn dim" data-road="bottle">Bottle it</button>` : `<button class="btn dim" data-road="still">Buy a still $120</button>`}<button class="btn dim" data-road="sellshine">Sell moonshine</button></div>${this.barnBlock()}<p class="hint">Needs a car with room in the trunk. Best at night. Calves cannot be hidden: sell them in another town, and watch for checkpoints.</p>`;
+    if (isRural(sim) && p.age >= 16) h += `<div class="sec">Country work</div><div class="btns"><button class="btn dim" data-road="rustle">Rustle a calf</button><button class="btn dim" data-road="sell">Sell calves</button><button class="btn dim" data-road="rjoin">Join the ring $100</button></div><p class="hint">${this.rusticLine()}</p>${fairOf(sim).on ? '<div class="btns"><button class="btn dim" data-road="fairgame">Ring toss $20</button><button class="btn dim" data-road="fairfood">Funnel cake $8</button></div>' : ''}<div class="btns">${p.still ? `<button class="btn dim" data-road="brew">Brew a batch $30</button><button class="btn dim" data-road="bottle">Bottle it</button>` : `<button class="btn dim" data-road="still">Buy a still $120</button>`}<button class="btn dim" data-road="sellshine">Sell moonshine</button></div>${this.barnBlock()}<p class="hint">Needs a car with room in the trunk. Best at night. Calves cannot be hidden: sell them in another town, and watch for checkpoints.</p>`;
     h += `<div class="sec">Shop</div>` + (shop || (here && ['diner', 'cafe', 'bakery'].includes(here.kind)) ? `<div class="btns">${Object.entries(ITEMS).map(([k, it]) => `<button class="btn dim" data-inv="buy:${k}" title="${it.blurb || ''}">${it.name} $${it.price}</button>`).join('')}${Object.entries(CONT).filter(([k, d]) => !d.fixed && !contOf(p, k)).map(([k, d]) => `<button class="btn dim" data-inv="buyc:${k}">${d.name} $${d.price}</button>`).join('')}</div>` : '<p class="hint">Bags, a suitcase, food and tools are sold in the general store and the hardware store.</p>');
     return h;
   }
+  rusticLine() { const sim = this.sim, H = isRural(sim) ? herdOf(sim) : null, k = skyOf(sim); return `${esc(k.name)}. Farms about: ${sim.setting && sim.setting.farms != null ? sim.setting.farms : '?'}${H ? `, ${H.n} of ${H.max} calves in the pastures` : ''}. ${sim.ring ? 'Rustling ring heat ' + Math.round(sim.ring.heat) + '.' : ''}`; }
   // the barn, the big still and the other shiners in the county
   barnBlock() {
     const sim = this.sim, p = sim.player, B = p.bstill, R = sim.rivals ? sim.rivals.list : [];
@@ -7563,15 +7640,16 @@ class UI {
     if (vacant.length) h += vacant.map(f => `<div class="row" style="cursor:default"><span class="sw" style="background:${f.b.accent}"></span><span><b>${esc(f.b.name || f.b.title || 'House')}</b><small>Empty house</small></span><span class="r">${btn('dim', 'buyhouse:' + f.b.id, `Buy $${housePrice(f.b)}`, p.money < housePrice(f.b))}</span></div>`).join('');
     return h;
   }
+  weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
   countyBlock() {
     const g = this.g, R = g.realm; if (!R) return ''; const c = R.county, here = R.current, sel = this.cSel && this.cSel !== here ? c.town(this.cSel) : null, p = this.sim.player;
-    let h = `<div class="sec">${esc(R.town.name)} · ${esc(c.phrase)}</div><canvas id="cmap" width="420" height="420" style="width:100%;max-width:420px;image-rendering:pixelated;border:2px solid #2a1a21;border-radius:8px;display:block;margin:0 auto" aria-label="Map of ${esc(c.phrase)}"></canvas>`;
+    let h = this.weatherLine() + `<div class="sec">${esc(R.town.name)} · ${esc(c.phrase)}</div><canvas id="cmap" width="420" height="420" style="width:100%;max-width:420px;image-rendering:pixelated;border:2px solid #2a1a21;border-radius:8px;display:block;margin:0 auto" aria-label="Map of ${esc(c.phrase)}"></canvas>`;
     h += `<p class="hint">Terrain from SHADW: genome ${esc(c.genome.hash.slice(0, 12))}. Pale dots are towns you have reached. Roads are brown.</p>`;
     h += c.towns.map(t => { const seen = R.visited.has(t.id), r = t.id === here ? null : c.route(here, t.id); return `<button class="row" data-cty="${t.id}"><span class="sw" style="background:${t.id === here ? '#f6c91c' : seen ? '#fcf3df' : '#e0e0e8'}"></span><span><b>${esc(t.name)}</b><small>${t.size === 'large' ? 'Large town' : t.size === 'small' ? 'Small town' : 'Hamlet'} · ${t.setting ? t.setting.kind : ''}${seen ? '' : ' · not visited'}${r ? ' · ' + r.km + ' km' : ' · you are here'}</small></span></button>`; }).join('');
     const others = COUNTY_KEYS.filter(k => k !== c.key).map(k => R.getCounty(k).hub());
     h += `<div class="sec">Beyond the county line</div>` + others.map(t => { const q = R.plan(t.id, 'coach'); return `<button class="row" data-trav="${t.id}:coach" ${q.ok ? '' : 'disabled'} title="${esc(q.ok ? '' : q.text)}"><span class="sw" style="background:${R.visited.has(t.id) ? '#fcf3df' : '#e0e0e8'}"></span><span><b>${esc(t.name)}</b><small>${esc(COUNTY_DATA[t.county].phrase)} · ${t.setting ? t.setting.kind : ''} · coach, about 5 hours, $70${R.visited.has(t.id) ? '' : ' · not visited'}</small></span></button>`; }).join('') + '<p class="hint">The coach runs to the biggest town of each other county. The county line inspects what you carry.</p>';
-    if (sel) { const pl = m => R.plan(sel.id, m); h += `<div class="sec">To ${esc(sel.name)}</div><div class="btns">` + Object.entries(MODES).filter(([m]) => m !== 'coach').map(([m, lab]) => { const q = pl(m), tr = c.trip(here, sel.id, m); const when = tr ? (tr.minutes < 90 ? tr.minutes + ' min' : (tr.minutes / 60).toFixed(1) + ' h') : ''; return `<button class="btn ${q.ok ? '' : 'dim'}" data-trav="${sel.id}:${m}" ${q.ok ? '' : 'disabled'} title="${esc(q.ok ? '' : q.text)}">${lab} · ${when}${tr && tr.cost ? ' · $' + Math.round(tr.cost) : ''}</button>`; }).join('') + '</div><p class="hint">Your money, skills and car come with you. Your job, crew and stash stay where they are; the town carries on without you.</p>'; }
+    if (sel) { const pl = m => R.plan(sel.id, m); h += `<div class="sec">To ${esc(sel.name)}</div><p class="hint">${esc(skyOf(this.sim).name)} today: ${esc(skyOf(this.sim).blurb)}</p><div class="btns">` + Object.entries(MODES).filter(([m]) => m !== 'coach').map(([m, lab]) => { const q = pl(m), tr = R.quote(sel.id, m); const when = tr ? (tr.minutes < 90 ? tr.minutes + ' min' : (tr.minutes / 60).toFixed(1) + ' h') : ''; return `<button class="btn ${q.ok ? '' : 'dim'}" data-trav="${sel.id}:${m}" ${q.ok ? '' : 'disabled'} title="${esc(q.ok ? '' : q.text)}">${lab} · ${when}${tr && tr.cost ? ' · $' + Math.round(tr.cost) : ''}</button>`; }).join('') + '</div><p class="hint">Your money, skills and car come with you. Your job, crew and stash stay where they are; the town carries on without you.</p>'; }
     return h;
   }
   drawCountyMap() {
