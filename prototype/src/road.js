@@ -58,6 +58,8 @@ export function roadAction(sim, what) {
     tr.items.cattle = (tr.items.cattle || 0) + 1; p.rustleTown = sim.townId || sim.seed; return rReply(true, `You load a calf into the trunk (${Math.round(odds * 100)}% chance). Get it out of this county before the sheriff hears.`);
   }
   if (what === 'still' || what === 'brew' || what === 'bottle' || what === 'drink' || what === 'sellshine') return moonshine(sim, p, what, here, rng);
+  if (['barn', 'bstill', 'bbrew', 'bbottle'].includes(what)) return barnShine(sim, p, what, here, rng);
+  if (['rscout', 'rtruce', 'rsabotage', 'rtip'].includes(what)) return rivalAction(sim, p, what, here, rng);
   if (what === 'sell') {
     const n = calves(p); if (!n) return rReply(false, 'You have no calves.'); if (!here || !['mill', 'hardware', 'market'].includes(here.kind)) return rReply(false, 'Sell them at the grain elevator or the feed store.');
     if ((sim.townId || sim.seed) === p.rustleTown) { takeCalves(p); lockUp(sim, p, `State v. ${roadName(p)} (livestock theft)`, 'theft'); return rReply(false, 'The auctioneer knows these brands. He calls the sheriff.', { arrested: true }); }
@@ -75,7 +77,7 @@ function moonshine(sim, p, what, here, rng) {
   if (what === 'bottle') { if (!S || !S.batch) return rReply(false, 'Nothing is brewing.'); if (sim.t < S.ready) return rReply(false, 'It is not ready.'); if (!home) return rReply(false, 'Collect it at home.'); ensureInv(p); let n = 0; while (S.jars > 0 && placeItem(p, 'moonshine')) { S.jars--; n++; } if (!S.jars) S.batch = 0; return rReply(n > 0, n ? `You bottle ${n} jar${n > 1 ? 's' : ''}${S.jars ? `; ${S.jars} more wait for room` : ''}.` : 'You have nowhere to put the jars.'); }
   if (what === 'sellshine') {
     const jars = p.inv ? p.inv.c.reduce((a, c) => a + (c.items.moonshine || 0), 0) : 0; if (!jars) return rReply(false, 'You have no jars.'); if (!here || !['bar', 'diner', 'hotel'].includes(here.kind)) return rReply(false, 'Sell it at the roadhouse or the diner, quietly.');
-    const q = (S && S.q) || 0.6, pay = Math.round(jars * JAR_PRICE * (0.7 + q * 0.6)); for (const c of p.inv.c) c.items.moonshine = 0; for (const c of p.inv.c) if (!c.items.moonshine) Reflect.deleteProperty(c.items, 'moonshine');
+    const q = (S && S.q) || 0.6, pay = Math.round(jars * JAR_PRICE * (0.7 + q * 0.6) * rivalFactor(sim)); for (const c of p.inv.c) c.items.moonshine = 0; for (const c of p.inv.c) if (!c.items.moonshine) Reflect.deleteProperty(c.items, 'moonshine');
     p.money += pay; if (p.crime) p.crime.heat += 2; if (rng.chance(0.08)) { sim.under && (sim.under.tip = (sim.under.tip || 0) + 1); log(sim, 'crime', 'Word gets round about someone selling shine.', [p.id], false); } return rReply(true, `${jars} jar${jars > 1 ? 's' : ''} for $${pay}. No questions.`);
   }
   if (what === 'drink') return rReply(false, 'Not on duty.');
@@ -83,7 +85,7 @@ function moonshine(sim, p, what, here, rng) {
 }
 // each morning: a still can be reported or can blow up
 export function roadDaily(sim) {
-  thiefDaily(sim);
+  thiefDaily(sim); rivalDaily(sim); barnDaily(sim);
   const p = sim.player, S = p.still; if (!S || !S.batch || p.arrested || !isRural(sim)) return;
   const rng = sim.rng; if (rng.chance(0.015)) { p.hurt = Math.max(p.hurt || 0, sim.t + 4 * DAY); p.still = null; sim.alerts.push({ kind: 'still', title: 'Boom', text: 'The still blows. You are hurt and the back room is a mess.' }); return; }
   if (rng.chance(0.03 + (copsOf(sim).length ? 0 : -0.03))) { const fine = Math.min(p.money, 250); p.money -= fine; p.still = null; sim.stats.arrests++; sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy follows his nose to your back room. The still is smashed and the fine is $${fine}.` }); }
@@ -96,4 +98,72 @@ export function thiefDaily(sim) {
   const base = THIEF_CHANCE[sim.size] || 0.03, odds = base * (hasItem(p, 'moneybelt') ? 0.25 : 1);
   if (!sim.rng.chance(odds)) return;
   const lost = Math.min(Math.round(p.money * 0.2), 120); p.money -= lost; sim.alerts.push({ kind: 'thief', title: 'Pickpocketed', text: `In the crowd someone bumps you. Later you find $${lost} gone.` });
+}
+
+// ---- the other shiners, and the barn ----
+export const BARN_RENT = 200, BARN_STILL = 350, BARN_MASH = 60, TRUCE_COST = 150;
+// one or two rivals in a country town: neighbours with a still of their own, who undercut you until something is done
+export function rivalsOf(sim) {
+  if (!sim.rivals) {
+    const pool = sim.npcs.filter(n => !n.isPlayer && !n.dummy && n.age >= 25 && n.age <= 62 && n.sex === 'm'), n = sim.size === 'hamlet' || sim.size === 'small' ? 1 : 2, list = [];
+    for (let i = 0; i < n && pool.length; i++) { const r = pool.splice(sim.rng.int(0, pool.length - 1), 1)[0]; list.push({ id: r.id, name: r.name, strength: Math.round((0.4 + sim.rng.next() * 0.5) * 100) / 100, until: 0, truce: 0, grudge: 0, known: false }); }
+    sim.rivals = { list };
+  }
+  return sim.rivals;
+}
+const activeRivals = sim => rivalsOf(sim).list.filter(r => r.until <= sim.t && r.truce <= sim.t);
+// what the competition does to your price
+export const rivalFactor = sim => (isRural(sim) ? Math.max(0.6, 1 - 0.15 * activeRivals(sim).reduce((a, r) => a + r.strength, 0)) : 1);
+const outdoors = p => p.in == null;
+const dropShine = p => { if (p.inv) for (const c of p.inv.c) c.items.moonshine = 0; if (p.inv) for (const c of p.inv.c) if (!c.items.moonshine) Reflect.deleteProperty(c.items, 'moonshine'); };
+
+function barnShine(sim, p, what, here, rng) {
+  if (!outdoors(p)) return rReply(false, 'The barn is out in the country: be outdoors.');
+  if (what === 'barn') { if (p.barn) return rReply(false, 'You already rent a barn.'); if (p.money < BARN_RENT) return rReply(false, `A barn costs $${BARN_RENT}.`); p.money -= BARN_RENT; p.barn = { since: sim.t }; ensureInv(p); return rReply(true, 'You rent an old barn off a county road. Its loft is a good place to keep things.'); }
+  if (!p.barn) return rReply(false, 'Rent a barn first.');
+  const S = p.bstill;
+  if (what === 'bstill') { if (S) return rReply(false, 'The barn already has a still.'); if (p.money < BARN_STILL) return rReply(false, `A big still costs $${BARN_STILL}.`); p.money -= BARN_STILL; p.bstill = { batch: 0, ready: 0, jars: 0, q: 0 }; return rReply(true, 'A big copper still in the barn: twice the batch of the one at home.'); }
+  if (!S) return rReply(false, 'The barn has no still.');
+  if (what === 'bbrew') { if (S.batch) return rReply(false, 'A batch is already running.'); if (p.money < BARN_MASH) return rReply(false, `The mash costs $${BARN_MASH}.`); p.money -= BARN_MASH; const q = clamp(0.5 + (p.skills.trades || 0) / 150 + rng.next() * 0.2, 0.3, 1); S.batch = 1; S.ready = sim.t + 3 * DAY; S.q = Math.round(q * 100) / 100; S.jars = 8 + Math.round(q * 6); return rReply(true, `A big batch is on: about ${S.jars} jars in three days.`); }
+  if (what === 'bbottle') {
+    if (!S.batch) return rReply(false, 'Nothing is brewing.'); if (sim.t < S.ready) return rReply(false, 'It is not ready.'); ensureInv(p); const loft = contOf(p, 'loft'); let n = 0;
+    while (S.jars > 0) { if (loft && roomIn(p, 'loft') >= ITEMS.moonshine.bulk) { loft.items.moonshine = (loft.items.moonshine || 0) + 1; } else if (!placeItem(p, 'moonshine')) break; S.jars--; n++; }
+    if (!S.jars) S.batch = 0; return rReply(n > 0, n ? `You bottle ${n} jar${n > 1 ? 's' : ''}${S.jars ? `; ${S.jars} more wait for room` : ''}.` : 'There is no room for the jars.');
+  }
+  return rReply(false, 'What?');
+}
+
+function rivalAction(sim, p, what, here, rng) {
+  const R = rivalsOf(sim), act = activeRivals(sim); if (!R.list.length) return rReply(false, 'Nobody else is making it here.');
+  if (what === 'rscout') { for (const r of R.list) r.known = true; return rReply(true, R.list.map(r => `${r.name} (${Math.round(r.strength * 100)}% of the market${r.until > sim.t ? ', out of business' : r.truce > sim.t ? ', on a truce' : ''})`).join('; ') + '.'); }
+  const known = act.filter(r => r.known); if (!act.length) return rReply(false, 'Every rival is out of business or on a truce.');
+  if (what === 'rtruce') { const cost = TRUCE_COST * act.length; if (p.money < cost) return rReply(false, `A truce with ${act.length} costs $${cost}.`); p.money -= cost; for (const r of act) { r.truce = sim.t + 14 * DAY; r.grudge = 0; } return rReply(true, `You shake on it for $${cost}. Two weeks of peace, and no undercutting.`); }
+  if (!known.length) return rReply(false, 'Scout them first.');
+  const r = known.slice().sort((a, b) => b.strength - a.strength)[0];
+  if (what === 'rtip') { r.until = sim.t + 10 * DAY; const found = rng.chance(0.15); if (found) r.grudge = Math.min(3, r.grudge + 1); return rReply(true, `A deputy raids ${r.name}'s still. ${found ? 'Somebody saw you use the phone box. ' : ''}${r.name} is out of business for ten days.`); }
+  if (what === 'rsabotage') {
+    if (!outdoors(p)) return rReply(false, 'Be outdoors: it is somebody\'s barn.'); if (p.needs.energy < 20) return rReply(false, 'Too tired.'); p.needs.energy = clamp(p.needs.energy - 15);
+    const h = hourOf(sim.t), night = h >= 22 || h < 5, odds = clamp(0.45 + (p.skills.trades || 0) / 250 + (night ? 0.15 : 0) - r.strength * 0.3, 0.1, 0.85);
+    r.grudge = Math.min(3, r.grudge + 1);
+    if (rng.chance(odds)) { r.until = sim.t + 20 * DAY; return rReply(true, `You put a hole in ${r.name}'s still (${Math.round(odds * 100)}% chance). They are out of business for three weeks, and they will not forget it.`); }
+    p.hurt = Math.max(p.hurt || 0, sim.t + 3 * DAY); return rReply(false, `${r.name} catches you at the barn door (${Math.round(odds * 100)}% chance) and you leave hurt.`);
+  }
+  return rReply(false, 'What?');
+}
+
+// a grudge becomes a fire or a phone call to the sheriff
+function rivalDaily(sim) {
+  if (!isRural(sim) || !sim.rivals) return; const p = sim.player; if (!p || p.dummy) return;
+  for (const r of sim.rivals.list) {
+    if (r.grudge > 0 && r.truce <= sim.t && r.until <= sim.t && sim.rng.chance(0.05 * r.grudge)) {
+      if (p.barn) { p.bstill = null; p.barn = null; ensureInv(p); r.grudge = Math.max(0, r.grudge - 1); sim.alerts.push({ kind: 'still', title: 'The barn burns', text: `${r.name} did not forget. Your barn, the still and everything in the loft burn.` }); }
+      else if (p.still) { const fine = Math.min(p.money, 250); p.money -= fine; p.still = null; r.grudge = Math.max(0, r.grudge - 1); sim.alerts.push({ kind: 'still', title: 'Reported', text: `${r.name} sent a deputy to your back room. The still is smashed and the fine is $${fine}.` }); }
+    }
+    r.grudge = Math.max(0, Math.round((r.grudge - 0.03) * 100) / 100);
+  }
+}
+function barnDaily(sim) {
+  const p = sim.player, S = p && p.bstill; if (!S || !S.batch || p.arrested || !isRural(sim)) return; const rng = sim.rng;
+  if (rng.chance(0.015)) { p.hurt = Math.max(p.hurt || 0, sim.t + 4 * DAY); p.bstill = null; sim.alerts.push({ kind: 'still', title: 'Boom', text: 'The big still blows. The loft is scorched and you are hurt.' }); return; }
+  if (rng.chance(copsOf(sim).length ? 0.012 : 0)) { const fine = Math.min(p.money, 300); p.money -= fine; p.bstill = null; p.barn = null; ensureInv(p); sim.alerts.push({ kind: 'still', title: 'Raided', text: `A deputy finds the barn. The still is smashed, the loft emptied and the fine is $${fine}.` }); }
 }

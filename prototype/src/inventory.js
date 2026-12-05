@@ -24,6 +24,7 @@ export const CONT = {
   bag: { name: 'Backpack', cap: 10, conceal: 0.5, price: 35 },
   suitcase: { name: 'Suitcase', cap: 24, conceal: 0.7, price: 60, hands: true },
   trunk: { name: 'Car trunk', cap: 16, conceal: 0.6, fixed: true },
+  loft: { name: 'Barn loft', cap: 30, conceal: 0.85, fixed: true },
 };
 const SHOPS = new Set(['market', 'hardware', 'gunshop', 'general']);
 const PER_BULK = 10;                                     // units of product in one bulk of space
@@ -35,6 +36,8 @@ export function ensureInv(p) {
   if (!p.inv) p.inv = { c: [{ k: 'pockets', at: 'body', items: {} }, { k: 'waistband', at: 'body', items: {} }], hide: null, gunAt: null };
   const has = p.inv.c.find(c => c.k === 'trunk');
   if (p.car && !has) p.inv.c.push({ k: 'trunk', at: 'body', items: {} }); else if (!p.car && has) { p.inv.c = p.inv.c.filter(c => c.k !== 'trunk'); if (p.inv.hide === 'trunk') p.inv.hide = null; if (p.inv.gunAt === 'trunk') p.inv.gunAt = null; }
+  const loft = p.inv.c.find(c => c.k === 'loft');
+  if (p.barn && !loft) p.inv.c.push({ k: 'loft', at: 'barn', items: {} }); else if (!p.barn && loft) p.inv.c = p.inv.c.filter(c => c.k !== 'loft');
   return p.inv;
 }
 export const contOf = (p, k) => (p.inv ? p.inv.c.find(c => c.k === k) : null);
@@ -62,6 +65,7 @@ export function searchTools(sim) {
 }
 
 export const hasItem = (p, id) => !!(p.inv && p.inv.c.some(c => c.items[id]));
+const c_far = (a, b) => (a.at === 'barn' || b.at === 'barn' ? 'The barn is out of town: be outdoors to get to it.' : 'It is not with you.');
 export const placeItem = (p, id) => place(p, id);
 // seconds to get the gun out: ready in the waistband, slow from a suitcase or the trunk
 export const drawDelay = p => { const I = p.inv; if (!p.gun) return 0; const at = I && I.gunAt; return at === 'waistband' ? 0.15 : at === 'pockets' ? 0.5 : at === 'bag' ? 1.3 : at === 'suitcase' ? 2.6 : at === 'trunk' ? 3.2 : 0.5; };
@@ -85,7 +89,7 @@ export function invAction(sim, what, id) {
     if (--c.items[it] <= 0) delete c.items[it]; return iReply(true, msg || (def.use === 'heal' ? 'You patch yourself up.' : `You have the ${def.name.toLowerCase()}.`));
   }
   if (what === 'move') {
-    const [it, from, to] = parts, a = contOf(p, from), b = contOf(p, to); if (!a || !b || !a.items[it]) return iReply(false, 'You cannot do that.'); if (a.at !== 'body' || b.at !== 'body') return iReply(false, 'It is not with you.');
+    const [it, from, to] = parts, a = contOf(p, from), b = contOf(p, to); if (!a || !b || !a.items[it]) return iReply(false, 'You cannot do that.'); const reach = c => c.at === 'body' || (c.at === 'barn' && p.in == null && !!p.barn); if (!reach(a) || !reach(b)) return iReply(false, c_far(a, b));
     if (roomIn(p, to) < ITEMS[it].bulk) return iReply(false, `No room in the ${CONT[to].name.toLowerCase()}.`); if (--a.items[it] <= 0) delete a.items[it]; b.items[it] = (b.items[it] || 0) + 1; return iReply(true, `Moved to the ${CONT[to].name.toLowerCase()}.`);
   }
   if (what === 'drop') { const [it, from] = parts, c = contOf(p, from); if (!c || !c.items[it]) return iReply(false, 'You do not have that.'); if (--c.items[it] <= 0) delete c.items[it]; return iReply(true, 'Thrown away.'); }
