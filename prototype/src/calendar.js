@@ -5,9 +5,15 @@ export const START_UTC = Date.UTC(2026, 9, 13);
 export const dateOfDay = day => { const d = new Date(START_UTC + day * 86400000); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay() }; };
 // the nth given weekday of a month (n = 1..4) or the last one (n = -1)
 const nthDow = (y, m, dow, n) => { if (n > 0) { const first = new Date(Date.UTC(y, m, 1)).getUTCDay(); return 1 + ((dow - first + 7) % 7) + (n - 1) * 7; } const last = new Date(Date.UTC(y, m + 1, 0)); return last.getUTCDate() - ((last.getUTCDay() - dow + 7) % 7); };
+// Easter Sunday (the anonymous Gregorian algorithm)
+export const easterOf = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return [mo - 1, da]; };
 export const HOLIDAYS = [
   { id: 'newyear', name: "New Year's Day", major: true, on: (y, m, d) => m === 0 && d === 1, gift: false, blurb: 'A quiet, bleary morning. Almost everything is shut.' },
   { id: 'valentine', name: "Valentine's Day", major: false, on: (y, m, d) => m === 1 && d === 14, gift: true, blurb: 'Cards, flowers and nervous people.' },
+  { id: 'easter', name: 'Easter Sunday', major: false, on: (y, m, d) => { const [em, ed] = easterOf(y); return m === em && d === ed; }, gift: false, blurb: 'Church bells, painted eggs and a hunt on the green.' },
+  { id: 'mothers', name: "Mother's Day", major: false, on: (y, m, d) => m === 4 && d === nthDow(y, 4, 0, 2), gift: true, blurb: 'Flowers, cards and breakfast in bed.' },
+  { id: 'fathers', name: "Father's Day", major: false, on: (y, m, d) => m === 5 && d === nthDow(y, 5, 0, 3), gift: true, blurb: 'Ties, tools and a barbecue.' },
+  { id: 'graduation', name: 'Graduation Day', major: false, on: (y, m, d) => m === 5 && d === 4, gift: false, blurb: 'Caps in the air on the school lawn; the last day of the school year.' },
   { id: 'memorial', name: 'Memorial Day', major: true, on: (y, m, d) => m === 4 && d === nthDow(y, 4, 1, -1), gift: false, blurb: 'Flags, a parade and a long weekend.' },
   { id: 'july4', name: 'Fourth of July', major: true, on: (y, m, d) => m === 6 && d === 4, gift: false, blurb: 'Barbecues all day and fireworks over the town at night.' },
   { id: 'labor', name: 'Labor Day', major: true, on: (y, m, d) => m === 8 && d === nthDow(y, 8, 1, 1), gift: false, blurb: 'The last long weekend of summer.' },
@@ -25,4 +31,6 @@ export function holidayOnDay(day) {
 export function nextHoliday(day) { for (let i = 1; i < 400; i++) { const h = holidayOnDay(day + i); if (h) return { ...h, inDays: i }; } return null; }
 // these keep serving on a major holiday: food, drink, beds, emergency services and homes
 const OPEN_ALWAYS = new Set(['diner', 'bar', 'hotel', 'police', 'fire', 'house', 'apts', 'light', 'cafe']);
-export const closedOnHoliday = (kind, t) => { const h = holidayOnDay(Math.floor(t / 1440)); return !!(h && h.major && !OPEN_ALWAYS.has(kind)); };
+// school holidays: the long summer break, Christmas and spring break
+export function termBreak(day) { const { m, d } = dateOfDay(day); if ((m === 5 && d >= 5) || m === 6 || (m === 7 && d <= 24)) return { id: 'summer', name: 'summer break' }; if ((m === 11 && d >= 20) || (m === 0 && d <= 3)) return { id: 'winter', name: 'winter break' }; if (m === 2 && d >= 22 && d <= 29) return { id: 'spring', name: 'spring break' }; return null; }
+export const closedOnHoliday = (kind, t) => { const day = Math.floor(t / 1440), h = holidayOnDay(day); if (kind === 'school' && termBreak(day)) return true; return !!(h && h.major && !OPEN_ALWAYS.has(kind)); };

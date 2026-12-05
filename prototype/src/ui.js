@@ -1,6 +1,7 @@
 import { roleLabel, flavorOf, isRural } from './flavor.js';
 import { skyOf, fairOf } from './weather.js';
-import { todayHoliday, upcoming } from './holidays.js';
+import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
+import { termBreak } from './calendar.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
 import { COUNTY_KEYS, drawCounty } from './county.js';
@@ -565,10 +566,12 @@ export class UI {
     if (h) {
       out += `<p class="hint">${esc(h.blurb)}${h.major ? ' The shops, offices and schools are closed.' : ''}</p><div class="btns"><button class="btn" data-cal="celebrate">Celebrate</button>`;
       if (h.id === 'thanksgiving' || h.id === 'xmas') out += '<button class="btn dim" data-cal="dinner">Host dinner $40</button>';
-      if (h.id === 'halloween') out += (p.age >= 4 && p.age <= 13 ? '<button class="btn dim" data-cal="trickortreat">Trick or treat</button>' : '<button class="btn dim" data-cal="candy">Buy sweets $8</button><button class="btn dim" data-cal="handout">Hand out sweets</button>');
+      if (h.id === 'halloween' || h.id === 'easter') out += (p.age >= 4 && p.age <= 13 ? `<button class="btn dim" data-cal="trickortreat">${h.id === 'easter' ? 'Egg hunt' : 'Trick or treat'}</button>` : `<button class="btn dim" data-cal="candy">Buy sweets $8</button><button class="btn dim" data-cal="handout">${h.id === 'easter' ? 'Hide eggs for the children' : 'Hand out sweets'}</button>`);
       out += '</div>';
       if (h.gift) { const rows = Object.keys(p.rel).map(Number).map(id => sim.byId[id]).filter(n => n && n.alive !== false && n !== p).sort((a, b) => (rel(p, b).fam + rel(p, b).aff) - (rel(p, a).fam + rel(p, a).aff)).slice(0, 6); out += '<div class="sec">Give a gift ($25)</div><div class="btns">' + rows.map(n => `<button class="btn dim" data-cal="gift:${n.id}">${esc(first(n.name))}</button>`).join('') + '</div>'; }
     } else if (nx) out += `<div class="kv"><span>Next: ${esc(nx.name)}</span><b>in ${nx.inDays} day${nx.inDays > 1 ? 's' : ''}</b></div>`;
+    const br = termBreak(day); if (br) out += `<div class="kv"><span>School</span><b>${esc(br.name)}</b></div>`;
+    const bd = birthdaysToday(sim); if (bd.length) { out += '<div class="sec">Birthdays today</div>'; out += bd.includes(p) ? '<p class="hint">It is your birthday.</p><div class="btns"><button class="btn dim" data-cal="bparty">Throw a party $60</button></div>' : ''; out += '<div class="btns">' + bd.filter(n => n !== p && rel(p, n, false)).slice(0, 6).map(n => `<button class="btn dim" data-cal="bgift:${n.id}">${esc(first(n.name))} turns ${n.age + 1}: $20</button>`).join('') + '</div>'; }
     return out;
   }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
