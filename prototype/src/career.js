@@ -1,3 +1,4 @@
+import { closedOnHoliday } from './calendar.js';
 import { DAY, hourOf, dowOf, dayOf, clamp, rel, bld, log, first, bname, chron } from './state.js';
 import { JOBS } from './data.js';
 import { shiftFor } from './people.js';
@@ -57,7 +58,7 @@ export function canStartShift(sim) {
   const p = sim.player, j = p.job; if (!j) return 'You have no job.';
   if (p.in !== j.bid) return `Go to ${bname(sim, j.bid)} first.`;
   const k = sim.kinds[sim.world.bldgs[j.bid].kind], h = hourOf(sim.t);
-  if (!k.days.includes(dowOf(sim.t))) return 'They are closed today.';
+  if (!k.days.includes(dowOf(sim.t)) || closedOnHoliday(sim.world.bldgs[j.bid].kind, sim.t)) return 'They are closed today.';
   if (h < j.shift[0] - 0.5 || h >= j.shift[1] - 0.5) return `Your shift is ${fmtH(j.shift[0])} to ${fmtH(j.shift[1])}.`;
   if (j.doneDay === dayOf(sim.t)) return 'You already did today\'s shift.';
   if (p.needs.energy < 15) return 'You are too tired to work.';
@@ -123,7 +124,7 @@ export function dailyJobs(sim) {
   // missed shifts
   const j = p.job;
   if (j && sim.t > j.since + DAY) {
-    const y = dayOf(sim.t) - 1, b = sim.world.bldgs[j.bid], k = sim.kinds[b.kind], dowY = (y + 1) % 7;
-    if (k.days.includes(dowY) && j.doneDay !== y) { j.strikes++; j.perf = clamp(j.perf - 8); log(sim, 'job', `You missed your shift at ${bname(sim, j.bid)}. Strike ${j.strikes} of 3.`, [], true); if (j.strikes >= 3) fire(sim, p); }
+    const y = dayOf(sim.t) - 1, b = sim.world.bldgs[j.bid], k = sim.kinds[b.kind], dowY = dowOf(y * 1440);
+    if (k.days.includes(dowY) && !closedOnHoliday(b.kind, y * 1440 + 720) && j.doneDay !== y) { j.strikes++; j.perf = clamp(j.perf - 8); log(sim, 'job', `You missed your shift at ${bname(sim, j.bid)}. Strike ${j.strikes} of 3.`, [], true); if (j.strikes >= 3) fire(sim, p); }
   }
 }

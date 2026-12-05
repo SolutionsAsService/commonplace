@@ -1,8 +1,9 @@
+import { dateOfDay, closedOnHoliday } from './calendar.js';
 // Shared helpers for the simulation modules (no rendering, no DOM).
 export const DAY = 1440;
 export const hourOf = t => (t % DAY) / 60;
 export const dayOf = t => Math.floor(t / DAY);
-export const dowOf = t => (dayOf(t) + 1) % 7;           // day 0 is Monday 13 Oct; 0 = Sunday
+export const dowOf = t => dateOfDay(dayOf(t)).dow;       // day 0 is Tuesday 13 Oct 2026, as the date on screen says; 0 = Sunday
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 export const NEEDS = ['hunger', 'energy', 'social', 'fun', 'hygiene'];
 
@@ -25,7 +26,7 @@ export function roomOf(sim, n) {
 export function onShift(sim, n, t = sim.t) {
   const j = n.job; if (!j) return false;
   const b = bld(sim, j.bid), k = sim.kinds[b.kind];
-  if (!k.days.includes(dowOf(t))) return false;
+  if (!k.days.includes(dowOf(t)) || closedOnHoliday(b.kind, t)) return false;
   const h = hourOf(t); return h >= j.shift[0] && h < j.shift[1];
 }
 

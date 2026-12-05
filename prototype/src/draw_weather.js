@@ -43,3 +43,26 @@ export function drawWeather(ctx, w, h, kind, month, t, dpr = 1) {
   else if (month === 11 || month <= 1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(190,210,240,0.12)'; ctx.fillRect(0, 0, w, h); ctx.restore(); }
 }
 export const monthOf = day => new Date(Date.UTC(2026, 9, 13 + day)).getUTCMonth();
+
+// ---- holidays: a light touch over the world on the day itself ----
+const tw = (t, i, sp) => 0.5 + 0.5 * Math.sin(t * sp + i * 7.3);
+export function drawHoliday(ctx, w, h, id, t, dpr = 1, dark = 0) {
+  if (id === 'halloween') {
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(150,80,170,${0.12 + dark * 0.14})`; ctx.fillRect(0, 0, w, h); ctx.restore();
+    if (dark > 0.1) { ctx.save(); ctx.fillStyle = 'rgba(20,10,30,0.85)'; for (let i = 0; i < 7; i++) { const x = ((hash(i, 41) * w * 1.3 + t * 0.03 * (0.6 + hash(i, 42))) % (w * 1.3)) - w * 0.15, y = h * (0.1 + hash(i, 43) * 0.5) + Math.sin(t * 0.004 + i) * 14 * dpr, s = (7 + hash(i, 44) * 6) * dpr, f = Math.sin(t * 0.02 + i * 2) * s * 0.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - s, y - s * 0.6 + f, x - s * 1.5, y + s * 0.2); ctx.quadraticCurveTo(x - s * 0.8, y + s * 0.1, x, y + s * 0.5); ctx.quadraticCurveTo(x + s * 0.8, y + s * 0.1, x + s * 1.5, y + s * 0.2); ctx.quadraticCurveTo(x + s, y - s * 0.6 + f, x, y); ctx.fill(); } ctx.restore(); }
+  } else if (id === 'july4' && dark > 0.3) {
+    ctx.save(); const cols = ['#ff5a4a', '#ffd84a', '#5ab4ff', '#ffffff', '#8aff7a'];
+    for (let b = 0; b < 5; b++) { const period = 3200, ph = ((t + b * 700) % period) / period, n = Math.floor((t + b * 700) / period), cx = w * (0.15 + hash(n * 5 + b, 51) * 0.7), cy = h * (0.12 + hash(n * 5 + b, 52) * 0.3), r = ph * 110 * dpr, col = cols[(n + b) % 5]; if (ph > 0.9) continue;
+      ctx.globalAlpha = Math.max(0, 1 - ph * 1.05); ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; ctx.moveTo(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55 + ph * 14 * dpr); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r + ph * 22 * dpr); } ctx.stroke(); }
+    ctx.restore();
+  } else if (id === 'xmas' || id === 'xmaseve') {
+    if (dark > 0.1) { ctx.save(); const cols = ['#ff4a4a', '#ffd84a', '#4aff7a', '#5ab4ff']; for (let i = 0; i < 46; i++) { const x = hash(i, 61) * w, y = h * (0.25 + hash(i, 62) * 0.7); ctx.globalAlpha = (0.35 + 0.65 * tw(t, i, 0.004)) * Math.min(1, dark * 2); ctx.fillStyle = cols[i % 4]; ctx.beginPath(); ctx.arc(x, y, (1.8 + hash(i, 63)) * dpr, 0, 7); ctx.fill(); } ctx.restore(); }
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(220,60,60,0.06)'; ctx.fillRect(0, 0, w, h); ctx.restore();
+  } else if (id === 'valentine') {
+    ctx.save(); ctx.fillStyle = '#ff7aa0'; for (let i = 0; i < 14; i++) { const x = hash(i, 71) * w + Math.sin(t * 0.002 + i) * 18 * dpr, y = h - ((hash(i, 72) * h + t * 0.03 * (0.6 + hash(i, 73))) % (h + 40)) + 20, s = (5 + hash(i, 74) * 5) * dpr; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.moveTo(x, y + s * 0.4); ctx.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.3); ctx.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.4); ctx.fill(); } ctx.restore();
+  } else if (id === 'newyear' || id === 'nye') {
+    if (id === 'newyear' || dark > 0.2) { ctx.save(); const cols = ['#ff5a8a', '#ffd84a', '#5ab4ff', '#8aff7a']; for (let i = 0; i < 70; i++) { const x = hash(i, 81) * w + Math.sin(t * 0.003 + i) * 12 * dpr, y = ((hash(i, 82) * h + t * 0.05 * (0.5 + hash(i, 83))) % (h + 20)) - 10; ctx.fillStyle = cols[i % 4]; ctx.fillRect(x, y, 3 * dpr, 5 * dpr); } ctx.restore(); }
+  } else if (id === 'thanksgiving' || id === 'memorial' || id === 'labor') {
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = id === 'thanksgiving' ? 'rgba(230,150,60,0.08)' : 'rgba(255,255,255,0.04)'; ctx.fillRect(0, 0, w, h); ctx.restore();
+  }
+}

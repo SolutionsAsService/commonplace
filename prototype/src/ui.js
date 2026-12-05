@@ -1,5 +1,6 @@
 import { roleLabel, flavorOf, isRural } from './flavor.js';
 import { skyOf, fairOf } from './weather.js';
+import { todayHoliday, upcoming } from './holidays.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
 import { COUNTY_KEYS, drawCounty } from './county.js';
@@ -77,8 +78,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal]'); if (!t) return;
       const d = t.dataset;
+      if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cty) { this.cSel = d.cty; this.renderPanel(); return; }
@@ -556,6 +558,19 @@ export class UI {
     if (vacant.length) h += vacant.map(f => `<div class="row" style="cursor:default"><span class="sw" style="background:${f.b.accent}"></span><span><b>${esc(f.b.name || f.b.title || 'House')}</b><small>Empty house</small></span><span class="r">${btn('dim', 'buyhouse:' + f.b.id, `Buy $${housePrice(f.b)}`, p.money < housePrice(f.b))}</span></div>`).join('');
     return h;
   }
+  // the calendar: today's date, the holiday if there is one, what you can do, and what comes next
+  holidayBlock() {
+    const sim = this.sim, p = sim.player, day = Math.floor(sim.t / 1440), h = todayHoliday(sim), nx = upcoming(sim);
+    let out = `<div class="sec">${h ? esc(h.name) : 'The calendar'}</div>`;
+    if (h) {
+      out += `<p class="hint">${esc(h.blurb)}${h.major ? ' The shops, offices and schools are closed.' : ''}</p><div class="btns"><button class="btn" data-cal="celebrate">Celebrate</button>`;
+      if (h.id === 'thanksgiving' || h.id === 'xmas') out += '<button class="btn dim" data-cal="dinner">Host dinner $40</button>';
+      if (h.id === 'halloween') out += (p.age >= 4 && p.age <= 13 ? '<button class="btn dim" data-cal="trickortreat">Trick or treat</button>' : '<button class="btn dim" data-cal="candy">Buy sweets $8</button><button class="btn dim" data-cal="handout">Hand out sweets</button>');
+      out += '</div>';
+      if (h.gift) { const rows = Object.keys(p.rel).map(Number).map(id => sim.byId[id]).filter(n => n && n.alive !== false && n !== p).sort((a, b) => (rel(p, b).fam + rel(p, b).aff) - (rel(p, a).fam + rel(p, a).aff)).slice(0, 6); out += '<div class="sec">Give a gift ($25)</div><div class="btns">' + rows.map(n => `<button class="btn dim" data-cal="gift:${n.id}">${esc(first(n.name))}</button>`).join('') + '</div>'; }
+    } else if (nx) out += `<div class="kv"><span>Next: ${esc(nx.name)}</span><b>in ${nx.inDays} day${nx.inDays > 1 ? 's' : ''}</b></div>`;
+    return out;
+  }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
   countyBlock() {
@@ -579,7 +594,7 @@ export class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
-    h = this.countyBlock() + h; h += this.courtBlock();
+    h = this.holidayBlock() + this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';

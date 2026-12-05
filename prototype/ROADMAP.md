@@ -166,6 +166,10 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 34: The calendar and the holidays (built)
+
+See D56. Next candidates: school terms and summer holidays, birthdays and anniversaries as events, local festivals by town, a parade, store sales and seasonal stock, Easter and Mother's Day, a town fireworks budget, a critic round, a hand playtest.
+
 ## Slice 33: A field of your own (built)
 
 See D55. Next candidates: snow cover on the ground, weather indoors, a second field and a barn for hay, selling at county-town markets by price, a farm loan and the bank, hired hands that work the day labour, a critic round, a hand playtest.

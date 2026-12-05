@@ -1,6 +1,8 @@
 import { RNG, fnv } from './rng.js';
 import { applyFlavor } from './flavor.js';
+import { closedOnHoliday } from './calendar.js';
 import { roadDaily } from './road.js';
+import { holidayDaily } from './holidays.js';
 import { genWorld, findPath, walkable } from './world.js';
 import * as D from './data.js';
 import { genPeople } from './people.js';
@@ -78,7 +80,7 @@ export function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { holidayDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -169,7 +171,7 @@ export function isOpen(sim, b, t) {
   const z = sim.biz[b.id]; if (z && z.closed) return false; if (z && z.burnt && t < z.burnt) return false; if (b.fire && !b.fire.out) return false;
   const hr = z && z.hshift ? [k.hours[0] + z.hshift[0], k.hours[1] + z.hshift[1]] : k.hours, h = hourOf(t), dow = dowOf(t);
   if (hr[1] > 24) return (dow !== undefined) && (h >= hr[0] || h < hr[1] - 24);
-  return k.days.includes(dow) && h >= hr[0] && h < hr[1];
+  return k.days.includes(dow) && !closedOnHoliday(b.kind, t) && h >= hr[0] && h < hr[1];
 }
 
 // ---------------- plan execution ----------------
@@ -237,10 +239,10 @@ function decide(sim, n) {
   const cands = [];
   const sleepy = (100 - N.energy) / 100 * 1.4 + ((h >= 22 || h < 5.5) ? 1.1 : 0);
   if (n.age < 18 && h >= 21) cands.push({ u: 4, plan: homeAct(sim, n, 'sleep', Math.max(300, (24 - h + 6.5) * 60 % 600), 'Sleeping') });
-  if (n.age >= 6 && n.age < 18 && wk && h >= 7.2 && h < 15) { const sc = sim.world.bldgs.find(b => b.kind === 'school'); cands.push({ u: 3.2, plan: [{ k: 'goto', bid: sc.id, act: 'school', until: sim.t + Math.round((15 - h) * 60), label: 'At school' }] }); }
+  if (n.age >= 6 && n.age < 18 && wk && !closedOnHoliday('school', sim.t) && h >= 7.2 && h < 15) { const sc = sim.world.bldgs.find(b => b.kind === 'school'); cands.push({ u: 3.2, plan: [{ k: 'goto', bid: sc.id, act: 'school', until: sim.t + Math.round((15 - h) * 60), label: 'At school' }] }); }
   if (n.job) {
     const [s, e] = n.job.shift, b = bld(sim, n.job.bid), k = sim.kinds[b.kind];
-    if (k.days.includes(dow) && h >= s - 0.45 && h < e - 0.3 && !(n.hurt > sim.t)) {
+    if (k.days.includes(dow) && !closedOnHoliday(b.kind, sim.t) && h >= s - 0.45 && h < e - 0.3 && !(n.hurt > sim.t)) {
       const endT = sim.t + Math.round((e - h) * 60);
       cands.push({ u: 3 + (n.tr.consc - 0.5), plan: [{ k: 'goto', bid: b.id, act: 'work', until: endT, label: `At work (${n.job.role})`, force: true }] });
     }

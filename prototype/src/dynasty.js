@@ -1,3 +1,5 @@
+import { closedOnHoliday } from './calendar.js';
+import { holidayDaily } from './holidays.js';
 import { policeTick, release } from './social.js';
 import { prisonDaily } from './prison.js';
 import { makeNpc } from './people.js';
@@ -171,8 +173,8 @@ export function skipTime(sim, days) {
   let day = dayOf(sim.t), done = 0; sim.skipping = true;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
-    bizRoll(sim, true);
-    if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t))) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
+    bizRoll(sim, true); holidayDaily(sim);
+    if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t)) && !closedOnHoliday(sim.world.bldgs[pl.job.bid].kind, sim.t)) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);

@@ -1058,12 +1058,43 @@ const MOD_EXAMPLES = [
   { name: 'Bad Monday', src: `(mod "Bad Monday"\n  (on daily\n    (when (and (= (weekday) 1) (< (town-mood) 70))\n      (news "Monday again. The town drags itself to work.")\n      (each p (where p (people) (> (age p) 17)) (add-need p "energy" -8)))))` },
 ];
 
+// ---- calendar.js ----
+// The calendar: the real weekday and date of every game day (day 0 is Tuesday 13 October 2026), and the holidays that fall on them.
+// Major holidays close the shops, offices and schools; every holiday lifts the town's mood and gives the player things to do
+// (see holidays.js). Pure functions of the day number, so a replay sees the same year.
+const START_UTC = Date.UTC(2026, 9, 13);
+const dateOfDay = day => { const d = new Date(START_UTC + day * 86400000); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay() }; };
+// the nth given weekday of a month (n = 1..4) or the last one (n = -1)
+const nthDow = (y, m, dow, n) => { if (n > 0) { const first = new Date(Date.UTC(y, m, 1)).getUTCDay(); return 1 + ((dow - first + 7) % 7) + (n - 1) * 7; } const last = new Date(Date.UTC(y, m + 1, 0)); return last.getUTCDate() - ((last.getUTCDay() - dow + 7) % 7); };
+const HOLIDAYS = [
+  { id: 'newyear', name: "New Year's Day", major: true, on: (y, m, d) => m === 0 && d === 1, gift: false, blurb: 'A quiet, bleary morning. Almost everything is shut.' },
+  { id: 'valentine', name: "Valentine's Day", major: false, on: (y, m, d) => m === 1 && d === 14, gift: true, blurb: 'Cards, flowers and nervous people.' },
+  { id: 'memorial', name: 'Memorial Day', major: true, on: (y, m, d) => m === 4 && d === nthDow(y, 4, 1, -1), gift: false, blurb: 'Flags, a parade and a long weekend.' },
+  { id: 'july4', name: 'Fourth of July', major: true, on: (y, m, d) => m === 6 && d === 4, gift: false, blurb: 'Barbecues all day and fireworks over the town at night.' },
+  { id: 'labor', name: 'Labor Day', major: true, on: (y, m, d) => m === 8 && d === nthDow(y, 8, 1, 1), gift: false, blurb: 'The last long weekend of summer.' },
+  { id: 'halloween', name: 'Halloween', major: false, on: (y, m, d) => m === 9 && d === 31, gift: false, blurb: 'Costumes, pumpkins and children out after dark for sweets.' },
+  { id: 'thanksgiving', name: 'Thanksgiving', major: true, on: (y, m, d) => m === 10 && d === nthDow(y, 10, 4, 4), gift: true, blurb: 'Families around a table. The shops are shut.' },
+  { id: 'xmaseve', name: 'Christmas Eve', major: false, on: (y, m, d) => m === 11 && d === 24, gift: true, blurb: 'Last-minute shopping, lights and carols.' },
+  { id: 'xmas', name: 'Christmas Day', major: true, on: (y, m, d) => m === 11 && d === 25, gift: true, blurb: 'Presents, family, and the whole town closed.' },
+  { id: 'nye', name: "New Year's Eve", major: false, on: (y, m, d) => m === 11 && d === 31, gift: false, blurb: 'Parties until midnight.' },
+];
+const holidayCache = new Map();
+function holidayOnDay(day) {
+  if (holidayCache.has(day)) return holidayCache.get(day); const { y, m, d } = dateOfDay(day); const h = HOLIDAYS.find(h => h.on(y, m, d)) || null; const r = h ? { ...h, year: y } : null; holidayCache.set(day, r); return r;
+}
+// the next holiday strictly after today
+function nextHoliday(day) { for (let i = 1; i < 400; i++) { const h = holidayOnDay(day + i); if (h) return { ...h, inDays: i }; } return null; }
+// these keep serving on a major holiday: food, drink, beds, emergency services and homes
+const OPEN_ALWAYS = new Set(['diner', 'bar', 'hotel', 'police', 'fire', 'house', 'apts', 'light', 'cafe']);
+const closedOnHoliday = (kind, t) => { const h = holidayOnDay(Math.floor(t / 1440)); return !!(h && h.major && !OPEN_ALWAYS.has(kind)); };
+
 // ---- state.js ----
+
 // Shared helpers for the simulation modules (no rendering, no DOM).
 const DAY = 1440;
 const hourOf = t => (t % DAY) / 60;
 const dayOf = t => Math.floor(t / DAY);
-const dowOf = t => (dayOf(t) + 1) % 7;           // day 0 is Monday 13 Oct; 0 = Sunday
+const dowOf = t => dateOfDay(dayOf(t)).dow;       // day 0 is Tuesday 13 Oct 2026, as the date on screen says; 0 = Sunday
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const NEEDS = ['hunger', 'energy', 'social', 'fun', 'hygiene'];
 
@@ -1086,7 +1117,7 @@ function roomOf(sim, n) {
 function onShift(sim, n, t = sim.t) {
   const j = n.job; if (!j) return false;
   const b = bld(sim, j.bid), k = sim.kinds[b.kind];
-  if (!k.days.includes(dowOf(t))) return false;
+  if (!k.days.includes(dowOf(t)) || closedOnHoliday(b.kind, t)) return false;
   const h = hourOf(t); return h >= j.shift[0] && h < j.shift[1];
 }
 
@@ -1656,6 +1687,7 @@ function dailyNews(sim) {
 
 
 
+
 // Skills, vacancies, applications, shifts, performance, promotion, quitting, and a job market that moves without the player.
 const SKILLS = [['writing', 'Writing'], ['social', 'People'], ['tech', 'Tech'], ['service', 'Service'], ['trades', 'Trades'], ['management', 'Management']];
 const JOB_REQ = { Waiter: ['service', 0], Cook: ['service', 20], Manager: ['management', 40], Clerk: ['service', 10], Cashier: ['service', 10], Barista: ['service', 12], Baker: ['trades', 15], Assistant: ['service', 5], Reporter: ['writing', 40], Teacher: ['management', 30], Nurse: ['service', 35], Officer: ['trades', 30], Worker: ['trades', 8], Foreman: ['management', 45], Bartender: ['social', 25], Analyst: ['tech', 35], Accountant: ['management', 30], Receptionist: ['service', 10], Teller: ['service', 20], 'Loan officer': ['management', 35], Concierge: ['social', 25], Housekeeper: ['service', 0], Keeper: ['service', 5], 'Vet tech': ['service', 30] };
@@ -1711,7 +1743,7 @@ function canStartShift(sim) {
   const p = sim.player, j = p.job; if (!j) return 'You have no job.';
   if (p.in !== j.bid) return `Go to ${bname(sim, j.bid)} first.`;
   const k = sim.kinds[sim.world.bldgs[j.bid].kind], h = hourOf(sim.t);
-  if (!k.days.includes(dowOf(sim.t))) return 'They are closed today.';
+  if (!k.days.includes(dowOf(sim.t)) || closedOnHoliday(sim.world.bldgs[j.bid].kind, sim.t)) return 'They are closed today.';
   if (h < j.shift[0] - 0.5 || h >= j.shift[1] - 0.5) return `Your shift is ${fmtH(j.shift[0])} to ${fmtH(j.shift[1])}.`;
   if (j.doneDay === dayOf(sim.t)) return 'You already did today\'s shift.';
   if (p.needs.energy < 15) return 'You are too tired to work.';
@@ -1777,8 +1809,8 @@ function dailyJobs(sim) {
   // missed shifts
   const j = p.job;
   if (j && sim.t > j.since + DAY) {
-    const y = dayOf(sim.t) - 1, b = sim.world.bldgs[j.bid], k = sim.kinds[b.kind], dowY = (y + 1) % 7;
-    if (k.days.includes(dowY) && j.doneDay !== y) { j.strikes++; j.perf = clamp(j.perf - 8); log(sim, 'job', `You missed your shift at ${bname(sim, j.bid)}. Strike ${j.strikes} of 3.`, [], true); if (j.strikes >= 3) fire(sim, p); }
+    const y = dayOf(sim.t) - 1, b = sim.world.bldgs[j.bid], k = sim.kinds[b.kind], dowY = dowOf(y * 1440);
+    if (k.days.includes(dowY) && !closedOnHoliday(b.kind, y * 1440 + 720) && j.doneDay !== y) { j.strikes++; j.perf = clamp(j.perf - 8); log(sim, 'job', `You missed your shift at ${bname(sim, j.bid)}. Strike ${j.strikes} of 3.`, [], true); if (j.strikes >= 3) fire(sim, p); }
   }
 }
 
@@ -3708,6 +3740,7 @@ const ITEMS = {
   burner: { name: 'Burner phone', bulk: 1, price: 20, dirty: 0.8, blurb: 'Looks bad if found' },
   picks: { name: 'Lockpick set', bulk: 1, price: 15, dirty: 0.9, blurb: 'Burglar tools' },
   crowbar: { name: 'Crowbar', bulk: 3, price: 18, dirty: 0.4, blurb: 'Handy, and suspicious' },
+  candy: { name: 'Sweets', bulk: 1, price: 0, use: 'treat', blurb: 'Halloween sweets' },
   moneybelt: { name: 'Money belt', bulk: 1, price: 25, blurb: 'Pickpockets miss you more often' },
   moonshine: { name: 'Jar of moonshine', bulk: 2, price: 0, dirty: 0.6, blurb: 'Corn liquor, unlicensed' },
   wallet: { name: "Someone's wallet", bulk: 1, price: 0, dirty: 0.7, use: 'cashout', blurb: 'Cards and ID. Cash them out or ditch it.' },
@@ -3783,7 +3816,7 @@ function invAction(sim, what, id) {
   }
   if (what === 'use') {
     const [it, from] = parts, c = contOf(p, from), def = ITEMS[it]; if (!c || !c.items[it]) return iReply(false, 'You do not have that.'); if (!def.use) return iReply(false, `Nothing to do with a ${def.name.toLowerCase()}.`); let msg = '';
-    if (def.use === 'eat') p.needs.hunger = clamp(p.needs.hunger + 35); else if (def.use === 'cashout') { const k = sim.rng.int(20, 70); p.money += k; if (p.crime) p.crime.heat += 4; c.items[it] = 1; msg = `You run the cards for $${k}. The wallet goes in the river.`; } else if (def.use === 'drink') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 6); } else if (def.use === 'heal') { if (!(p.hurt > sim.t) && !(p.ill > sim.t)) return iReply(false, 'You are not hurt.'); p.hurt = 0; p.ill = 0; }
+    if (def.use === 'eat') p.needs.hunger = clamp(p.needs.hunger + 35); else if (def.use === 'treat') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 8); } else if (def.use === 'cashout') { const k = sim.rng.int(20, 70); p.money += k; if (p.crime) p.crime.heat += 4; c.items[it] = 1; msg = `You run the cards for $${k}. The wallet goes in the river.`; } else if (def.use === 'drink') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 6); } else if (def.use === 'heal') { if (!(p.hurt > sim.t) && !(p.ill > sim.t)) return iReply(false, 'You are not hurt.'); p.hurt = 0; p.ill = 0; }
     if (--c.items[it] <= 0) delete c.items[it]; return iReply(true, msg || (def.use === 'heal' ? 'You patch yourself up.' : `You have the ${def.name.toLowerCase()}.`));
   }
   if (what === 'move') {
@@ -3805,6 +3838,71 @@ function invAction(sim, what, id) {
 // what goes with you on a journey: the containers you hold; a container left at home stays in that town
 function packInv(p) { const I = p.inv; if (!I) return null; return { c: JSON.parse(JSON.stringify(I.c.filter(onBody))), hide: I.hide, gunAt: I.gunAt }; }
 function homeInv(p) { return p.inv ? p.inv.c.filter(c => !onBody(c)) : []; }
+
+// ---- holidays.js ----
+// What a holiday does: the town's mood rises, families draw closer, and the player can celebrate, give gifts, hand out and collect
+// Halloween candy, and host a holiday dinner. Each is once per holiday. Shops close on the major ones (calendar.js).
+
+
+
+
+const GIFT_COST = 25, DINNER_COST = 40, CELEBRATE_COST = 10, CANDY_BAG = 8;
+const holReply = (ok, text) => ({ ok, text });
+const holDay = sim => Math.floor(sim.t / DAY);
+const todayHoliday = sim => holidayOnDay(holDay(sim));
+const upcoming = sim => nextHoliday(holDay(sim));
+const holKey = h => h.id + h.year;
+const marks = p => (p.hol || (p.hol = {}));
+const done = (p, h, what, id = '') => { const m = marks(p), k = holKey(h) + ':' + what + id; return !!m[k]; };
+const mark = (p, h, what, id = '') => { marks(p)[holKey(h) + ':' + what + id] = 1; };
+
+const CELEBRATE = {
+  newyear: 'You see the first sunrise of the year from the green with a thermos of coffee.', valentine: 'A card, a dance at the hall, and a lot of people pretending not to look at each other.', memorial: 'You stand for the parade and the wreaths, then eat too much at a barbecue.',
+  july4: 'Burgers, a ball game on the green, and fireworks that make the dog hide.', labor: 'A last picnic of the summer on the riverbank.', halloween: 'You walk the streets among tiny witches and pirates, and carve a pumpkin.',
+  thanksgiving: 'You lean on a neighbour\'s fence and talk until the pies come out.', xmaseve: 'Carols on the green and everyone holding a paper cup of cider.', xmas: 'Presents on the porch, a long walk, an empty street and a warm window in every house.', nye: 'You count down in the square with half the town.',
+};
+
+// each morning: the holiday arrives
+function holidayDaily(sim) {
+  const h = todayHoliday(sim), d = holDay(sim); if (!h) return; if (sim.holidaySeen === d) return; sim.holidaySeen = d;
+  for (const n of sim.npcs) { if (n.alive === false || n.arrested || n.dummy) continue; n.mood = clamp((n.mood ?? 50) + (h.major ? 10 : 7)); }
+  if (h.id === 'thanksgiving' || h.id === 'xmas' || h.id === 'xmaseve') for (const n of sim.npcs) { if (!n.hh) continue; for (const m of n.hh) if (m !== n && m.alive !== false) { const r = rel(n, m); r.aff = clamp(r.aff + 2, -100, 100); } }
+  log(sim, 'holiday', `It is ${h.name}. ${h.blurb}`, [], true);
+  const p = sim.player; if (p && !p.dummy) sim.alerts.push({ kind: 'holiday', title: h.name, text: `${h.blurb}${h.major ? ' The shops and offices are closed.' : ''} Open the City tab for things to do.` });
+}
+
+function holidayAction(sim, what, id) {
+  const p = sim.player, h = todayHoliday(sim); if (!h) return holReply(false, 'There is no holiday today.'); if (p.arrested) return holReply(false, 'Not from a cell.'); if (p.age < 3) return holReply(false, 'Too young.');
+  const hr = hourOf(sim.t);
+  if (what === 'celebrate') {
+    if (done(p, h, 'c')) return holReply(false, `You have celebrated ${h.name} already.`); if (p.in != null) return holReply(false, 'Go out into the town.'); const cost = h.id === 'xmas' || h.id === 'thanksgiving' ? 0 : CELEBRATE_COST; if (p.money < cost) return holReply(false, `That costs $${cost}.`);
+    p.money -= cost; mark(p, h, 'c'); p.needs.fun = clamp(p.needs.fun + 35); p.needs.social = clamp(p.needs.social + 30); p.mood = clamp((p.mood ?? 50) + 10); return holReply(true, CELEBRATE[h.id] + (cost ? ` ($${cost})` : ''));
+  }
+  if (what === 'gift') {
+    if (!h.gift) return holReply(false, `Nobody gives gifts on ${h.name}.`); const n = sim.byId[+id]; if (!n || n.alive === false || n === p) return holReply(false, 'Give it to whom?'); if (done(p, h, 'g', n.id)) return holReply(false, `You have given ${first(n.name)} something already.`); if (p.money < GIFT_COST) return holReply(false, `A gift is $${GIFT_COST}.`);
+    p.money -= GIFT_COST; mark(p, h, 'g', n.id); const r = rel(p, n), r2 = rel(n, p), close = r.state === 'dating' || r.state === 'married', gain = close ? 20 : 14; r2.aff = clamp(r2.aff + gain, -100, 100); r2.trust = clamp(r2.trust + 3); r.aff = clamp(r.aff + 3, -100, 100); n.mood = clamp((n.mood ?? 50) + 6);
+    return holReply(true, `${first(n.name)} opens it and smiles${close ? ' (a good one, from you)' : ''} ($${GIFT_COST}).`);
+  }
+  if (what === 'dinner') {
+    if (h.id !== 'thanksgiving' && h.id !== 'xmas') return holReply(false, 'The big dinner is at Thanksgiving and Christmas.'); if (done(p, h, 'd')) return holReply(false, 'The table has been laid already today.'); if (!p.home || p.in !== p.home.id) return holReply(false, 'Cook at home.'); if (p.money < DINNER_COST) return holReply(false, `The dinner costs $${DINNER_COST}.`);
+    p.money -= DINNER_COST; mark(p, h, 'd'); let n = 0; for (const m of (p.hh || [])) if (m !== p && m.alive !== false) { rel(m, p).aff = clamp(rel(m, p).aff + 8, -100, 100); rel(p, m).aff = clamp(rel(p, m).aff + 4, -100, 100); n++; }
+    p.needs.hunger = clamp(p.needs.hunger + 50); p.needs.fun = clamp(p.needs.fun + 15); return holReply(true, n ? `You host dinner for ${n} at home. Nobody leaves hungry ($${DINNER_COST}).` : `A quiet dinner for one, but a good one ($${DINNER_COST}).`);
+  }
+  if (h.id !== 'halloween') return holReply(false, 'What?');
+  if (what === 'candy') { if (p.money < CANDY_BAG) return holReply(false, `A bag of sweets is $${CANDY_BAG}.`); ensureInv(p); let n = 0; for (let i = 0; i < 4; i++) if (placeItem(p, 'candy')) n++; if (!n) return holReply(false, 'You have nowhere to put it.'); p.money -= CANDY_BAG; return holReply(true, `A bag of ${n} sweets for $${CANDY_BAG}.`); }
+  if (what === 'trickortreat') {
+    if (p.age < 4 || p.age > 13) return holReply(false, 'Trick or treating is for children.'); if (hr < 17 || hr >= 21) return holReply(false, 'Go out after five in the evening.'); if (p.in != null) return holReply(false, 'Be out on the streets.'); if (done(p, h, 't')) return holReply(false, 'You have a full bag already.');
+    ensureInv(p); let n = 0; for (let i = 0; i < 5; i++) if (placeItem(p, 'candy')) n++; mark(p, h, 't'); p.needs.fun = clamp(p.needs.fun + 25); return holReply(true, `Door to door in a paper costume: ${n} sweets in the bag.`);
+  }
+  if (what === 'handout') {
+    if (p.age < 14) return holReply(false, 'That is for the grown-ups.'); if (hr < 17 || hr >= 21) return holReply(false, 'The children are out between five and nine.');
+    const held = (p.inv ? p.inv.c.reduce((a, c) => a + (c.items.candy || 0), 0) : 0); if (!held) return holReply(false, 'You have no sweets: buy a bag.');
+    const kids = sim.npcs.filter(n => n.age >= 4 && n.age <= 13 && n.alive !== false && !n.arrested).slice(0, held); if (!kids.length) return holReply(false, 'No children about.');
+    let left = kids.length; for (const c of p.inv.c) { while (left > 0 && (c.items.candy || 0) > 0) { c.items.candy--; left--; } if (!c.items.candy) Reflect.deleteProperty(c.items, 'candy'); }
+    for (const k of kids) { const r = rel(k, p); r.aff = clamp(r.aff + 5, -100, 100); k.mood = clamp((k.mood ?? 50) + 8); } p.needs.social = clamp(p.needs.social + 10); return holReply(true, `${kids.length} children come to the door in costume. You are the house with good sweets.`);
+  }
+  return holReply(false, 'What?');
+}
 
 // ---- road.js ----
 // The road: what happens between towns, and the country crime that needs one. Journeys can break down, pick up a kind or a
@@ -4611,6 +4709,8 @@ function crimesDaily(sim, C) {
 
 
 
+
+
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
 // (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
 const SKIP_CHOICES = [[7, 'A week'], [30, 'A month'], [365, 'A year'], [1825, 'Five years']];
@@ -4768,8 +4868,8 @@ function skipTime(sim, days) {
   let day = dayOf(sim.t), done = 0; sim.skipping = true;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
-    bizRoll(sim, true);
-    if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t))) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
+    bizRoll(sim, true); holidayDaily(sim);
+    if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t)) && !closedOnHoliday(sim.world.bldgs[pl.job.bid].kind, sim.t)) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
     pl.money = Math.max(-1000, pl.money);
@@ -5031,6 +5131,8 @@ function historyAction(sim, what) {
 
 
 
+
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -5084,7 +5186,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { holidayDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -5175,7 +5277,7 @@ function isOpen(sim, b, t) {
   const z = sim.biz[b.id]; if (z && z.closed) return false; if (z && z.burnt && t < z.burnt) return false; if (b.fire && !b.fire.out) return false;
   const hr = z && z.hshift ? [k.hours[0] + z.hshift[0], k.hours[1] + z.hshift[1]] : k.hours, h = hourOf(t), dow = dowOf(t);
   if (hr[1] > 24) return (dow !== undefined) && (h >= hr[0] || h < hr[1] - 24);
-  return k.days.includes(dow) && h >= hr[0] && h < hr[1];
+  return k.days.includes(dow) && !closedOnHoliday(b.kind, t) && h >= hr[0] && h < hr[1];
 }
 
 // ---------------- plan execution ----------------
@@ -5243,10 +5345,10 @@ function decide(sim, n) {
   const cands = [];
   const sleepy = (100 - N.energy) / 100 * 1.4 + ((h >= 22 || h < 5.5) ? 1.1 : 0);
   if (n.age < 18 && h >= 21) cands.push({ u: 4, plan: homeAct(sim, n, 'sleep', Math.max(300, (24 - h + 6.5) * 60 % 600), 'Sleeping') });
-  if (n.age >= 6 && n.age < 18 && wk && h >= 7.2 && h < 15) { const sc = sim.world.bldgs.find(b => b.kind === 'school'); cands.push({ u: 3.2, plan: [{ k: 'goto', bid: sc.id, act: 'school', until: sim.t + Math.round((15 - h) * 60), label: 'At school' }] }); }
+  if (n.age >= 6 && n.age < 18 && wk && !closedOnHoliday('school', sim.t) && h >= 7.2 && h < 15) { const sc = sim.world.bldgs.find(b => b.kind === 'school'); cands.push({ u: 3.2, plan: [{ k: 'goto', bid: sc.id, act: 'school', until: sim.t + Math.round((15 - h) * 60), label: 'At school' }] }); }
   if (n.job) {
     const [s, e] = n.job.shift, b = bld(sim, n.job.bid), k = sim.kinds[b.kind];
-    if (k.days.includes(dow) && h >= s - 0.45 && h < e - 0.3 && !(n.hurt > sim.t)) {
+    if (k.days.includes(dow) && !closedOnHoliday(b.kind, sim.t) && h >= s - 0.45 && h < e - 0.3 && !(n.hurt > sim.t)) {
       const endT = sim.t + Math.round((e - h) * 60);
       cands.push({ u: 3 + (n.tr.consc - 0.5), plan: [{ k: 'goto', bid: b.id, act: 'work', until: endT, label: `At work (${n.job.role})`, force: true }] });
     }
@@ -6774,7 +6876,31 @@ function drawWeather(ctx, w, h, kind, month, t, dpr = 1) {
 }
 const monthOf = day => new Date(Date.UTC(2026, 9, 13 + day)).getUTCMonth();
 
+// ---- holidays: a light touch over the world on the day itself ----
+const tw = (t, i, sp) => 0.5 + 0.5 * Math.sin(t * sp + i * 7.3);
+function drawHoliday(ctx, w, h, id, t, dpr = 1, dark = 0) {
+  if (id === 'halloween') {
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(150,80,170,${0.12 + dark * 0.14})`; ctx.fillRect(0, 0, w, h); ctx.restore();
+    if (dark > 0.1) { ctx.save(); ctx.fillStyle = 'rgba(20,10,30,0.85)'; for (let i = 0; i < 7; i++) { const x = ((hash(i, 41) * w * 1.3 + t * 0.03 * (0.6 + hash(i, 42))) % (w * 1.3)) - w * 0.15, y = h * (0.1 + hash(i, 43) * 0.5) + Math.sin(t * 0.004 + i) * 14 * dpr, s = (7 + hash(i, 44) * 6) * dpr, f = Math.sin(t * 0.02 + i * 2) * s * 0.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - s, y - s * 0.6 + f, x - s * 1.5, y + s * 0.2); ctx.quadraticCurveTo(x - s * 0.8, y + s * 0.1, x, y + s * 0.5); ctx.quadraticCurveTo(x + s * 0.8, y + s * 0.1, x + s * 1.5, y + s * 0.2); ctx.quadraticCurveTo(x + s, y - s * 0.6 + f, x, y); ctx.fill(); } ctx.restore(); }
+  } else if (id === 'july4' && dark > 0.3) {
+    ctx.save(); const cols = ['#ff5a4a', '#ffd84a', '#5ab4ff', '#ffffff', '#8aff7a'];
+    for (let b = 0; b < 5; b++) { const period = 3200, ph = ((t + b * 700) % period) / period, n = Math.floor((t + b * 700) / period), cx = w * (0.15 + hash(n * 5 + b, 51) * 0.7), cy = h * (0.12 + hash(n * 5 + b, 52) * 0.3), r = ph * 110 * dpr, col = cols[(n + b) % 5]; if (ph > 0.9) continue;
+      ctx.globalAlpha = Math.max(0, 1 - ph * 1.05); ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; ctx.moveTo(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55 + ph * 14 * dpr); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r + ph * 22 * dpr); } ctx.stroke(); }
+    ctx.restore();
+  } else if (id === 'xmas' || id === 'xmaseve') {
+    if (dark > 0.1) { ctx.save(); const cols = ['#ff4a4a', '#ffd84a', '#4aff7a', '#5ab4ff']; for (let i = 0; i < 46; i++) { const x = hash(i, 61) * w, y = h * (0.25 + hash(i, 62) * 0.7); ctx.globalAlpha = (0.35 + 0.65 * tw(t, i, 0.004)) * Math.min(1, dark * 2); ctx.fillStyle = cols[i % 4]; ctx.beginPath(); ctx.arc(x, y, (1.8 + hash(i, 63)) * dpr, 0, 7); ctx.fill(); } ctx.restore(); }
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(220,60,60,0.06)'; ctx.fillRect(0, 0, w, h); ctx.restore();
+  } else if (id === 'valentine') {
+    ctx.save(); ctx.fillStyle = '#ff7aa0'; for (let i = 0; i < 14; i++) { const x = hash(i, 71) * w + Math.sin(t * 0.002 + i) * 18 * dpr, y = h - ((hash(i, 72) * h + t * 0.03 * (0.6 + hash(i, 73))) % (h + 40)) + 20, s = (5 + hash(i, 74) * 5) * dpr; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.moveTo(x, y + s * 0.4); ctx.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.3); ctx.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.4); ctx.fill(); } ctx.restore();
+  } else if (id === 'newyear' || id === 'nye') {
+    if (id === 'newyear' || dark > 0.2) { ctx.save(); const cols = ['#ff5a8a', '#ffd84a', '#5ab4ff', '#8aff7a']; for (let i = 0; i < 70; i++) { const x = hash(i, 81) * w + Math.sin(t * 0.003 + i) * 12 * dpr, y = ((hash(i, 82) * h + t * 0.05 * (0.5 + hash(i, 83))) % (h + 20)) - 10; ctx.fillStyle = cols[i % 4]; ctx.fillRect(x, y, 3 * dpr, 5 * dpr); } ctx.restore(); }
+  } else if (id === 'thanksgiving' || id === 'memorial' || id === 'labor') {
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = id === 'thanksgiving' ? 'rgba(230,150,60,0.08)' : 'rgba(255,255,255,0.04)'; ctx.fillRect(0, 0, w, h); ctx.restore();
+  }
+}
+
 // ---- render.js ----
+
 
 
 
@@ -6871,7 +6997,8 @@ class Renderer {
     items.sort((a, b) => a.k - b.k);
     const T3 = performance.now(); const byL = {}; for (const it of items) { const a = performance.now(); it.f(); const d = performance.now() - a; const key = (it.L || '?').split(':')[0] + (it.L && it.L.startsWith('bld:') && d > 4 ? ':' + it.L.slice(4) : ''); byL[key] = (byL[key] || 0) + d; } this.byL = byL; const T4 = performance.now();
     this.lighting(ctx, env, dk, h); const T5 = performance.now();
-    this.leaves(ctx, v, now); if (sim.realmKey) { const sk = skyOf(sim); drawWeather(ctx, this.cw, this.ch, sk.kind, monthOf(Math.floor(sim.t / 1440)), now, v.dpr); } const T6 = performance.now();
+    this.leaves(ctx, v, now); if (sim.realmKey) { const sk = skyOf(sim); drawWeather(ctx, this.cw, this.ch, sk.kind, monthOf(Math.floor(sim.t / 1440)), now, v.dpr); }
+    { const hd = holidayOnDay(Math.floor(sim.t / 1440)); if (hd) drawHoliday(ctx, this.cw, this.ch, hd.id, now, v.dpr, dk); } const T6 = performance.now();
     this.prof = { ground: T1 - T0, shadows: T2 - T1, build: T3 - T2, draw: T4 - T3, light: T5 - T4, leaves: T6 - T5, items: items.length, glows: env.glows.length, total: T6 - T0 };
     // chips
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
@@ -7287,6 +7414,7 @@ class WorldFight {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -7325,8 +7453,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal]'); if (!t) return;
       const d = t.dataset;
+      if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cty) { this.cSel = d.cty; this.renderPanel(); return; }
@@ -7804,6 +7933,19 @@ class UI {
     if (vacant.length) h += vacant.map(f => `<div class="row" style="cursor:default"><span class="sw" style="background:${f.b.accent}"></span><span><b>${esc(f.b.name || f.b.title || 'House')}</b><small>Empty house</small></span><span class="r">${btn('dim', 'buyhouse:' + f.b.id, `Buy $${housePrice(f.b)}`, p.money < housePrice(f.b))}</span></div>`).join('');
     return h;
   }
+  // the calendar: today's date, the holiday if there is one, what you can do, and what comes next
+  holidayBlock() {
+    const sim = this.sim, p = sim.player, day = Math.floor(sim.t / 1440), h = todayHoliday(sim), nx = upcoming(sim);
+    let out = `<div class="sec">${h ? esc(h.name) : 'The calendar'}</div>`;
+    if (h) {
+      out += `<p class="hint">${esc(h.blurb)}${h.major ? ' The shops, offices and schools are closed.' : ''}</p><div class="btns"><button class="btn" data-cal="celebrate">Celebrate</button>`;
+      if (h.id === 'thanksgiving' || h.id === 'xmas') out += '<button class="btn dim" data-cal="dinner">Host dinner $40</button>';
+      if (h.id === 'halloween') out += (p.age >= 4 && p.age <= 13 ? '<button class="btn dim" data-cal="trickortreat">Trick or treat</button>' : '<button class="btn dim" data-cal="candy">Buy sweets $8</button><button class="btn dim" data-cal="handout">Hand out sweets</button>');
+      out += '</div>';
+      if (h.gift) { const rows = Object.keys(p.rel).map(Number).map(id => sim.byId[id]).filter(n => n && n.alive !== false && n !== p).sort((a, b) => (rel(p, b).fam + rel(p, b).aff) - (rel(p, a).fam + rel(p, a).aff)).slice(0, 6); out += '<div class="sec">Give a gift ($25)</div><div class="btns">' + rows.map(n => `<button class="btn dim" data-cal="gift:${n.id}">${esc(first(n.name))}</button>`).join('') + '</div>'; }
+    } else if (nx) out += `<div class="kv"><span>Next: ${esc(nx.name)}</span><b>in ${nx.inDays} day${nx.inDays > 1 ? 's' : ''}</b></div>`;
+    return out;
+  }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
   countyBlock() {
@@ -7827,7 +7969,7 @@ class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
-    h = this.countyBlock() + h; h += this.courtBlock();
+    h = this.holidayBlock() + this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
@@ -7957,6 +8099,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -8045,6 +8188,7 @@ class Game {
       case 'travel': return this.travel(cmd.to, cmd.mode);
       case 'inv': return invAction(sim, cmd.what, cmd.id);
       case 'road': return roadAction(sim, cmd.what);
+      case 'cal': return holidayAction(sim, cmd.what, cmd.id);
     }
   }
   travel(to, mode) {

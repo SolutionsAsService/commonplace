@@ -18,7 +18,7 @@ ok(/one form/.test(throws('(news "hi")')), 'a script that is not a mod is refuse
 {
   const s = createSim(1842, { mods: MOD_EXAMPLES.map(m => ({ name: m.name, src: m.src })) }), p = s.player;
   ok(s.mods.length === MOD_EXAMPLES.length && s.modLog.length === 0, `all ${s.mods.length} example mods load into the sim`);
-  s.t = 4 * DAY + 18 * 60; const n0 = s.events.filter(e => e.kind === 'mod').length, m0 = s.npcs[3].mood; runMods(s, 'hourly');
+  s.t = 3 * DAY + 18 * 60; const n0 = s.events.filter(e => e.kind === 'mod').length, m0 = s.npcs[3].mood; runMods(s, 'hourly');
   ok(s.events.filter(e => e.kind === 'mod').length === n0 + 1 && s.events.some(e => /Lanterns go up/.test(e.text)), 'Lantern Night posts news on Friday at 6 PM');
   s.t = 2 * DAY + 18 * 60; const n1 = s.events.length; runMods(s, 'hourly'); ok(s.events.length === n1, 'and not on other days');
   p.money = 10; let got = false; for (let i = 0; i < 80 && !got; i++) { runMods(s, 'daily'); got = p.money >= 50; }

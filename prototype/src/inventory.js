@@ -13,6 +13,7 @@ export const ITEMS = {
   burner: { name: 'Burner phone', bulk: 1, price: 20, dirty: 0.8, blurb: 'Looks bad if found' },
   picks: { name: 'Lockpick set', bulk: 1, price: 15, dirty: 0.9, blurb: 'Burglar tools' },
   crowbar: { name: 'Crowbar', bulk: 3, price: 18, dirty: 0.4, blurb: 'Handy, and suspicious' },
+  candy: { name: 'Sweets', bulk: 1, price: 0, use: 'treat', blurb: 'Halloween sweets' },
   moneybelt: { name: 'Money belt', bulk: 1, price: 25, blurb: 'Pickpockets miss you more often' },
   moonshine: { name: 'Jar of moonshine', bulk: 2, price: 0, dirty: 0.6, blurb: 'Corn liquor, unlicensed' },
   wallet: { name: "Someone's wallet", bulk: 1, price: 0, dirty: 0.7, use: 'cashout', blurb: 'Cards and ID. Cash them out or ditch it.' },
@@ -88,7 +89,7 @@ export function invAction(sim, what, id) {
   }
   if (what === 'use') {
     const [it, from] = parts, c = contOf(p, from), def = ITEMS[it]; if (!c || !c.items[it]) return iReply(false, 'You do not have that.'); if (!def.use) return iReply(false, `Nothing to do with a ${def.name.toLowerCase()}.`); let msg = '';
-    if (def.use === 'eat') p.needs.hunger = clamp(p.needs.hunger + 35); else if (def.use === 'cashout') { const k = sim.rng.int(20, 70); p.money += k; if (p.crime) p.crime.heat += 4; c.items[it] = 1; msg = `You run the cards for $${k}. The wallet goes in the river.`; } else if (def.use === 'drink') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 6); } else if (def.use === 'heal') { if (!(p.hurt > sim.t) && !(p.ill > sim.t)) return iReply(false, 'You are not hurt.'); p.hurt = 0; p.ill = 0; }
+    if (def.use === 'eat') p.needs.hunger = clamp(p.needs.hunger + 35); else if (def.use === 'treat') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 8); } else if (def.use === 'cashout') { const k = sim.rng.int(20, 70); p.money += k; if (p.crime) p.crime.heat += 4; c.items[it] = 1; msg = `You run the cards for $${k}. The wallet goes in the river.`; } else if (def.use === 'drink') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 6); } else if (def.use === 'heal') { if (!(p.hurt > sim.t) && !(p.ill > sim.t)) return iReply(false, 'You are not hurt.'); p.hurt = 0; p.ill = 0; }
     if (--c.items[it] <= 0) delete c.items[it]; return iReply(true, msg || (def.use === 'heal' ? 'You patch yourself up.' : `You have the ${def.name.toLowerCase()}.`));
   }
   if (what === 'move') {
