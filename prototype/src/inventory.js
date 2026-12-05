@@ -16,6 +16,9 @@ export const ITEMS = {
   moneybelt: { name: 'Money belt', bulk: 1, price: 25, blurb: 'Pickpockets miss you more often' },
   moonshine: { name: 'Jar of moonshine', bulk: 2, price: 0, dirty: 0.6, blurb: 'Corn liquor, unlicensed' },
   wallet: { name: "Someone's wallet", bulk: 1, price: 0, dirty: 0.7, use: 'cashout', blurb: 'Cards and ID. Cash them out or ditch it.' },
+  wheat: { name: 'Sack of wheat', bulk: 2, price: 0, blurb: 'Sell at the elevator or the Saturday market' },
+  corn: { name: 'Crate of corn', bulk: 2, price: 0, blurb: 'Sell at the elevator or the Saturday market' },
+  pumpkin: { name: 'Pumpkins', bulk: 2, price: 0, blurb: 'Sell at the elevator or the Saturday market' },
   cattle: { name: 'Rustled calf', bulk: 8, price: 0, livestock: true, blurb: 'Branded. Not yours.' },
 };
 export const CONT = {

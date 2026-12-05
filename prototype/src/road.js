@@ -66,6 +66,7 @@ export function roadAction(sim, what) {
   if (what === 'still' || what === 'brew' || what === 'bottle' || what === 'drink' || what === 'sellshine') return moonshine(sim, p, what, here, rng);
   if (['fairgame', 'fairfood', 'rjoin'].includes(what)) return countyFun(sim, p, what, here, rng);
   if (['farmwork', 'abuy', 'asell', 'atend', 'showcalf'].includes(what)) return farmLife(sim, p, what, here, rng);
+  if (FIELD_ACTIONS.includes(what)) return fieldLife(sim, p, what, here, rng);
   if (['barn', 'bstill', 'bbrew', 'bbottle'].includes(what)) return barnShine(sim, p, what, here, rng);
   if (['rscout', 'rtruce', 'rsabotage', 'rtip'].includes(what)) return rivalAction(sim, p, what, here, rng);
   if (what === 'sell') {
@@ -215,7 +216,7 @@ function farmLife(sim, p, what, here, rng) {
   if (what === 'farmwork') {
     if (here) return rReply(false, 'The work is out on the farms.'); if (H.max <= 0) return rReply(false, 'There are no farms near here.'); if (p.farmDay === d) return rReply(false, 'You have done a day already.'); if (p.needs.energy < 30) return rReply(false, 'Too tired.');
     const sky = skyOf(sim); if (sky.kind === 'storm' || sky.kind === 'snow') return rReply(false, `Nobody works the fields in ${sky.name.toLowerCase()}.`);
-    const wet = sky.kind === 'rain' ? 0.8 : 1, harvest = harvestTime(sim), pay = Math.round(FARM_PAY * wet * (harvest ? 1.5 : 1) * (1 + (p.skills.trades || 0) / 200));
+    const wet = sky.kind === 'rain' ? 0.8 : 1, harvest = harvestTime(sim), pay = Math.round(FARM_PAY * wet * (harvest ? 1.5 : 1) * (1 + (p.skills.trades || 0) / 200) * (p.tractor ? 1.4 : 1));
     p.farmDay = d; p.money += pay; p.needs.energy = clamp(p.needs.energy - 30); p.needs.hunger = clamp(p.needs.hunger - 15); p.skills.trades = Math.min(100, (p.skills.trades || 0) + 1);
     return rReply(true, `A day's work for $${pay}${harvest ? ' (harvest, time and a half)' : ''}${sky.kind === 'rain' ? ' (wet, so a short day)' : ''}.`);
   }
@@ -241,7 +242,58 @@ function farmLife(sim, p, what, here, rng) {
 }
 // calves that are not fed lose condition, and sometimes one sickens
 function farmDaily(sim) {
-  const p = sim.player; if (!p || p.dummy || !p.owned || !p.owned.length || !isRural(sim)) return; const d = dayNo(sim), keep = [];
+  const p = sim.player; if (!p || p.dummy || !isRural(sim)) return; handDaily(sim, p); fieldDaily(sim, p); if (!p.owned || !p.owned.length) return; const d = dayNo(sim), keep = [];
   for (const c of p.owned) { if (c.tend < d - 1) c.care = Math.max(0, c.care - 0.5); if (sim.rng.chance(c.care >= 3 ? 0.01 : 0.03)) { sim.alerts.push({ kind: 'farm', title: 'A calf sickens', text: 'One of your calves sickens and dies in the night.' }); continue; } keep.push(c); }
   p.owned = keep;
+}
+
+// ---- a field of your own: crops by the season, a tractor, a hired hand, the rodeo ----
+export const FIELD_RENT = 150, SEED_COST = 40, TRACTOR_COST = 900, HAND_WAGE = 12, RODEO_ENTRY = 30, RODEO_PRIZE = 140;
+export const CROPS = { wheat: { name: 'Winter wheat', months: [9, 10, 11, 0], days: 14, base: 6, price: 34, snowOk: true }, corn: { name: 'Corn', months: [2, 3, 4, 5, 6], days: 10, base: 8, price: 30 }, pumpkin: { name: 'Pumpkins', months: [6, 7, 8, 9], days: 9, base: 7, price: 26 } };
+export const FIELD_ACTIONS = ['fieldrent', 'plantwheat', 'plantcorn', 'plantpumpkin', 'water', 'harvest', 'sellcrop', 'tractor', 'hire', 'fire', 'rodeo'];
+export const inSeason = (sim, crop) => CROPS[crop].months.includes(monthOf(dayNo(sim)));
+const cropFactor = sim => { const r = new RNG(parseInt(fnv('crop' + (sim.townId || sim.seed) + Math.floor(dayNo(sim) / 7)), 16)); return 0.85 + r.next() * 0.3; };
+export const cropPrice = (sim, crop, market) => Math.round(CROPS[crop].price * cropFactor(sim) * (market ? 1.15 : 1));
+const cropsHeld = p => (p.inv ? p.inv.c.reduce((a, c) => a + Object.keys(CROPS).reduce((b, k) => b + (c.items[k] || 0), 0), 0) : 0);
+function fieldLife(sim, p, what, here, rng) {
+  if (p.age < 14) return rReply(false, 'You are too young.'); if (!isRural(sim)) return rReply(false, 'That is country work.'); const d = dayNo(sim), F = p.field;
+  if (what === 'tractor') { if (p.tractor) return rReply(false, 'You already have one.'); if (p.money < TRACTOR_COST) return rReply(false, `A used tractor is $${TRACTOR_COST}.`); p.money -= TRACTOR_COST; p.tractor = true; return rReply(true, 'A used red tractor: day labour pays 40% more and your field yields 25% more.'); }
+  if (what === 'hire') { if (p.hand) return rReply(false, 'You have a hand already.'); p.hand = { since: d }; return rReply(true, `A hired hand starts: $${HAND_WAGE} a day. He feeds the calves and waters the field every morning.`); }
+  if (what === 'fire') { if (!p.hand) return rReply(false, 'You have nobody.'); p.hand = null; return rReply(true, 'You let the hand go.'); }
+  if (what === 'rodeo') {
+    const f = fairOf(sim); if (!f.on) return rReply(false, 'The fair is not on.'); if (f.day !== 1) return rReply(false, 'The rodeo is on the second day of the fair.'); if (here) return rReply(false, 'Be out at the rodeo ring.'); if (p.money < RODEO_ENTRY) return rReply(false, `Entry is $${RODEO_ENTRY}.`); if (p.hurt > sim.t) return rReply(false, 'You are hurt.');
+    if (p.rodeoDay === d) return rReply(false, 'One ride a day.'); p.rodeoDay = d; p.money -= RODEO_ENTRY; const odds = clamp(0.2 + (p.fit ?? 50) / 300 + (p.skills.trades || 0) / 500, 0.15, 0.7);
+    if (rng.chance(odds)) { p.money += RODEO_PRIZE; return rReply(true, `Eight seconds on a bull (${Math.round(odds * 100)}% chance). $${RODEO_PRIZE} and a buckle.`); }
+    if (rng.chance(0.4)) { p.hurt = Math.max(p.hurt || 0, sim.t + 5 * DAY); return rReply(false, `The bull throws you in two seconds (${Math.round(odds * 100)}% chance). A cracked rib: hurt for five days.`); } return rReply(false, `You hit the dirt (${Math.round(odds * 100)}% chance), bruised and out $${RODEO_ENTRY}.`);
+  }
+  if (what === 'fieldrent') { if (here) return rReply(false, 'The field is out in the country.'); if (F) return rReply(false, 'You rent a field already.'); if (p.money < FIELD_RENT) return rReply(false, `A field is $${FIELD_RENT}.`); p.money -= FIELD_RENT; p.field = { crop: null, moist: 1, stress: 0, hail: false, ready: false, yield: 0, planted: 0 }; return rReply(true, 'You rent a few acres off a county road. What you sow depends on the season.'); }
+  if (what === 'sellcrop') {
+    const held = Object.keys(CROPS).filter(k => p.inv && p.inv.c.some(c => c.items[k])); if (!held.length) return rReply(false, 'You have nothing to sell.');
+    const market = auctionOn(sim) && !here, shop = here && ['mill', 'hardware', 'market'].includes(here.kind); if (!market && !shop) return rReply(false, 'Sell at the elevator, the feed store, or the Saturday market on the green.');
+    let pay = 0, n = 0; for (const k of held) for (const c of p.inv.c) { const q = c.items[k] || 0; if (q) { pay += q * cropPrice(sim, k, market); n += q; c.items[k] = 0; Reflect.deleteProperty(c.items, k); } }
+    p.money += pay; return rReply(true, `${n} load${n > 1 ? 's' : ''} for $${pay}${market ? ' at the Saturday market' : ''}.`);
+  }
+  if (!F) return rReply(false, 'Rent a field first.'); if (here) return rReply(false, 'Be out on the field.');
+  if (what.startsWith('plant')) {
+    const crop = what.slice(5); if (F.crop) return rReply(false, `The field is growing ${CROPS[F.crop].name.toLowerCase()}.`); if (!inSeason(sim, crop)) return rReply(false, `${CROPS[crop].name} is not sown in this season.`); const sky = skyOf(sim); if (sky.kind === 'storm' || sky.kind === 'snow') return rReply(false, 'Too foul to sow.'); if (p.money < SEED_COST) return rReply(false, `Seed is $${SEED_COST}.`);
+    p.money -= SEED_COST; p.needs.energy = clamp(p.needs.energy - (p.tractor ? 8 : 20)); Object.assign(F, { crop, planted: d, moist: 1, stress: 0, hail: false, ready: false, yield: 0 }); return rReply(true, `${CROPS[crop].name} sown: ready in about ${CROPS[crop].days} days.`);
+  }
+  if (what === 'water') { if (!F.crop || F.ready) return rReply(false, 'Nothing to water.'); if (F.wDay === d) return rReply(false, 'Watered today.'); if (p.needs.energy < 15) return rReply(false, 'Too tired.'); p.needs.energy = clamp(p.needs.energy - 10); F.wDay = d; F.moist = Math.min(3, F.moist + 1.5); return rReply(true, 'You run water down the rows.'); }
+  if (what === 'harvest') {
+    if (!F.crop) return rReply(false, 'Nothing is growing.'); if (!F.ready) return rReply(false, `Not ready: ${Math.max(0, CROPS[F.crop].days - (d - F.planted))} more days.`); ensureInv(p); let got = 0;
+    while (F.yield > 0) { const k = F.crop; let put = false; for (const c of ['trunk', 'suitcase', 'bag', 'pockets', 'waistband']) { const cc = contOf(p, c); if (cc && roomIn(p, c) >= ITEMS[k].bulk) { cc.items[k] = (cc.items[k] || 0) + 1; put = true; break; } } if (!put) break; F.yield--; got++; }
+    if (!F.yield) { F.crop = null; F.ready = false; } return rReply(got > 0, got ? `You bring in ${got} load${got > 1 ? 's' : ''}${F.yield ? `; ${F.yield} wait in the field for room` : ''}.` : 'You have nowhere to put it: the trunk helps.');
+  }
+  return rReply(false, 'What?');
+}
+function fieldDaily(sim, p) {
+  const F = p.field; if (!F || !F.crop || F.ready) return; const d = dayNo(sim), sky = skyOf(sim), C = CROPS[F.crop];
+  if (sky.kind === 'rain') F.moist = Math.min(3, F.moist + 1); else if (sky.kind !== 'snow') F.moist -= sky.kind === 'clear' ? 0.5 : 0.2; if (F.moist < 0) { F.stress++; F.moist = 0; }
+  if (sky.kind === 'storm' && sim.rng.chance(0.08)) { F.hail = true; sim.alerts.push({ kind: 'farm', title: 'Hail', text: 'Hail flattens part of your crop.' }); }
+  if (sky.kind === 'snow' && !C.snowOk) { sim.alerts.push({ kind: 'farm', title: 'Frost', text: `The snow ruins your ${C.name.toLowerCase()}. Start again when the season turns.` }); p.field = { ...F, crop: null, ready: false }; return; }
+  if (d - F.planted >= C.days) { F.ready = true; F.yield = Math.max(1, Math.round(C.base * (1 - Math.min(0.6, F.stress * 0.08)) * (F.hail ? 0.6 : 1) * (p.tractor ? 1.25 : 1))); sim.alerts.push({ kind: 'farm', title: 'Ready to harvest', text: `Your ${C.name.toLowerCase()} is ready: about ${F.yield} loads.` }); }
+}
+function handDaily(sim, p) {
+  if (!p.hand) return; if (p.money < HAND_WAGE) { p.hand = null; sim.alerts.push({ kind: 'farm', title: 'The hand quits', text: 'You could not pay him, and he has gone.' }); return; }
+  p.money -= HAND_WAGE; const d = dayNo(sim); for (const c of (p.owned || [])) { c.care = Math.min(5, c.care + 1); c.tend = d; } if (p.field && p.field.crop && !p.field.ready) p.field.moist = Math.min(3, p.field.moist + 1.5);
 }
