@@ -38,7 +38,7 @@ const mk = (seed = 1842) => { const s = createSim(seed, { size: 'small' }), p = 
 }
 { // tools found in a search
   const { s, p } = mk(); p.crime = { rank: 1, stock: 5, rev: 0, heat: 0, crew: [], dealers: {}, stand: { fam: 0, rival: 0, police: 0, town: 0 }, sup: { fixer: 0, smuggler: 0, chemist: 0 }, ships: [] }; inShop(s, 'hardware'); for (let i = 0; i < 2; i++) invAction(s, 'buy', 'picks'); p.in = null; const m = p.money, n0 = Object.keys(contOf(p, 'pockets').items).length;
-  let found = false; for (let i = 0; i < 30 && !found; i++) { const t = createSim(1842, { size: 'small' }); const q = t.player; q.money = 500; q.crime = p.crime; q.inv = JSON.parse(JSON.stringify(p.inv)); startChase(t, 'stop'); if (t.alerts.some(a => /burglar tool/.test(a.text)) && q.money < 500) found = true; }
+  let found = false; for (let i = 0; i < 30 && !found; i++) { const t = createSim(1842, { size: 'small' }); const q = t.player; q.money = 500; q.crime = p.crime; q.inv = JSON.parse(JSON.stringify(p.inv)); startChase(t, 'stop'); if (t.alerts.some(a => /found and taken/.test(a.text)) && q.money < 500) found = true; }
   ok(found, 'a stop can find lockpicks, take them and fine you');
 }
 { // a bag and a suitcase can stay at home; they wait there across a journey

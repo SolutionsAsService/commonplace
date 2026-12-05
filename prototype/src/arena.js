@@ -33,7 +33,7 @@ export function makeArena(seed, spec) {
     A.player = { id: 0, team: 'obs', x: -200, y: -200, r: 0, hp: 100, maxhp: 100, dead: true, gun: null, ang: 0, ai: {} };
     for (const [side, list, y0, y1] of [['a', spec.sideA || [], AH - 140, AH - 30], ['e', spec.sideB || [], 26, 130]]) for (const e of list) { const [x, y] = place([40, AW - 40], [y0, y1]); add({ team: side, npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: side === 'a' ? -Math.PI / 2 : Math.PI / 2 }); }
   } else
-  A.player = add({ team: 'p', x: px, y: py, hp: p.hp, maxhp: 100, gun: gunOf(p.gun, p.ammo), look: p.look, name: p.name, ang: -Math.PI / 2 });
+  A.player = add({ team: 'p', x: px, y: py, hp: p.hp, maxhp: 100, gun: gunOf(p.gun, p.ammo), look: p.look, name: p.name, ang: -Math.PI / 2 }); if (A.player.gun && p.draw) A.player.gun.cd = p.draw;
   for (const e of spec.enemies || []) { const [x, y] = place([40, AW - 40], LY && LY.enemyBottom ? [AH * 0.7, AH - 14] : [26, 120]); add({ team: 'e', npcId: e.npcId, x, y, hp: e.hp || 70, maxhp: e.hp || 70, gun: gunOf(e.gun || 'pistol', 999), look: e.look, name: e.name, skill: e.skill ?? 0.5, ang: Math.PI / 2 }); }
   for (const al of spec.allies || []) { const [x, y] = place([AW / 2 - 90, AW / 2 + 90], [AH - 60, AH - 30]); add({ team: 'p', npcId: al.npcId, x, y, hp: 70, maxhp: 70, gun: gunOf('pistol', 999), look: al.look, name: al.name, skill: 0.55, ang: -Math.PI / 2 }); }
   if (LY && LY.civs) for (const c of LY.civs) add({ team: 'civ', npcId: c.npcId, x: c.x, y: c.y, hp: 30, maxhp: 30, look: c.look, name: c.name || 'Bystander', ai: { t: rng.range(0, 2), dir: 1, seen: 0, retreat: 0, goal: null } });

@@ -13,6 +13,8 @@ export const ITEMS = {
   burner: { name: 'Burner phone', bulk: 1, price: 20, dirty: 0.8, blurb: 'Looks bad if found' },
   picks: { name: 'Lockpick set', bulk: 1, price: 15, dirty: 0.9, blurb: 'Burglar tools' },
   crowbar: { name: 'Crowbar', bulk: 3, price: 18, dirty: 0.4, blurb: 'Handy, and suspicious' },
+  moonshine: { name: 'Jar of moonshine', bulk: 2, price: 0, dirty: 0.6, blurb: 'Corn liquor, unlicensed' },
+  wallet: { name: "Someone's wallet", bulk: 1, price: 0, dirty: 0.7, use: 'cashout', blurb: 'Cards and ID. Cash them out or ditch it.' },
   cattle: { name: 'Rustled calf', bulk: 8, price: 0, livestock: true, blurb: 'Branded. Not yours.' },
 };
 export const CONT = {
@@ -55,9 +57,12 @@ export function searchMisses(sim) {
 export function searchTools(sim) {
   const p = sim.player, I = p.inv; if (!I) return null; let n = 0;
   for (const c of I.c) if (onBody(c)) for (const [k, q] of Object.entries(c.items)) if (ITEMS[k].dirty && !ITEMS[k].livestock && sim.rng.chance(ITEMS[k].dirty * (1 - CONT[c.k].conceal * 0.6))) { n += q; delete c.items[k]; }
-  if (!n) return null; const fine = Math.min(p.money, 30 * n); p.money -= fine; return `${n} burglar tool${n > 1 ? 's' : ''} found and taken. Fine: $${fine}.`;
+  if (!n) return null; const fine = Math.min(p.money, 30 * n); p.money -= fine; return `${n} illegal item${n > 1 ? 's' : ''} found and taken. Fine: $${fine}.`;
 }
 
+export const placeItem = (p, id) => place(p, id);
+// seconds to get the gun out: ready in the waistband, slow from a suitcase or the trunk
+export const drawDelay = p => { const I = p.inv; if (!p.gun) return 0; const at = I && I.gunAt; return at === 'waistband' ? 0.15 : at === 'pockets' ? 0.5 : at === 'bag' ? 1.3 : at === 'suitcase' ? 2.6 : at === 'trunk' ? 3.2 : 0.5; };
 const place = (p, id) => { const order = ['pockets', 'waistband', 'bag', 'suitcase', 'trunk']; for (const k of order) { const c = contOf(p, k); if (c && onBody(c) && roomIn(p, k) >= ITEMS[id].bulk) { c.items[id] = (c.items[id] || 0) + 1; return k; } } return null; };
 
 export function invAction(sim, what, id) {
@@ -73,9 +78,9 @@ export function invAction(sim, what, id) {
     p.money -= d.price; I.c.push({ k, at: 'body', items: {} }); return iReply(true, `Bought a ${d.name.toLowerCase()} for $${d.price}.`);
   }
   if (what === 'use') {
-    const [it, from] = parts, c = contOf(p, from), def = ITEMS[it]; if (!c || !c.items[it]) return iReply(false, 'You do not have that.'); if (!def.use) return iReply(false, `Nothing to do with a ${def.name.toLowerCase()}.`);
-    if (def.use === 'eat') p.needs.hunger = clamp(p.needs.hunger + 35); else if (def.use === 'drink') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 6); } else if (def.use === 'heal') { if (!(p.hurt > sim.t) && !(p.ill > sim.t)) return iReply(false, 'You are not hurt.'); p.hurt = 0; p.ill = 0; }
-    if (--c.items[it] <= 0) delete c.items[it]; return iReply(true, def.use === 'heal' ? 'You patch yourself up.' : `You have the ${def.name.toLowerCase()}.`);
+    const [it, from] = parts, c = contOf(p, from), def = ITEMS[it]; if (!c || !c.items[it]) return iReply(false, 'You do not have that.'); if (!def.use) return iReply(false, `Nothing to do with a ${def.name.toLowerCase()}.`); let msg = '';
+    if (def.use === 'eat') p.needs.hunger = clamp(p.needs.hunger + 35); else if (def.use === 'cashout') { const k = sim.rng.int(20, 70); p.money += k; if (p.crime) p.crime.heat += 4; c.items[it] = 1; msg = `You run the cards for $${k}. The wallet goes in the river.`; } else if (def.use === 'drink') { p.needs.hunger = clamp(p.needs.hunger + 8); p.needs.fun = clamp(p.needs.fun + 6); } else if (def.use === 'heal') { if (!(p.hurt > sim.t) && !(p.ill > sim.t)) return iReply(false, 'You are not hurt.'); p.hurt = 0; p.ill = 0; }
+    if (--c.items[it] <= 0) delete c.items[it]; return iReply(true, msg || (def.use === 'heal' ? 'You patch yourself up.' : `You have the ${def.name.toLowerCase()}.`));
   }
   if (what === 'move') {
     const [it, from, to] = parts, a = contOf(p, from), b = contOf(p, to); if (!a || !b || !a.items[it]) return iReply(false, 'You cannot do that.'); if (a.at !== 'body' || b.at !== 'body') return iReply(false, 'It is not with you.');

@@ -9,6 +9,7 @@ import { ZONES } from './data.js';
 import { startEncounter, sideMembers } from './guns.js';
 import { housesOf } from './business.js';
 import { bust, startChase, streetPrice, DRUG_COST } from './crime.js';
+import { ensureInv, placeItem } from './inventory.js';
 
 export const JOB_KINDS = new Set(['pickpocket', 'burgle', 'scam', 'heist', 'collect', 'loan', 'den', 'hit', 'declinehit', 'bribe', 'meet', 'assign', 'pay', 'push', 'sample', 'train', 'contacts', 'escape', 'meetbuyer', 'declinebuyer', 'raid', 'stash']);
 export const BRIBE_COP = 300, BRIBE_JUDGE = 800, MEET_FEE = 80, PUSH_COST = 200, DEN_COST = 1500, SCAM_COST = 100;
@@ -55,7 +56,7 @@ export function crimeJob(sim, what, id, n) {
     if (p.in != null) return out(false, 'Be outside, in a crowd.');
     const t = sim.npcs.filter(m => m !== p && !m.arrested && m.in == null && Math.hypot(m.x - p.x, m.y - p.y) < 6 && m.money > 15 && !lawful(m))[0]; if (!t) return out(false, 'Nobody worth lifting is close.');
     const odds = clamp(0.62 + (p.fit ?? 50) / 400 - C.heat / 300, 0.15, 0.9);
-    if (rng.chance(odds)) { const k = Math.min(Math.round(t.money), rng.int(15, 80)); t.money -= k; p.money += k; C.heat += 3; remember(sim, t, { kind: 'robbed', with: p.id, place: null, val: -0.5, sig: 0.6, text: 'Had my pocket picked' }); return out(true, `You lift $${k} off ${t.name} (${Math.round(odds * 100)}% chance).`); }
+    if (rng.chance(odds)) { const k = Math.min(Math.round(t.money), rng.int(15, 80)); t.money -= k; p.money += k; C.heat += 3; remember(sim, t, { kind: 'robbed', with: p.id, place: null, val: -0.5, sig: 0.6, text: 'Had my pocket picked' }); let w = ''; if (rng.chance(0.5)) { ensureInv(p); if (placeItem(p, 'wallet')) w = ' The wallet is in your things.'; } return out(true, `You lift $${k} off ${t.name} (${Math.round(odds * 100)}% chance).${w}`); }
     C.heat += 8; const r = rel(t, p); r.aff = clamp(r.aff - 25, -100, 100); if (rng.chance(0.5)) { startChase(sim, 'stop'); return out(false, `${t.name} grabs your wrist (${Math.round(odds * 100)}% chance), and shouts.`); } return out(false, `${t.name} noticed. You walk away fast.`);
   }
   if (what === 'burgle') {

@@ -8,7 +8,7 @@ import { RNG } from './rng.js';
 
 export const COUNTY_KEYS = Object.keys(COUNTY_DATA);
 export const TILE_KM = 0.4;
-const STEP = { '=': 1, H: 1.15, '.': 3.2, ',': 4.5, T: 7, _: 2, '%': 4 };       // terrain cost; water and walls are not passable
+const STEP = { '=': 1, H: 1.15, '.': 3.2, ',': 4.5, T: 7, _: 2, '%': 4, '-': 6, ':': 3, '&': 11 };       // terrain cost; water and walls are not passable
 const PRE = ['Maple', 'Cedar', 'Willow', 'Prairie', 'Fox', 'Elk', 'Hickory', 'Bramble', 'Silver', 'Lone', 'Copper', 'Dry', 'Black', 'Red', 'Pine', 'Stone', 'Clover', 'Dust', 'Rowan', 'Quail', 'Sparrow', 'Tin', 'Wheat', 'Ash'];
 const SUF = ['ton', 'ville', 'ford', 'field', 'creek', 'burg', 'wood', 'mill', 'bend', 'ridge', 'hollow', 'crossing', 'springs', 'rock', 'falls', 'junction', 'port', 'dale'];
 export const CLASS_OF = n => (n >= 12 ? 'large' : n >= 9 ? 'small' : 'hamlet');
@@ -63,7 +63,7 @@ export class County {
 }
 
 // a picture of the county for the map: terrain, fields, roads, farms, towns and the route
-const COL = { '.': '#c9c35a', ',': '#a9bf4e', T: '#4f8a4a', '~': '#5fb3d6', '=': '#8a6a42', H: '#6a4a2a', '#': '#8a8590', _: '#b8b0a0', '%': '#9a9088' };
+const COL = { '-': '#8ccbe0', ':': '#e3d9a0', '&': '#3a6a3a', '^': '#7a7a80', '.': '#c9c35a', ',': '#a9bf4e', T: '#4f8a4a', '~': '#5fb3d6', '=': '#8a6a42', H: '#6a4a2a', '#': '#8a8590', _: '#b8b0a0', '%': '#9a9088' };
 export function drawCounty(ctx, county, o = {}) {
   const w = o.w || 480, h = o.h || 480, sx = w / county.W, sy = h / county.H; ctx.save(); ctx.imageSmoothingEnabled = false;
   for (let y = 0; y < county.H; y++) { const row = county.tiles[y]; for (let x = 0; x < county.W; x++) { const c = row[x]; ctx.fillStyle = COL[c] || '#c9c35a'; ctx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); } }

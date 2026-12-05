@@ -1,5 +1,6 @@
 // Guns, fights and factions. Who carries what, how the three crews fight each other (and who gets caught in it), how new
 // people are drawn into the life, how the player joins a crew, and how the sim hands a fight to the top-down arena (or resolves
+import { drawDelay } from './inventory.js';
 // it without one). The war is between crews: civilians are only ever caught in the crossfire, and murders of ordinary people are rare.
 import { DAY, dayOf, clamp, log, rel, remember, first, chron, bname } from './state.js';
 import { newFact, learn, nearPlayer } from './social.js';
@@ -71,7 +72,7 @@ export function arenaSpec(sim, enc) {
   const allies = (enc.allyIds || []).map(i => liveNpc(sim, i)).filter(Boolean).map(n => ({ npcId: n.id, name: n.name, look: look(n) }));
   if (enc.kind === 'watch') { const side = ids => ids.map(i => liveNpc(sim, i)).filter(Boolean).map(n => ({ npcId: n.id, name: n.name, look: look(n), hp: 70 + (n.mob ? 12 : 0), skill: clamp(0.3 + (n.mob ? 0.2 : 0) + (n.tr.consc < 0.5 ? 0.1 : 0), 0.2, 0.8), gun: n.mob ? 'smg' : n.armed ? 'shotgun' : 'pistol' })); return { spectate: true, player: { hp: 100, gun: null, ammo: 0, look: look(p), name: p.name }, sideA: side(enc.sideA), sideB: side(enc.sideB), enemies: [], allies: [], civilians: enc.civilians || 0, cops: null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: 'watch', noCops: true, limit: 40 }; }
   if (enc.kind === 'yard') { const hand = p.inmate && p.inmate.shiv ? 'shiv' : 'fists'; return { player: { hp: Math.max(25, 100 - (p.hurt > sim.t ? 30 : 0)), gun: hand, ammo: 999, look: look(p), name: p.name, fit: p.fit ?? 50, crewBonus: 0 }, enemies: es.map(e => ({ ...e, gun: sim.rng.chance(0.35) ? 'shiv' : 'fists', hp: 60, skill: 0.35 })), allies: [], civilians: enc.civilians || 0, cops: null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: 'yard', noCops: true }; }
-  return { player: { hp: Math.max(25, 100 - (p.hurt > sim.t ? 30 : 0)), gun: p.gun && p.gun.ammo > 0 ? p.gun.kind : null, ammo: p.gun ? p.gun.ammo : 0, look: look(p), name: p.name, fit: p.fit ?? 50, crewBonus: allies.length * 0.5 }, enemies: es, allies, civilians: enc.civilians || 0, cops: enc.cops || null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: enc.kind, noCops: !!enc.noCops };
+  return { player: { hp: Math.max(25, 100 - (p.hurt > sim.t ? 30 : 0)), gun: p.gun && p.gun.ammo > 0 ? p.gun.kind : null, ammo: p.gun ? p.gun.ammo : 0, look: look(p), name: p.name, fit: p.fit ?? 50, draw: drawDelay(p), crewBonus: allies.length * 0.5 }, enemies: es, allies, civilians: enc.civilians || 0, cops: enc.cops || null, seed: (sim.seed * 31 + (enc.id || 1) * 977 + sim.t) | 0, kind: enc.kind, noCops: !!enc.noCops };
 }
 // mode 'play' carries the arena's result; 'auto' rolls it; 'flee' leaves
 export function fightAction(sim, mode, res, pos) {
