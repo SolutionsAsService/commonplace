@@ -166,6 +166,10 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 37: The bank and the farm, and the sales (built)
+
+See D59. Next candidates: a cemetery, parade floats drawn in the street, county-town festivals, seasonal shop stock, a farm auction when a loan defaults, a second field and a hay barn, a critic round, a hand playtest.
+
 ## Slice 36: Funerals, anniversaries, summer jobs, the parade (built)
 
 See D58. Next candidates: a cemetery and graves you can visit, wakes and wills read aloud, parade floats drawn in the street, local festivals by county town, seasonal shop stock and sales, farm finance (a bank loan), a critic round, a hand playtest.

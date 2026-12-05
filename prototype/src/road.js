@@ -242,15 +242,15 @@ function farmLife(sim, p, what, here, rng) {
 }
 // calves that are not fed lose condition, and sometimes one sickens
 function farmDaily(sim) {
-  const p = sim.player; if (!p || p.dummy || !isRural(sim)) return; handDaily(sim, p); fieldDaily(sim, p); if (!p.owned || !p.owned.length) return; const d = dayNo(sim), keep = [];
+  const p = sim.player; if (!p || p.dummy || !isRural(sim)) return; leaseDaily(sim, p); handDaily(sim, p); fieldDaily(sim, p); if (!p.owned || !p.owned.length) return; const d = dayNo(sim), keep = [];
   for (const c of p.owned) { if (c.tend < d - 1) c.care = Math.max(0, c.care - 0.5); if (sim.rng.chance(c.care >= 3 ? 0.01 : 0.03)) { sim.alerts.push({ kind: 'farm', title: 'A calf sickens', text: 'One of your calves sickens and dies in the night.' }); continue; } keep.push(c); }
   p.owned = keep;
 }
 
 // ---- a field of your own: crops by the season, a tractor, a hired hand, the rodeo ----
-export const FIELD_RENT = 150, SEED_COST = 40, TRACTOR_COST = 900, HAND_WAGE = 12, RODEO_ENTRY = 30, RODEO_PRIZE = 140;
+export const FIELD_BUY = 2200, LEASE_DAYS = 60, LEASE_RENEW = 100, INSURE_COST = 30, HAIL_PAY = 120, FROST_PAY = 150, FIELD_RENT = 150, SEED_COST = 40, TRACTOR_COST = 900, HAND_WAGE = 12, RODEO_ENTRY = 30, RODEO_PRIZE = 140;
 export const CROPS = { wheat: { name: 'Winter wheat', months: [9, 10, 11, 0], days: 14, base: 6, price: 34, snowOk: true }, corn: { name: 'Corn', months: [2, 3, 4, 5, 6], days: 10, base: 8, price: 30 }, pumpkin: { name: 'Pumpkins', months: [6, 7, 8, 9], days: 9, base: 7, price: 26 } };
-export const FIELD_ACTIONS = ['fieldrent', 'plantwheat', 'plantcorn', 'plantpumpkin', 'water', 'harvest', 'sellcrop', 'tractor', 'hire', 'fire', 'rodeo'];
+export const FIELD_ACTIONS = ['buyfield', 'sellfield', 'renewlease', 'insure', 'selltractor', 'fieldrent', 'plantwheat', 'plantcorn', 'plantpumpkin', 'water', 'harvest', 'sellcrop', 'tractor', 'hire', 'fire', 'rodeo'];
 export const inSeason = (sim, crop) => CROPS[crop].months.includes(monthOf(dayNo(sim)));
 const cropFactor = sim => { const r = new RNG(parseInt(fnv('crop' + (sim.townId || sim.seed) + Math.floor(dayNo(sim) / 7)), 16)); return 0.85 + r.next() * 0.3; };
 export const cropPrice = (sim, crop, market) => Math.round(CROPS[crop].price * cropFactor(sim) * (market ? 1.15 : 1));
@@ -266,17 +266,22 @@ function fieldLife(sim, p, what, here, rng) {
     if (rng.chance(odds)) { p.money += RODEO_PRIZE; return rReply(true, `Eight seconds on a bull (${Math.round(odds * 100)}% chance). $${RODEO_PRIZE} and a buckle.`); }
     if (rng.chance(0.4)) { p.hurt = Math.max(p.hurt || 0, sim.t + 5 * DAY); return rReply(false, `The bull throws you in two seconds (${Math.round(odds * 100)}% chance). A cracked rib: hurt for five days.`); } return rReply(false, `You hit the dirt (${Math.round(odds * 100)}% chance), bruised and out $${RODEO_ENTRY}.`);
   }
-  if (what === 'fieldrent') { if (here) return rReply(false, 'The field is out in the country.'); if (F) return rReply(false, 'You rent a field already.'); if (p.money < FIELD_RENT) return rReply(false, `A field is $${FIELD_RENT}.`); p.money -= FIELD_RENT; p.field = { crop: null, moist: 1, stress: 0, hail: false, ready: false, yield: 0, planted: 0 }; return rReply(true, 'You rent a few acres off a county road. What you sow depends on the season.'); }
+  if (what === 'fieldrent') { if (here) return rReply(false, 'The field is out in the country.'); if (F) return rReply(false, 'You rent a field already.'); if (p.money < FIELD_RENT) return rReply(false, `A field is $${FIELD_RENT}.`); p.money -= FIELD_RENT; p.field = { crop: null, moist: 1, stress: 0, hail: false, ready: false, yield: 0, planted: 0, owned: false, leaseEnd: d + LEASE_DAYS, insured: false }; return rReply(true, `You lease a few acres off a county road for ${LEASE_DAYS} days. What you sow depends on the season.`); }
   if (what === 'sellcrop') {
     const held = Object.keys(CROPS).filter(k => p.inv && p.inv.c.some(c => c.items[k])); if (!held.length) return rReply(false, 'You have nothing to sell.');
     const market = auctionOn(sim) && !here, shop = here && ['mill', 'hardware', 'market'].includes(here.kind); if (!market && !shop) return rReply(false, 'Sell at the elevator, the feed store, or the Saturday market on the green.');
     let pay = 0, n = 0; for (const k of held) for (const c of p.inv.c) { const q = c.items[k] || 0; if (q) { pay += q * cropPrice(sim, k, market); n += q; c.items[k] = 0; Reflect.deleteProperty(c.items, k); } }
     p.money += pay; return rReply(true, `${n} load${n > 1 ? 's' : ''} for $${pay}${market ? ' at the Saturday market' : ''}.`);
   }
+  if (what === 'selltractor') { if (!p.tractor) return rReply(false, 'You have no tractor.'); p.tractor = false; const v = Math.round(TRACTOR_COST * 0.6); p.money += v; return rReply(true, `The tractor goes for $${v}.`); }
   if (!F) return rReply(false, 'Rent a field first.'); if (here) return rReply(false, 'Be out on the field.');
+  if (what === 'buyfield') { if (F.owned) return rReply(false, 'The land is yours already.'); if (p.money < FIELD_BUY) return rReply(false, `The farm bank wants $${FIELD_BUY} for the acres: borrow against your assets in the Business tab.`); p.money -= FIELD_BUY; F.owned = true; F.leaseEnd = null; return rReply(true, `You buy the field outright for $${FIELD_BUY}: no more lease, 10% better yields, and collateral at the bank.`); }
+  if (what === 'sellfield') { if (!F.owned) return rReply(false, 'You only lease it.'); if (F.crop) return rReply(false, 'Bring the crop in first.'); const v = Math.round(FIELD_BUY * 0.8); p.money += v; p.field = null; return rReply(true, `You sell the land for $${v}.`); }
+  if (what === 'renewlease') { if (F.owned) return rReply(false, 'You own it.'); if (p.money < LEASE_RENEW) return rReply(false, `Renewing is $${LEASE_RENEW}.`); p.money -= LEASE_RENEW; F.leaseEnd = Math.max(F.leaseEnd || d, d) + LEASE_DAYS; return rReply(true, `The lease runs another ${LEASE_DAYS} days ($${LEASE_RENEW}).`); }
+  if (what === 'insure') { if (!F.crop || F.ready) return rReply(false, 'Insure a growing crop.'); if (F.insured) return rReply(false, 'It is insured.'); if (p.money < INSURE_COST) return rReply(false, `Crop insurance is $${INSURE_COST}.`); p.money -= INSURE_COST; F.insured = true; return rReply(true, `Insured for $${INSURE_COST}: hail pays $${HAIL_PAY}, a killing frost $${FROST_PAY}.`); }
   if (what.startsWith('plant')) {
     const crop = what.slice(5); if (F.crop) return rReply(false, `The field is growing ${CROPS[F.crop].name.toLowerCase()}.`); if (!inSeason(sim, crop)) return rReply(false, `${CROPS[crop].name} is not sown in this season.`); const sky = skyOf(sim); if (sky.kind === 'storm' || sky.kind === 'snow') return rReply(false, 'Too foul to sow.'); if (p.money < SEED_COST) return rReply(false, `Seed is $${SEED_COST}.`);
-    p.money -= SEED_COST; p.needs.energy = clamp(p.needs.energy - (p.tractor ? 8 : 20)); Object.assign(F, { crop, planted: d, moist: 1, stress: 0, hail: false, ready: false, yield: 0 }); return rReply(true, `${CROPS[crop].name} sown: ready in about ${CROPS[crop].days} days.`);
+    p.money -= SEED_COST; p.needs.energy = clamp(p.needs.energy - (p.tractor ? 8 : 20)); Object.assign(F, { crop, planted: d, moist: 1, stress: 0, hail: false, ready: false, yield: 0, insured: false, paid: false }); return rReply(true, `${CROPS[crop].name} sown: ready in about ${CROPS[crop].days} days.`);
   }
   if (what === 'water') { if (!F.crop || F.ready) return rReply(false, 'Nothing to water.'); if (F.wDay === d) return rReply(false, 'Watered today.'); if (p.needs.energy < 15) return rReply(false, 'Too tired.'); p.needs.energy = clamp(p.needs.energy - 10); F.wDay = d; F.moist = Math.min(3, F.moist + 1.5); return rReply(true, 'You run water down the rows.'); }
   if (what === 'harvest') {
@@ -289,11 +294,18 @@ function fieldLife(sim, p, what, here, rng) {
 function fieldDaily(sim, p) {
   const F = p.field; if (!F || !F.crop || F.ready) return; const d = dayNo(sim), sky = skyOf(sim), C = CROPS[F.crop];
   if (sky.kind === 'rain') F.moist = Math.min(3, F.moist + 1); else if (sky.kind !== 'snow') F.moist -= sky.kind === 'clear' ? 0.5 : 0.2; if (F.moist < 0) { F.stress++; F.moist = 0; }
-  if (sky.kind === 'storm' && sim.rng.chance(0.08)) { F.hail = true; sim.alerts.push({ kind: 'farm', title: 'Hail', text: 'Hail flattens part of your crop.' }); }
-  if (sky.kind === 'snow' && !C.snowOk) { sim.alerts.push({ kind: 'farm', title: 'Frost', text: `The snow ruins your ${C.name.toLowerCase()}. Start again when the season turns.` }); p.field = { ...F, crop: null, ready: false }; return; }
-  if (d - F.planted >= C.days) { F.ready = true; F.yield = Math.max(1, Math.round(C.base * (1 - Math.min(0.6, F.stress * 0.08)) * (F.hail ? 0.6 : 1) * (p.tractor ? 1.25 : 1))); sim.alerts.push({ kind: 'farm', title: 'Ready to harvest', text: `Your ${C.name.toLowerCase()} is ready: about ${F.yield} loads.` }); }
+  if (sky.kind === 'storm' && sim.rng.chance(0.08)) { F.hail = true; sim.alerts.push({ kind: 'farm', title: 'Hail', text: 'Hail flattens part of your crop.' }); if (F.insured && !F.paid) { F.paid = true; p.money += HAIL_PAY; log(sim, 'farm', `Crop insurance pays $${HAIL_PAY} for the hail.`, [], true); } }
+  if (sky.kind === 'snow' && !C.snowOk) { sim.alerts.push({ kind: 'farm', title: 'Frost', text: `The snow ruins your ${C.name.toLowerCase()}. Start again when the season turns.` }); if (F.insured) { p.money += FROST_PAY; log(sim, 'farm', `Crop insurance pays $${FROST_PAY} for the frost.`, [], true); } p.field = { ...F, crop: null, ready: false, insured: false, paid: false }; return; }
+  if (d - F.planted >= C.days) { F.ready = true; F.yield = Math.max(1, Math.round(C.base * (1 - Math.min(0.6, F.stress * 0.08)) * (F.hail ? 0.6 : 1) * (p.tractor ? 1.25 : 1) * (F.owned ? 1.1 : 1))); sim.alerts.push({ kind: 'farm', title: 'Ready to harvest', text: `Your ${C.name.toLowerCase()} is ready: about ${F.yield} loads.` }); }
 }
 function handDaily(sim, p) {
   if (!p.hand) return; if (p.money < HAND_WAGE) { p.hand = null; sim.alerts.push({ kind: 'farm', title: 'The hand quits', text: 'You could not pay him, and he has gone.' }); return; }
   p.money -= HAND_WAGE; const d = dayNo(sim); for (const c of (p.owned || [])) { c.care = Math.min(5, c.care + 1); c.tend = d; } if (p.field && p.field.crop && !p.field.ready) p.field.moist = Math.min(3, p.field.moist + 1.5);
+}
+
+// the lease: it runs out unless you renew it, and a crop in the ground goes with it
+export function leaseDaily(sim, p) {
+  const F = p.field; if (!F || F.owned || F.leaseEnd == null) return; const d = dayNo(sim), left = F.leaseEnd - d;
+  if (left === 7) log(sim, 'farm', 'Your field lease runs out in a week. Renew it from the Property tab.', [], true);
+  if (left < 0) { log(sim, 'farm', `The lease on your field has run out${F.crop ? ' and the crop goes with it' : ''}.`, [], true); p.field = null; }
 }

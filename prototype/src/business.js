@@ -1,3 +1,4 @@
+import { saleFactor } from './calendar.js';
 import { clamp, chron, log, dayOf, DAY, rel, first } from './state.js';
 import { JOBS } from './data.js';
 import { KEY, slotsOf } from './career.js';
@@ -14,7 +15,7 @@ export const RENTS = [300, 400, 500, 600, 800, 1000];
 export const ownedBy = (sim, p) => (p.owned || []).filter(id => sim.biz[id] && sim.biz[id].owner === p.id);
 export const housesOf = (sim, p) => (p.inherited || []).map(id => sim.world.bldgs[id]).filter(b => b && b.kind === 'house');
 export const housePrice = b => 1800 + 400 * (b.floors || 1);
-export const priceOf = (sim, b) => Math.round(sim.kinds[b.kind].price * (sim.biz[b.id].priceMul || 1) * 10) / 10;
+export const priceOf = (sim, b) => Math.round(sim.kinds[b.kind].price * (sim.biz[b.id].priceMul || 1) * saleFactor(b.kind, sim.t) * 10) / 10;
 export const bizPrice = (sim, b) => Math.round((OWNABLE[b.kind] || 0) * (1 + Math.min(1.5, (sim.biz[b.id].avg || 0) / 250)) / 50) * 50;
 export const investCost = (sim, b) => 600 * (sim.biz[b.id].level || 1);
 export const staffOf = (sim, id) => sim.npcs.filter(n => n.job && n.job.bid === id);
@@ -81,7 +82,8 @@ function seize(sim, p) {
   chron(sim, `${p.name} defaults on a loan and loses ${got ? 'their businesses and rentals' : 'standing'}.`);
   sim.alerts.push({ kind: 'bank', title: 'The bank calls it in', text: `You were too long below water. Your businesses and rentals were sold for $${got}, and your standing took a hit.${p.debt ? ` $${Math.round(p.debt)} is still owed.` : ''}` });
 }
-export const creditLimit = (sim, p) => Math.round((1500 + 0.6 * (ownedBy(sim, p).reduce((s, id) => s + bizPrice(sim, sim.world.bldgs[id]), 0) + housesOf(sim, p).reduce((s, b) => s + housePrice(b), 0))) / 100) * 100;
+export const farmAssets = p => (p.field && p.field.owned ? 2200 : 0) + (p.tractor ? 900 : 0) + (p.owned ? p.owned.length * 210 : 0);
+export const creditLimit = (sim, p) => Math.round((1500 + 0.6 * (farmAssets(p) + ownedBy(sim, p).reduce((s, id) => s + bizPrice(sim, sim.world.bldgs[id]), 0) + housesOf(sim, p).reduce((s, b) => s + housePrice(b), 0))) / 100) * 100;
 
 // ---- landlords: rent is collected on the 1st ----
 export function landlordDaily(sim, day) {

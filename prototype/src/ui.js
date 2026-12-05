@@ -1,7 +1,7 @@
 import { roleLabel, flavorOf, isRural } from './flavor.js';
 import { skyOf, fairOf } from './weather.js';
 import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
-import { termBreak } from './calendar.js';
+import { termBreak, saleOnDay } from './calendar.js';
 import { funeralToday, anniversaryOf, PARADE_DAYS } from './milestones.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
@@ -490,6 +490,7 @@ export class UI {
       h += `<div class="kv"><span>${F.crop ? esc(CROPS[F.crop].name) + (F.ready ? ': ready' : ': day ' + (d - F.planted) + ' of ' + CROPS[F.crop].days) : 'Fallow'}</span><b>${F.crop && !F.ready ? 'moisture ' + F.moist.toFixed(1) : F.ready ? F.yield + ' loads' : ''}</b></div>`;
       h += '<div class="btns">' + Object.keys(CROPS).map(k => `<button class="btn dim" data-road="plant${k}" ${F.crop || !inSeason(sim, k) ? 'disabled' : ''} title="${esc(CROPS[k].name)}, sown in ${CROPS[k].months.map(m => ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m]).join(', ')}">Sow ${esc(CROPS[k].name.toLowerCase())} $40</button>`).join('') + `<button class="btn dim" data-road="water">Water</button><button class="btn dim" data-road="harvest">Harvest</button></div>`;
     }
+    if (F) h += `<div class="btns">${F.owned ? '<button class="btn dim" data-road="sellfield">Sell the land $1760</button>' : `<button class="btn dim" data-road="buyfield">Buy the land $2200</button><button class="btn dim" data-road="renewlease">Renew lease $100</button>`}${F.crop && !F.ready && !F.insured ? '<button class="btn dim" data-road="insure">Insure the crop $30</button>' : ''}</div><p class="hint">${F.owned ? 'You own the land.' : 'Leased: ' + Math.max(0, F.leaseEnd - d) + ' days left.'}${F.insured ? ' Insured.' : ''}${p.tractor ? ' <button class="btn dim" data-road="selltractor">Sell the tractor $540</button>' : ''}</p>`;
     h += `<div class="btns"><button class="btn dim" data-road="sellcrop">Sell crops${M ? ' (market day)' : ''}</button>${p.tractor ? '' : '<button class="btn dim" data-road="tractor">Buy a tractor $900</button>'}${p.hand ? '<button class="btn dim" data-road="fire">Let the hand go</button>' : '<button class="btn dim" data-road="hire">Hire a hand $12/day</button>'}${fairOf(sim).on ? '<button class="btn dim" data-road="rodeo">Rodeo $30</button>' : ''}</div><p class="hint">Sow by the season; rain helps and dry days stress a crop. Snow kills anything but winter wheat. ${p.tractor ? 'You have a tractor. ' : ''}${p.hand ? 'A hand tends the calves and waters the field. ' : ''}</p>`;
     return h;
   }
@@ -563,8 +564,8 @@ export class UI {
   }
   // the calendar: today's date, the holiday if there is one, what you can do, and what comes next
   holidayBlock() {
-    const sim = this.sim, p = sim.player, day = Math.floor(sim.t / 1440), h = todayHoliday(sim), nx = upcoming(sim);
-    let out = `<div class="sec">${h ? esc(h.name) : 'The calendar'}</div>`;
+    const sim = this.sim, p = sim.player, day = Math.floor(sim.t / 1440), h = todayHoliday(sim), nx = upcoming(sim), sale = saleOnDay(day);
+    let out = `<div class="sec">${h ? esc(h.name) : 'The calendar'}</div>`; if (sale) out += `<div class="kv"><span>${esc(sale.name)}</span><b>${Math.round(sale.off * 100)}% off in the shops</b></div>`;
     if (h) {
       out += `<p class="hint">${esc(h.blurb)}${h.major ? ' The shops, offices and schools are closed.' : ''}</p><div class="btns"><button class="btn" data-cal="celebrate">Celebrate</button>`;
       if (h.id === 'thanksgiving' || h.id === 'xmas') out += '<button class="btn dim" data-cal="dinner">Host dinner $40</button>';

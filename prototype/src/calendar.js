@@ -34,6 +34,17 @@ const OPEN_ALWAYS = new Set(['diner', 'bar', 'hotel', 'police', 'fire', 'house',
 // school holidays: the long summer break, Christmas and spring break
 export function termBreak(day) { const { m, d } = dateOfDay(day); if ((m === 5 && d >= 5) || m === 6 || (m === 7 && d <= 24)) return { id: 'summer', name: 'summer break' }; if ((m === 11 && d >= 20) || (m === 0 && d <= 3)) return { id: 'winter', name: 'winter break' }; if (m === 2 && d >= 22 && d <= 29) return { id: 'spring', name: 'spring break' }; return null; }
 export const closedOnHoliday = (kind, t) => { const day = Math.floor(t / 1440), h = holidayOnDay(day); if (kind === 'school' && termBreak(day)) return true; return !!(h && h.major && !OPEN_ALWAYS.has(kind)); };
+// shop sales: the day after Thanksgiving, the long weekends, post-Christmas clearance and the January sale
+const SALE_KINDS = new Set(['market', 'hardware', 'books', 'bakery', 'cafe', 'gym']);
+export function saleOnDay(day) {
+  const { m, d, dow } = dateOfDay(day), prev = holidayOnDay(day - 1), h = holidayOnDay(day);
+  if (prev && prev.id === 'thanksgiving') return { name: 'Black Friday sale', off: 0.25 };
+  if (h && (h.id === 'memorial' || h.id === 'labor')) return { name: `${h.name} sale`, off: 0.15 };
+  if (m === 11 && d >= 26) return { name: 'Christmas clearance', off: 0.2 };
+  if (m === 0 && d >= 2 && d <= 8) return { name: 'January sale', off: 0.1 };
+  return null;
+}
+export const saleFactor = (kind, t) => { if (!SALE_KINDS.has(kind)) return 1; const s = saleOnDay(Math.floor(t / 1440)); return s ? 1 - s.off : 1; };
 // a notice for the player, unless a time skip is running (a year of skipping must not queue a year of notices)
 // (it goes to the journal as news, not as a pop-up, so a holiday never interrupts what you are doing)
 export const noteQuiet = (sim, alert, logFn) => { if (!sim.skipping && logFn) logFn(sim, alert.kind, `${alert.title}: ${alert.text}`, [], true); };
