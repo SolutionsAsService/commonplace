@@ -32,8 +32,8 @@ const mk = (seed = 1842, size = 'small') => { const s = createSim(seed, { size }
   const { s } = mk(1843); let err = null; try { skipTime(s, 80); } catch (e) { err = e; } ok(!err && s.t >= 80 * DAY && s.holidaySeen >= 73, 'eighty days of simulation through Halloween, Thanksgiving and Christmas' + (err ? ': ' + err.message : ''));
 }
 { // arriving, mood, notice
-  const { s, p } = mk(); const day = dayOfDate(2026, 11, 25); at(s, day, 0); for (const n of s.npcs) n.mood = 50; s.alerts.length = 0; holidayDaily(s); ok(s.alerts.some(a => /Christmas/.test(a.title)) && s.npcs.filter(n => !n.isPlayer).every(n => n.mood >= 60), 'Christmas arrives with a notice and a better mood'); const m = s.npcs[3].mood; holidayDaily(s); ok(s.npcs[3].mood === m, 'once a day');
-  const q = mk(); at(q.s, 20); q.s.alerts.length = 0; holidayDaily(q.s); ok(!q.s.alerts.length, 'a plain day does nothing');
+  const { s, p } = mk(); const day = dayOfDate(2026, 11, 25); at(s, day, 0); for (const n of s.npcs) n.mood = 50; s.events.length = 0; holidayDaily(s); ok(s.events.some(a => /Christmas/.test(a.text)) && s.npcs.filter(n => !n.isPlayer).every(n => n.mood >= 60), 'Christmas arrives with a notice and a better mood'); const m = s.npcs[3].mood; holidayDaily(s); ok(s.npcs[3].mood === m, 'once a day');
+  const q = mk(); at(q.s, 20); q.s.events.length = 0; holidayDaily(q.s); ok(!q.s.events.some(e => /It is /.test(e.text)), 'a plain day does nothing');
 }
 { // celebrate, gifts, dinner
   const { s, p } = mk(); at(s, dayOfDate(2026, 11, 25), 11); ok(holidayAction(s, 'celebrate').ok && p.needs.fun >= 35, 'celebrate Christmas'); ok(!holidayAction(s, 'celebrate').ok, 'once'); p.in = null;

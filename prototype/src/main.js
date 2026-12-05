@@ -26,6 +26,7 @@ import { Realm } from './realm.js';
 import { invAction } from './inventory.js';
 import { roadAction } from './road.js';
 import { holidayAction } from './holidays.js';
+import { milestoneAction } from './milestones.js';
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -115,6 +116,7 @@ class Game {
       case 'inv': return invAction(sim, cmd.what, cmd.id);
       case 'road': return roadAction(sim, cmd.what);
       case 'cal': return holidayAction(sim, cmd.what, cmd.id);
+      case 'mile': return milestoneAction(sim, cmd.what, cmd.id);
     }
   }
   travel(to, mode) {

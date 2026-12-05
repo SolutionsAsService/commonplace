@@ -1095,6 +1095,9 @@ const OPEN_ALWAYS = new Set(['diner', 'bar', 'hotel', 'police', 'fire', 'house',
 // school holidays: the long summer break, Christmas and spring break
 function termBreak(day) { const { m, d } = dateOfDay(day); if ((m === 5 && d >= 5) || m === 6 || (m === 7 && d <= 24)) return { id: 'summer', name: 'summer break' }; if ((m === 11 && d >= 20) || (m === 0 && d <= 3)) return { id: 'winter', name: 'winter break' }; if (m === 2 && d >= 22 && d <= 29) return { id: 'spring', name: 'spring break' }; return null; }
 const closedOnHoliday = (kind, t) => { const day = Math.floor(t / 1440), h = holidayOnDay(day); if (kind === 'school' && termBreak(day)) return true; return !!(h && h.major && !OPEN_ALWAYS.has(kind)); };
+// a notice for the player, unless a time skip is running (a year of skipping must not queue a year of notices)
+// (it goes to the journal as news, not as a pop-up, so a holiday never interrupts what you are doing)
+const noteQuiet = (sim, alert, logFn) => { if (!sim.skipping && logFn) logFn(sim, alert.kind, `${alert.title}: ${alert.text}`, [], true); };
 
 // ---- state.js ----
 
@@ -1991,6 +1994,7 @@ const RM = { STAGES, STAGE_LABEL, coupleOf, partnerNow, couplesOf, makeCouple, b
 
 
 
+
 // Families, ageing, births, deaths, inheritance. Kinship is stored on each person (parents, children), so a tree is a walk,
 // never a guess. Everything random here uses sim.rng after the opening, and the opening links use their own stream.
 const lastOf = n => n.name.split(' ').slice(-1)[0];
@@ -2127,7 +2131,7 @@ function die(sim, n) {
     if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
   }
   for (const pet of sim.pets || []) if (pet.owner === n.id) { const h = heirs.find(x => x.alive !== false); if (h) pet.owner = h.id; else pet.away = true; }
-  sim.estates.push(rec); chron(sim, `${n.name} dies, aged ${n.age}.`); refillKey(sim, deadJob, n); runMods(sim, 'death', { person: n });
+  scheduleFuneral(sim, n, [...near].filter(x => x.alive !== false).map(x => x.id)); sim.estates.push(rec); chron(sim, `${n.name} dies, aged ${n.age}.`); refillKey(sim, deadJob, n); runMods(sim, 'death', { person: n });
   if (heirs.some(h => h.isPlayer) || near.has(sim.player)) log(sim, 'family', `${n.name} has died, aged ${n.age}.`, [n.id], true);
 }
 
@@ -3877,13 +3881,13 @@ const birthdaysToday = sim => { const d = holDay(sim), k = d % 365; return sim.n
 function holidayDaily(sim) {
   const d = holDay(sim); if (sim.holidaySeen === d) return; sim.holidaySeen = d;
   const bd = birthdaysToday(sim); for (const n of bd) n.mood = clamp((n.mood ?? 50) + 8);
-  const pl = sim.player; if (pl && !pl.dummy && bd.includes(pl)) sim.alerts.push({ kind: 'birthday', title: 'Happy birthday', text: `It is your birthday. Throw a party from the City tab, or just enjoy the day.` });
+  const pl = sim.player; if (pl && !pl.dummy && bd.includes(pl)) noteQuiet(sim, { kind: 'birthday', title: 'Happy birthday', text: `It is your birthday. Throw a party from the City tab, or just enjoy the day.` }, log);
   const br = termBreak(d), prev = termBreak(d - 1); if (br && !prev) log(sim, 'school', `School is out: ${br.name} begins.`, [], true); else if (!br && prev) log(sim, 'school', `School is back after ${prev.name}.`, [], true);
   const h = todayHoliday(sim); if (!h) return;
   for (const n of sim.npcs) { if (n.alive === false || n.arrested || n.dummy) continue; n.mood = clamp((n.mood ?? 50) + (h.major ? 10 : 7)); }
   if (h.id === 'thanksgiving' || h.id === 'xmas' || h.id === 'xmaseve') for (const n of sim.npcs) { if (!n.hh) continue; for (const m of n.hh) if (m !== n && m.alive !== false) { const r = rel(n, m); r.aff = clamp(r.aff + 2, -100, 100); } }
   log(sim, 'holiday', `It is ${h.name}. ${h.blurb}`, [], true);
-  const p = sim.player; if (p && !p.dummy) sim.alerts.push({ kind: 'holiday', title: h.name, text: `${h.blurb}${h.major ? ' The shops and offices are closed.' : ''} Open the City tab for things to do.` });
+  const p = sim.player; if (p && !p.dummy) noteQuiet(sim, { kind: 'holiday', title: h.name, text: `${h.blurb}${h.major ? ' The shops and offices are closed.' : ''} Open the City tab for things to do.` }, log);
 }
 
 function holidayAction(sim, what, id) {
@@ -3928,6 +3932,75 @@ function holidayAction(sim, what, id) {
     for (const k of kids) { const r = rel(k, p); r.aff = clamp(r.aff + 5, -100, 100); k.mood = clamp((k.mood ?? 50) + 8); } p.needs.social = clamp(p.needs.social + 10); return holReply(true, eve ? `${kids.length} children come to the door in costume. You are the house with good sweets.` : `${kids.length} children race across the green after the eggs you hid.`);
   }
   return holReply(false, 'What?');
+}
+
+// ---- milestones.js ----
+// The milestones of a life that are not holidays: funerals and the people who come to them, wedding anniversaries, a student's
+// summer job, and the town parade. Each is once per occasion and leaves a mark on how people feel about you.
+
+
+
+
+const mReply = (ok, text) => ({ ok, text });
+const today = sim => dayOf(sim.t);
+const milMarks = p => (p.mil || (p.mil = {}));
+const FLOWERS_COST = 15, ANNIVERSARY_DINNER = 30, SUMMER_PAY = 35;
+const PARADE_DAYS = new Set(['memorial', 'july4', 'xmaseve']);
+
+// ---- funerals ----
+function scheduleFuneral(sim, n, nearIds) {
+  (sim.funerals || (sim.funerals = [])).push({ id: n.id, name: n.name, age: n.age, day: today(sim) + 3, kin: [...nearIds], done: false });
+  if (sim.player && !sim.player.dummy && (nearIds.includes(sim.player.id) || sim.player.rel[n.id])) noteQuiet(sim, { kind: 'funeral', title: 'A funeral is planned', text: `The funeral for ${n.name} is in three days, between ten and two. Open the City tab to attend.` }, log);
+}
+const funeralToday = sim => (sim.funerals || []).find(f => f.day === today(sim)) || null;
+const funeralOpen = sim => { const f = funeralToday(sim); const h = hourOf(sim.t); return f && h >= 10 && h < 14 ? f : null; };
+const kinOf = (sim, f) => f.kin.map(i => sim.byId[i]).filter(k => k && k.alive !== false);
+
+// ---- anniversaries ----
+function anniversaryOf(sim, p = sim.player) {
+  const c = couplesOf(sim, p).find(x => x.stage === 'married'); if (!c) return null; const d = today(sim), since = dayOf(c.since), years = Math.floor((d - since) / 365);
+  if (years < 1 || (d - since) % 365 !== 0) return null; const sp = sim.byId[c.a === p.id ? c.b : c.a]; return sp && sp.alive !== false ? { couple: c, spouse: sp, years } : null;
+}
+
+function milestoneDaily(sim) {
+  const d = today(sim), p = sim.player;
+  for (const f of sim.funerals || []) {
+    if (f.day !== d || f.done) continue; f.done = true;
+    const kin = kinOf(sim, f); for (const k of kin) { k.mood = clamp((k.mood ?? 50) - 6); k.needs.social = clamp(k.needs.social + 8); }
+    chron(sim, `The funeral for ${f.name} is held.`); log(sim, 'funeral', `${f.name} is buried today. The town turns out.`, [f.id], true);
+  }
+  if (!p || p.dummy) return;
+  // an anniversary you forgot costs you
+  const y = d - 1, c = couplesOf(sim, p).find(x => x.stage === 'married');
+  if (c) { const since = dayOf(c.since); if (y > since && (y - since) % 365 === 0 && !milMarks(p)['ann' + y]) { const sp = sim.byId[c.a === p.id ? c.b : c.a]; if (sp && sp.alive !== false) { const r = rel(sp, p); r.aff = clamp(r.aff - 4, -100, 100); noteQuiet(sim, { kind: 'anniv', title: 'Forgotten', text: `You let your anniversary go by. ${first(sp.name)} said nothing, which was worse.` }, log); } } }
+  const a = anniversaryOf(sim, p); if (a) noteQuiet(sim, { kind: 'anniv', title: 'Your anniversary', text: `It is your ${a.years === 1 ? 'first' : a.years + 'th'} anniversary with ${first(a.spouse.name)}. Do something about it today (City tab).` }, log);
+}
+
+function milestoneAction(sim, what, id) {
+  const p = sim.player, d = today(sim), h = hourOf(sim.t), M = milMarks(p); if (p.arrested) return mReply(false, 'Not from a cell.');
+  if (what === 'funeral' || what === 'flowers' || what === 'eulogy') {
+    const f = funeralToday(sim); if (!f) return mReply(false, 'There is no funeral today.'); if (!funeralOpen(sim)) return mReply(false, 'The service is between ten and two.'); if (p.in != null) return mReply(false, 'Go to the chapel on the green: be out in the town.');
+    const k = 'f' + f.id, kin = kinOf(sim, f), mine = f.kin.includes(p.id), closeness = mine ? 100 : (p.rel[f.id] ? p.rel[f.id].aff : 0);
+    if (what === 'funeral') { if (M[k]) return mReply(false, 'You have paid your respects.'); M[k] = 1; p.mood = clamp((p.mood ?? 50) - 5); p.needs.social = clamp(p.needs.social + 10); p.needs.fun = clamp(p.needs.fun - 8); for (const x of kin) { const r = rel(x, p); r.aff = clamp(r.aff + (closeness >= 30 ? 10 : 6), -100, 100); r.trust = clamp(r.trust + 2); } return mReply(true, mine ? `You say goodbye to ${first(f.name)} with the people who loved them.` : `You stand at the back for ${f.name}'s service. The family notices.`); }
+    if (what === 'flowers') { if (M[k + 'f']) return mReply(false, 'You sent flowers.'); if (p.money < FLOWERS_COST) return mReply(false, `Flowers are $${FLOWERS_COST}.`); p.money -= FLOWERS_COST; M[k + 'f'] = 1; for (const x of kin.slice(0, 4)) { const r = rel(x, p); r.aff = clamp(r.aff + 8, -100, 100); } return mReply(true, `A wreath from you for ${f.name} ($${FLOWERS_COST}).`); }
+    if (closeness < 40) return mReply(false, 'Only someone close should speak.'); if (M[k + 'e']) return mReply(false, 'You have spoken.'); M[k + 'e'] = 1; for (const x of kin) { const r = rel(x, p); r.aff = clamp(r.aff + 10, -100, 100); r.trust = clamp(r.trust + 4); } p.skills.social = Math.min(100, (p.skills.social || 0) + 1);
+    return mReply(true, `You speak about ${first(f.name)}. Your voice holds, mostly. People line up afterwards to take your hand.`);
+  }
+  if (what === 'anniversary') {
+    const a = anniversaryOf(sim, p); if (!a) return mReply(false, 'It is not your anniversary.'); if (M['ann' + d]) return mReply(false, 'You have marked it already.'); if (p.money < ANNIVERSARY_DINNER) return mReply(false, `A dinner out is $${ANNIVERSARY_DINNER}.`);
+    p.money -= ANNIVERSARY_DINNER; M['ann' + d] = 1; const r = rel(a.spouse, p), r2 = rel(p, a.spouse); r.aff = clamp(r.aff + 12, -100, 100); r.trust = clamp(r.trust + 3); r2.aff = clamp(r2.aff + 5, -100, 100); a.couple.lastGift = sim.t; p.needs.fun = clamp(p.needs.fun + 20); p.needs.social = clamp(p.needs.social + 15);
+    return mReply(true, `Dinner out with ${first(a.spouse.name)} for year ${a.years}. They squeeze your hand under the table ($${ANNIVERSARY_DINNER}).`);
+  }
+  if (what === 'summerjob') {
+    const b = termBreak(d); if (!b || b.id !== 'summer') return mReply(false, 'Summer jobs are for the summer break.'); if (p.age < 14 || p.age > 21) return mReply(false, 'Summer work is for fourteen to twenty-one.'); if (p.job) return mReply(false, 'You have a job already.'); if (M['sj' + d]) return mReply(false, 'You have worked today.'); if (p.needs.energy < 25) return mReply(false, 'Too tired.'); if (h < 7 || h >= 18) return mReply(false, 'Between seven and six.');
+    M['sj' + d] = 1; p.money += SUMMER_PAY; p.needs.energy = clamp(p.needs.energy - 25); p.needs.hunger = clamp(p.needs.hunger - 12); p.skills.service = Math.min(100, (p.skills.service || 0) + 1);
+    return mReply(true, isRural(sim) ? `A day hauling hay bales and stacking feed for $${SUMMER_PAY}.` : `A day on the counter at the market for $${SUMMER_PAY}.`);
+  }
+  if (what === 'parade') {
+    const ho = holidayOnDay(d); if (!ho || !PARADE_DAYS.has(ho.id)) return mReply(false, 'There is no parade today.'); if (h < 11 || h >= 13) return mReply(false, 'The parade is at noon, eleven to one.'); if (p.in != null) return mReply(false, 'Go out to Main Street.'); if (M['par' + d]) return mReply(false, 'You have seen it.');
+    M['par' + d] = 1; p.needs.fun = clamp(p.needs.fun + 25); p.needs.social = clamp(p.needs.social + 15); p.mood = clamp((p.mood ?? 50) + 6); return mReply(true, ho.id === 'xmaseve' ? 'Floats with lights, a brass band playing carols, and Santa on the fire engine.' : 'The high-school band, the fire engine, the veterans, and children with flags on the kerb.');
+  }
+  return mReply(false, 'What?');
 }
 
 // ---- road.js ----
@@ -4737,6 +4810,7 @@ function crimesDaily(sim, C) {
 
 
 
+
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
 // (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
 const SKIP_CHOICES = [[7, 'A week'], [30, 'A month'], [365, 'A year'], [1825, 'Five years']];
@@ -4894,7 +4968,7 @@ function skipTime(sim, days) {
   let day = dayOf(sim.t), done = 0; sim.skipping = true;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
-    bizRoll(sim, true); holidayDaily(sim);
+    bizRoll(sim, true); holidayDaily(sim); milestoneDaily(sim);
     if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t)) && !closedOnHoliday(sim.world.bldgs[pl.job.bid].kind, sim.t)) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
@@ -5159,6 +5233,7 @@ function historyAction(sim, what) {
 
 
 
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -5212,7 +5287,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { holidayDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -7442,6 +7517,7 @@ class WorldFight {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -7480,8 +7556,9 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile]'); if (!t) return;
       const d = t.dataset;
+      if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -7972,8 +8049,17 @@ class UI {
       if (h.gift) { const rows = Object.keys(p.rel).map(Number).map(id => sim.byId[id]).filter(n => n && n.alive !== false && n !== p).sort((a, b) => (rel(p, b).fam + rel(p, b).aff) - (rel(p, a).fam + rel(p, a).aff)).slice(0, 6); out += '<div class="sec">Give a gift ($25)</div><div class="btns">' + rows.map(n => `<button class="btn dim" data-cal="gift:${n.id}">${esc(first(n.name))}</button>`).join('') + '</div>'; }
     } else if (nx) out += `<div class="kv"><span>Next: ${esc(nx.name)}</span><b>in ${nx.inDays} day${nx.inDays > 1 ? 's' : ''}</b></div>`;
     const br = termBreak(day); if (br) out += `<div class="kv"><span>School</span><b>${esc(br.name)}</b></div>`;
+    out += this.milestoneBlock();
     const bd = birthdaysToday(sim); if (bd.length) { out += '<div class="sec">Birthdays today</div>'; out += bd.includes(p) ? '<p class="hint">It is your birthday.</p><div class="btns"><button class="btn dim" data-cal="bparty">Throw a party $60</button></div>' : ''; out += '<div class="btns">' + bd.filter(n => n !== p && rel(p, n, false)).slice(0, 6).map(n => `<button class="btn dim" data-cal="bgift:${n.id}">${esc(first(n.name))} turns ${n.age + 1}: $20</button>`).join('') + '</div>'; }
     return out;
+  }
+  milestoneBlock() {
+    const sim = this.sim, p = sim.player, day = Math.floor(sim.t / 1440), ho = todayHoliday(sim); let o = '';
+    const f = funeralToday(sim); if (f) o += `<div class="sec">Funeral today</div><p class="hint">${esc(f.name)}, ${f.age}. The service is between ten and two.</p><div class="btns"><button class="btn dim" data-mile="funeral">Attend</button><button class="btn dim" data-mile="flowers">Send flowers $15</button><button class="btn dim" data-mile="eulogy">Speak</button></div>`;
+    const a = anniversaryOf(sim); if (a) o += `<div class="sec">Anniversary</div><p class="hint">Year ${a.years} with ${esc(first(a.spouse.name))}.</p><div class="btns"><button class="btn dim" data-mile="anniversary">Dinner out $30</button></div>`;
+    const b = termBreak(day); if (b && b.id === 'summer' && p.age >= 14 && p.age <= 21 && !p.job) o += '<div class="btns"><button class="btn dim" data-mile="summerjob">Summer job $35</button></div>';
+    if (ho && PARADE_DAYS.has(ho.id)) o += '<div class="btns"><button class="btn dim" data-mile="parade">Watch the parade</button></div>';
+    return o;
   }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
@@ -8129,6 +8215,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -8218,6 +8305,7 @@ class Game {
       case 'inv': return invAction(sim, cmd.what, cmd.id);
       case 'road': return roadAction(sim, cmd.what);
       case 'cal': return holidayAction(sim, cmd.what, cmd.id);
+      case 'mile': return milestoneAction(sim, cmd.what, cmd.id);
     }
   }
   travel(to, mode) {

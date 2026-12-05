@@ -1,3 +1,4 @@
+import { scheduleFuneral } from './milestones.js';
 import { DAY, dayOf, clamp, rel, log, remember, first, chron } from './state.js';
 import { RNG } from './rng.js';
 import { newFact, learn } from './social.js';
@@ -143,7 +144,7 @@ export function die(sim, n) {
     if (heir) { n.home.owner = heir.id; n.home.vacant = true; rec.house = n.home.id; if (heir.isPlayer) { sim.player.inherited = sim.player.inherited || []; sim.player.inherited.push(n.home.id); sim.alerts.push({ kind: 'inherit', text: `${n.name} leaves you ${n.home.name || 'a house'}. You can move in from the Property tab.` }); } }
   }
   for (const pet of sim.pets || []) if (pet.owner === n.id) { const h = heirs.find(x => x.alive !== false); if (h) pet.owner = h.id; else pet.away = true; }
-  sim.estates.push(rec); chron(sim, `${n.name} dies, aged ${n.age}.`); refillKey(sim, deadJob, n); runMods(sim, 'death', { person: n });
+  scheduleFuneral(sim, n, [...near].filter(x => x.alive !== false).map(x => x.id)); sim.estates.push(rec); chron(sim, `${n.name} dies, aged ${n.age}.`); refillKey(sim, deadJob, n); runMods(sim, 'death', { person: n });
   if (heirs.some(h => h.isPlayer) || near.has(sim.player)) log(sim, 'family', `${n.name} has died, aged ${n.age}.`, [n.id], true);
 }
 

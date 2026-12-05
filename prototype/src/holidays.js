@@ -1,7 +1,7 @@
 // What a holiday does: the town's mood rises, families draw closer, and the player can celebrate, give gifts, hand out and collect
 // Halloween candy, and host a holiday dinner. Each is once per holiday. Shops close on the major ones (calendar.js).
 import { DAY, clamp, log, rel, first, bld } from './state.js';
-import { holidayOnDay, nextHoliday, termBreak } from './calendar.js';
+import { holidayOnDay, nextHoliday, termBreak, noteQuiet } from './calendar.js';
 import { ensureInv, placeItem } from './inventory.js';
 import { hourOf } from './state.js';
 
@@ -28,13 +28,13 @@ export const birthdaysToday = sim => { const d = holDay(sim), k = d % 365; retur
 export function holidayDaily(sim) {
   const d = holDay(sim); if (sim.holidaySeen === d) return; sim.holidaySeen = d;
   const bd = birthdaysToday(sim); for (const n of bd) n.mood = clamp((n.mood ?? 50) + 8);
-  const pl = sim.player; if (pl && !pl.dummy && bd.includes(pl)) sim.alerts.push({ kind: 'birthday', title: 'Happy birthday', text: `It is your birthday. Throw a party from the City tab, or just enjoy the day.` });
+  const pl = sim.player; if (pl && !pl.dummy && bd.includes(pl)) noteQuiet(sim, { kind: 'birthday', title: 'Happy birthday', text: `It is your birthday. Throw a party from the City tab, or just enjoy the day.` }, log);
   const br = termBreak(d), prev = termBreak(d - 1); if (br && !prev) log(sim, 'school', `School is out: ${br.name} begins.`, [], true); else if (!br && prev) log(sim, 'school', `School is back after ${prev.name}.`, [], true);
   const h = todayHoliday(sim); if (!h) return;
   for (const n of sim.npcs) { if (n.alive === false || n.arrested || n.dummy) continue; n.mood = clamp((n.mood ?? 50) + (h.major ? 10 : 7)); }
   if (h.id === 'thanksgiving' || h.id === 'xmas' || h.id === 'xmaseve') for (const n of sim.npcs) { if (!n.hh) continue; for (const m of n.hh) if (m !== n && m.alive !== false) { const r = rel(n, m); r.aff = clamp(r.aff + 2, -100, 100); } }
   log(sim, 'holiday', `It is ${h.name}. ${h.blurb}`, [], true);
-  const p = sim.player; if (p && !p.dummy) sim.alerts.push({ kind: 'holiday', title: h.name, text: `${h.blurb}${h.major ? ' The shops and offices are closed.' : ''} Open the City tab for things to do.` });
+  const p = sim.player; if (p && !p.dummy) noteQuiet(sim, { kind: 'holiday', title: h.name, text: `${h.blurb}${h.major ? ' The shops and offices are closed.' : ''} Open the City tab for things to do.` }, log);
 }
 
 export function holidayAction(sim, what, id) {

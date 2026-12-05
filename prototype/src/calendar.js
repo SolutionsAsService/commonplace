@@ -34,3 +34,6 @@ const OPEN_ALWAYS = new Set(['diner', 'bar', 'hotel', 'police', 'fire', 'house',
 // school holidays: the long summer break, Christmas and spring break
 export function termBreak(day) { const { m, d } = dateOfDay(day); if ((m === 5 && d >= 5) || m === 6 || (m === 7 && d <= 24)) return { id: 'summer', name: 'summer break' }; if ((m === 11 && d >= 20) || (m === 0 && d <= 3)) return { id: 'winter', name: 'winter break' }; if (m === 2 && d >= 22 && d <= 29) return { id: 'spring', name: 'spring break' }; return null; }
 export const closedOnHoliday = (kind, t) => { const day = Math.floor(t / 1440), h = holidayOnDay(day); if (kind === 'school' && termBreak(day)) return true; return !!(h && h.major && !OPEN_ALWAYS.has(kind)); };
+// a notice for the player, unless a time skip is running (a year of skipping must not queue a year of notices)
+// (it goes to the journal as news, not as a pop-up, so a holiday never interrupts what you are doing)
+export const noteQuiet = (sim, alert, logFn) => { if (!sim.skipping && logFn) logFn(sim, alert.kind, `${alert.title}: ${alert.text}`, [], true); };

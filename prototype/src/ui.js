@@ -2,6 +2,7 @@ import { roleLabel, flavorOf, isRural } from './flavor.js';
 import { skyOf, fairOf } from './weather.js';
 import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
 import { termBreak } from './calendar.js';
+import { funeralToday, anniversaryOf, PARADE_DAYS } from './milestones.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
 import { COUNTY_KEYS, drawCounty } from './county.js';
@@ -79,8 +80,9 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile]'); if (!t) return;
       const d = t.dataset;
+      if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -571,8 +573,17 @@ export class UI {
       if (h.gift) { const rows = Object.keys(p.rel).map(Number).map(id => sim.byId[id]).filter(n => n && n.alive !== false && n !== p).sort((a, b) => (rel(p, b).fam + rel(p, b).aff) - (rel(p, a).fam + rel(p, a).aff)).slice(0, 6); out += '<div class="sec">Give a gift ($25)</div><div class="btns">' + rows.map(n => `<button class="btn dim" data-cal="gift:${n.id}">${esc(first(n.name))}</button>`).join('') + '</div>'; }
     } else if (nx) out += `<div class="kv"><span>Next: ${esc(nx.name)}</span><b>in ${nx.inDays} day${nx.inDays > 1 ? 's' : ''}</b></div>`;
     const br = termBreak(day); if (br) out += `<div class="kv"><span>School</span><b>${esc(br.name)}</b></div>`;
+    out += this.milestoneBlock();
     const bd = birthdaysToday(sim); if (bd.length) { out += '<div class="sec">Birthdays today</div>'; out += bd.includes(p) ? '<p class="hint">It is your birthday.</p><div class="btns"><button class="btn dim" data-cal="bparty">Throw a party $60</button></div>' : ''; out += '<div class="btns">' + bd.filter(n => n !== p && rel(p, n, false)).slice(0, 6).map(n => `<button class="btn dim" data-cal="bgift:${n.id}">${esc(first(n.name))} turns ${n.age + 1}: $20</button>`).join('') + '</div>'; }
     return out;
+  }
+  milestoneBlock() {
+    const sim = this.sim, p = sim.player, day = Math.floor(sim.t / 1440), ho = todayHoliday(sim); let o = '';
+    const f = funeralToday(sim); if (f) o += `<div class="sec">Funeral today</div><p class="hint">${esc(f.name)}, ${f.age}. The service is between ten and two.</p><div class="btns"><button class="btn dim" data-mile="funeral">Attend</button><button class="btn dim" data-mile="flowers">Send flowers $15</button><button class="btn dim" data-mile="eulogy">Speak</button></div>`;
+    const a = anniversaryOf(sim); if (a) o += `<div class="sec">Anniversary</div><p class="hint">Year ${a.years} with ${esc(first(a.spouse.name))}.</p><div class="btns"><button class="btn dim" data-mile="anniversary">Dinner out $30</button></div>`;
+    const b = termBreak(day); if (b && b.id === 'summer' && p.age >= 14 && p.age <= 21 && !p.job) o += '<div class="btns"><button class="btn dim" data-mile="summerjob">Summer job $35</button></div>';
+    if (ho && PARADE_DAYS.has(ho.id)) o += '<div class="btns"><button class="btn dim" data-mile="parade">Watch the parade</button></div>';
+    return o;
   }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
