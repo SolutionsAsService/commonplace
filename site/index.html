@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commonplace: a living world simulator you can play in your browser</title>
+<meta name="description" content="Commonplace is a living town simulator drawn like a storybook. Nobody is scripted: people work, love, gossip, farm, break the law and grow old, and you can play any of them. Free, in your browser, open to contributions.">
+<meta property="og:title" content="Commonplace: a living world simulator">
+<meta property="og:description" content="Simulate everything, prescribe nothing. A town of people with minds of their own, in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fbf2de">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="mark" href="./" aria-label="Commonplace, home">Common<b>place</b></a>
+    <button class="menu" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul id="menu">
+      <li><a href="#play">Play</a></li>
+      <li><a href="#world">The world</a></li>
+      <li><a href="#gallery">Gallery</a></li>
+      <li><a href="#make">Make it yours</a></li>
+      <li><a href="contribute/">Contribute</a></li>
+      <li><a class="btn small ghost" href="https://github.com/SolutionsAsService/commonplace">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">A living world simulator</span>
+      <h1>Simulate <em>everything.</em> <span>Prescribe nothing.</span></h1>
+      <p class="lead">A town of people with needs, memories, grudges and gossip, drawn like a storybook. Nobody follows a script. You are not the main character: click anyone and play their life instead.</p>
+      <div class="cta">
+        <a class="btn go" href="#play">&#9654; Play in your browser</a>
+        <a class="btn ghost" href="contribute/">Help build it</a>
+      </div>
+      <ul class="chips" aria-label="Facts">
+        <li>No install, no account</li><li>One HTML file</li><li>Every run replays exactly</li><li>Open to contributions</li>
+      </ul>
+    </div>
+    <div class="shot"><img src="img/town-large.webp" width="1440" height="900" alt="Maplewood, a large river town at golden hour, with its streets, shops, a clock tower and a mill, and people walking about." fetchpriority="high"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="stats" aria-label="Commonplace in numbers">
+    <div class="stat"><b>5</b><span>town sizes, hamlet to metropolis</span></div>
+    <div class="stat"><b>6</b><span>art themes, from river to desert</span></div>
+    <div class="stat"><b>7</b><span>counties of connected towns</span></div>
+    <div class="stat"><b>14</b><span>holidays on a real calendar</span></div>
+    <div class="stat"><b>40</b><span>test scripts keep it honest</span></div>
+  </div>
+</div>
+
+<section id="why">
+  <div class="wrap">
+    <p class="kicker">The idea</p>
+    <h2>A world that keeps going without you</h2>
+    <p class="sub">Most games wait for the player. Commonplace does not. Close the tab for a week and the town has had rows, weddings, a fire and a funeral. Come back and read about it in the morning paper.</p>
+    <div class="pillars">
+      <div class="card"><div class="ico" aria-hidden="true">&#128101;</div><h3>You are not the main character</h3><p>You start as a freelance journalist, but anyone in town can be played from their card: the baker, a child, your own heir. The world never needed you in the first place.</p></div>
+      <div class="card t"><div class="ico" aria-hidden="true">&#128172;</div><h3>Nothing is scripted</h3><p>People choose what to do from their needs, their memory and their personality. A rumour loses a little truth at every retelling, and the person it names can be hurt by it.</p></div>
+      <div class="card r"><div class="ico" aria-hidden="true">&#8635;</div><h3>Everything replays</h3><p>A world is a seed plus the commands you gave it. Saves are tiny, shared worlds are a short code, and a bug report can be replayed move for move.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="play" class="alt">
+  <div class="wrap">
+    <p class="kicker">Try it</p>
+    <h2>Play it here</h2>
+    <p class="sub">The whole game is one page. Click a person to act, click the ground to walk, click a building to go in. Drag to pan, scroll to zoom, and use the arrows to turn the town.</p>
+    <div class="play">
+      <div class="screen" id="screen" style="background-image:url(img/title.webp)">
+        <div class="poster"><button class="btn go" id="load-game" type="button">&#9654; Load the game</button></div>
+      </div>
+      <div class="playbar">
+        <span>Saves stay in this browser. Press <kbd>Space</kbd> to pause. Works best on a laptop or tablet.</span>
+        <a class="btn small teal" id="full-game" href="play/" target="_blank" rel="noopener">Open full screen</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="world">
+  <div class="wrap">
+    <p class="kicker">What is in it</p>
+    <h2>A lot of town for one web page</h2>
+    <p class="sub">Every system is simulated rather than scripted, and each one can touch the others: a flood closes the mill, the mill's workers go broke, someone shoplifts, a witness gets it wrong.</p>
+    <div class="grid3">
+      <div class="card"><div class="ico" aria-hidden="true">&#129504;</div><h3>People with minds</h3><p>Eight personality traits, five needs, a job, a home, forty memories and a record of how they feel about everyone. They plan, act, and think it over afterwards.</p></div>
+      <div class="card t"><div class="ico" aria-hidden="true">&#128240;</div><h3>Rumours and the Ledger</h3><p>Facts spread by witnessing, being told or reading the 6 AM paper, and get distorted on the way. Write the news yourself, with sources, or be libelled by it.</p></div>
+      <div class="card b"><div class="ico" aria-hidden="true">&#128188;</div><h3>Work, money and shops</h3><p>Twenty-one jobs on shifts, promotions, rent, wages, your own business, staff, prices and loans. A bank that calls in the debt.</p></div>
+      <div class="card r"><div class="ico" aria-hidden="true">&#128149;</div><h3>Love, family, dynasty</h3><p>Dating to marriage, children, a family tree, wills and disputes. When you die you choose which heir to play, and the town remembers your name.</p></div>
+      <div class="card p"><div class="ico" aria-hidden="true">&#9878;</div><h3>Police, courts, fire</h3><p>Officers interview witnesses, evidence adds up, cases go to a judge, sentences are served in a cell block. Firefighters rescue people from real fires.</p></div>
+      <div class="card g"><div class="ico" aria-hidden="true">&#128506;</div><h3>Counties of towns</h3><p>Seven counties built from SHADW Terrain maps. Walk, hitch, take the bus, drive or ride the coach between towns that live on while you are away.</p></div>
+      <div class="card"><div class="ico" aria-hidden="true">&#9748;</div><h3>Weather, seasons, holidays</h3><p>Rain, fog, snow and storms drawn over the world. Fourteen holidays: shops close, fireworks go up, children trick or treat, schools break for the summer.</p></div>
+      <div class="card t"><div class="ico" aria-hidden="true">&#127806;</div><h3>Country life</h3><p>Lease a field and sow by the season, raise calves for the Saturday auction, enter the livestock show, ride the rodeo. Or rustle, and brew moonshine.</p></div>
+      <div class="card r"><div class="ico" aria-hidden="true">&#127890;</div><h3>What you carry</h3><p>Pockets, a waistband, a bag, a suitcase, a car trunk and a barn loft. Where you hide things decides what a search finds, and how fast you can draw.</p></div>
+    </div>
+    <p class="note"><strong>A note on content.</strong> The underworld is part of the simulation: a mafia, street gangs, a drug trade, guns, shootouts and prison. It is drawn in the same storybook style, never gratuitously, and you can play a whole life without touching it. It is not for young children.</p>
+  </div>
+</section>
+
+<section id="gallery" class="alt">
+  <div class="wrap">
+    <p class="kicker">Gallery</p>
+    <h2>Drawn like a graphic novel</h2>
+    <p class="sub">One clean ink line, flat cel shading and bright pastel facades. Everything you see is generated and drawn live in the browser, with no image files in the game.</p>
+    <div class="gallery">
+      <button class="wide" type="button" data-full="img/country.webp" data-alt="A farm-country town with a creek and dirt roads." data-cap="A county town in farm country: a creek, dirt roads and a grain mill."><figure style="margin:0"><img loading="lazy" src="img/country-sm.webp" alt="A farm-country town with a creek and dirt roads."><figcaption>Farm country, a creek and a grain mill</figcaption></figure></button>
+      <button type="button" data-full="img/interior.webp" data-alt="A cutaway apartment room with a bed, bookcase and a person standing in it." data-cap="Every enterable building is a cutaway room you can walk about in."><figure style="margin:0"><img loading="lazy" src="img/interior-sm.webp" alt="A cutaway apartment room."><figcaption>Inside: a cutaway room</figcaption></figure></button>
+      <button type="button" data-full="img/county-map.webp" data-alt="The county map panel showing towns joined by roads." data-cap="The county map: towns, roads, rivers and how to get there."><figure style="margin:0"><img loading="lazy" src="img/county-map-sm.webp" alt="The county map panel."><figcaption>The county map</figcaption></figure></button>
+      <button type="button" data-full="img/rain.webp" data-alt="A town in the rain." data-cap="Rain over Quail Run: slower roads, and the dogs stay in."><figure style="margin:0"><img loading="lazy" src="img/rain-sm.webp" alt="A town in the rain."><figcaption>Rain, and the roads slow down</figcaption></figure></button>
+      <button type="button" data-full="img/snow.webp" data-alt="A mountain town in snow." data-cap="Snow in the Hollow Ridge hills: only winter wheat survives."><figure style="margin:0"><img loading="lazy" src="img/snow-sm.webp" alt="A mountain town in snow."><figcaption>Snow in the hills</figcaption></figure></button>
+      <button type="button" data-full="img/halloween.webp" data-alt="A town at dusk on Halloween with bats and a purple tint." data-cap="Halloween: a purple dusk, bats, and children out for sweets."><figure style="margin:0"><img loading="lazy" src="img/halloween-sm.webp" alt="A town at dusk on Halloween."><figcaption>Halloween dusk</figcaption></figure></button>
+      <button type="button" data-full="img/july4.webp" data-alt="A coastal town at night with fireworks." data-cap="Fireworks on the Fourth of July in a coastal town."><figure style="margin:0"><img loading="lazy" src="img/july4-sm.webp" alt="A coastal town at night with fireworks."><figcaption>Fireworks on the Fourth</figcaption></figure></button>
+      <button type="button" data-full="img/people.webp" data-alt="The People panel listing everyone you know and how it stands." data-cap="Who you know, what they do, and how it stands between you."><figure style="margin:0"><img loading="lazy" src="img/people-sm.webp" alt="The People panel."><figcaption>People and how it stands</figcaption></figure></button>
+      <button type="button" data-full="img/business.webp" data-alt="The Business panel with cash, loans and your shops." data-cap="Cash, loans, your shops and the town's ledger."><figure style="margin:0"><img loading="lazy" src="img/business-sm.webp" alt="The Business panel."><figcaption>Money, loans and shops</figcaption></figure></button>
+      <button type="button" data-full="img/desert.webp" data-alt="A desert-themed town with long shadows." data-cap="The desert theme: a canal town in the sand."><figure style="margin:0"><img loading="lazy" src="img/desert-sm.webp" alt="A desert-themed town."><figcaption>Desert theme</figcaption></figure></button>
+      <button type="button" data-full="img/industrial.webp" data-alt="An industrial-themed foundry town." data-cap="The industrial theme: a foundry town, chimneys and haze."><figure style="margin:0"><img loading="lazy" src="img/industrial-sm.webp" alt="An industrial-themed town."><figcaption>Industrial theme</figcaption></figure></button>
+      <button type="button" data-full="img/creator.webp" data-alt="The character customisation screen." data-cap="Character customisation: faces, hair, bodies, outfits and extras."><figure style="margin:0"><img loading="lazy" src="img/creator-sm.webp" alt="The character customiser."><figcaption>Build your own person</figcaption></figure></button>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap two">
+    <div>
+      <p class="kicker">Under the hood</p>
+      <h2>Small, plain and testable</h2>
+      <p>Commonplace is plain JavaScript modules bundled into a single HTML file. There is no framework, no server and no dependency. The simulation is deterministic: one seeded random stream, one command log.</p>
+      <ul>
+        <li><strong>Replayable.</strong> A save is a seed and the commands you gave it. Loading replays them.</li>
+        <li><strong>Tested.</strong> Forty scripts run the town headless and check what <em>should</em> emerge: arrests, weddings, rumours, harvests.</li>
+        <li><strong>Learnable.</strong> A reinforcement-learning agent in the repository plays it as a gym environment.</li>
+        <li><strong>Grounded.</strong> Counties come from SHADW Terrain maps, addressed by a phrase: the same words, the same land.</li>
+      </ul>
+    </div>
+    <pre aria-label="Commands to build and test"><code><span class="c"># build the one-file game</span>
+node tools/build.mjs
+
+<span class="c"># run every test script</span>
+node tools/test-all.mjs
+
+<span class="c"># grow a new county from a phrase</span>
+node tools/county-gen.mjs <span class="s">"Willow Bend"</span> python
+
+<span class="c"># a world is just a seed and some commands</span>
+<span class="k">const</span> sim = createSim(<span class="s">1842</span>, { size: <span class="s">'small'</span> })
+tick(sim)</code></pre>
+  </div>
+</section>
+
+<section id="make" class="alt">
+  <div class="wrap two">
+    <div>
+      <p class="kicker">Make it yours</p>
+      <h2>Change the world from inside the game</h2>
+      <p>Open the Studio. Edit the town you are standing in, paint the ground, rename and recolour buildings, and write mods in a small safe language that can read facts and call a fixed set of actions. No code runs outside its sandbox, and mods travel inside saves and share codes.</p>
+      <p><a class="btn teal" href="contribute/#mods">Write a mod</a></p>
+    </div>
+    <pre aria-label="An example mod"><code>(mod <span class="s">"Lantern Night"</span>
+  <span class="c">; every Friday at 6 PM the town hangs lanterns</span>
+  (on hourly
+    (when (and (= (weekday) <span class="s">5</span>) (= (hour) <span class="s">18</span>))
+      (news <span class="s">"Lanterns go up along the streets tonight."</span>)
+      (each p (people) (add-mood p <span class="s">6</span>)))))</code></pre>
+  </div>
+</section>
+
+<section id="contribute" class="band">
+  <div class="wrap">
+    <p class="kicker">Contribute</p>
+    <h2>Commonplace is meant to be added to</h2>
+    <p class="sub">A living world gets better the more people live in it. Whether you can draw, write, test, code or just notice things, there is a small first step that fits you, and most of them are one file.</p>
+    <div class="grid3">
+      <div class="card"><div class="ico" aria-hidden="true">&#127918;</div><h3>Play, then tell us</h3><p>Find a moment that felt alive, or one that felt wrong. A seed, a size and a sentence is a perfect bug report, because it replays.</p></div>
+      <div class="card t"><div class="ico" aria-hidden="true">&#128220;</div><h3>Write a mod</h3><p>A festival, a scandal, a harvest tax, a haunted house. Ten lines of the mod language and no build step.</p></div>
+      <div class="card r"><div class="ico" aria-hidden="true">&#127912;</div><h3>Draw a part</h3><p>A hairstyle, a hat, an outfit. Each is one list entry and one drawing function, and the customiser picks it up.</p></div>
+      <div class="card b"><div class="ico" aria-hidden="true">&#127758;</div><h3>Grow a county</h3><p>Choose a phrase, generate the land, and the towns appear. A county is one small JSON file.</p></div>
+      <div class="card g"><div class="ico" aria-hidden="true">&#128736;</div><h3>Build a slice</h3><p>Pick a line from the roadmap, such as a cemetery, parade floats or a county festival, and build it with a test beside it.</p></div>
+      <div class="card p"><div class="ico" aria-hidden="true">&#9989;</div><h3>Test and document</h3><p>Write a scenario that checks something should emerge. Fix a sentence. Explain a system. Both are real work and both are welcome.</p></div>
+    </div>
+    <p style="margin-top:34px"><a class="btn go" href="contribute/">Read the contributing guide</a> &nbsp; <a class="btn ghost" href="https://github.com/SolutionsAsService/commonplace/issues">Open an issue</a></p>
+  </div>
+</section>
+
+<section id="next">
+  <div class="wrap">
+    <p class="kicker">What is next</p>
+    <h2>The roadmap is open</h2>
+    <p class="sub">Thirty-seven slices are built. These are the next candidates, and any of them can be yours.</p>
+    <ul class="road">
+      <li>A cemetery and graves to visit</li><li>Parade floats in the street</li><li>County-town festivals</li><li>Seasonal shop stock</li><li>A farm auction when a loan defaults</li><li>A hay barn and a second field</li><li>Snow settling on the ground</li><li>Rain on the windows indoors</li><li>A critic round and a hand playtest</li><li><strong>Your idea</strong></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <div>
+      <a class="mark" href="./">Common<b>place</b></a>
+      <small>A living world simulator. Made by SolutionsAsService and open to everyone who wants to add to it.</small>
+    </div>
+    <div><h4>Play</h4><ul><li><a href="#play">Play in the browser</a></li><li><a href="play/">Full screen</a></li><li><a href="#gallery">Gallery</a></li></ul></div>
+    <div><h4>Build</h4><ul><li><a href="contribute/">Contributing guide</a></li><li><a href="contribute/#mods">Writing a mod</a></li><li><a href="https://github.com/SolutionsAsService/commonplace">Source on GitHub</a></li></ul></div>
+    <div><h4>Read</h4><ul><li><a href="https://github.com/SolutionsAsService/commonplace/tree/main/design">Design documents</a></li><li><a href="https://github.com/SolutionsAsService/commonplace/blob/main/prototype/ROADMAP.md">Roadmap</a></li><li><a href="https://github.com/SolutionsAsService/commonplace/blob/main/prototype/GDADA-LOG.md">Design log</a></li></ul></div>
+  </div>
+</footer>
+
+<div class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot">
+  <button class="btn small ghost x" type="button" aria-label="Close">Close</button>
+  <figure><img alt="" src=""><figcaption></figcaption></figure>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>

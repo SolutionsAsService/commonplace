@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contributing to Commonplace</title>
+<meta name="description" content="How to add to Commonplace: play and report, write a mod, draw a hairstyle, grow a county, build a slice, or write a test. Setup, project map and the rules that keep a living world replayable.">
+<meta property="og:title" content="Contributing to Commonplace">
+<meta property="og:description" content="Commonplace is meant to be added to. Here is how, from a ten-line mod to a whole new system.">
+<meta property="og:image" content="../img/og.jpg">
+<meta name="theme-color" content="#fbf2de">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="mark" href="../" aria-label="Commonplace, home">Common<b>place</b></a>
+    <button class="menu" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul id="menu">
+      <li><a href="../#play">Play</a></li><li><a href="../#world">The world</a></li><li><a href="../#gallery">Gallery</a></li><li><a href="../#make">Make it yours</a></li>
+      <li><a href="./" aria-current="page">Contribute</a></li><li><a class="btn small ghost" href="https://github.com/SolutionsAsService/commonplace">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main" class="doc">
+<div class="wrap docgrid">
+  <nav class="toc" aria-label="On this page">
+    <ul>
+      <li><a href="#welcome">Welcome</a></li><li><a href="#ways">Ways to add</a></li><li><a href="#setup">Ten-minute setup</a></li><li><a href="#mods">Write a mod</a></li><li><a href="#art">Draw a part</a></li><li><a href="#counties">Grow a county</a></li><li><a href="#slice">Build a slice</a></li><li><a href="#tests">Write a test</a></li><li><a href="#map">Project map</a></li><li><a href="#rules">The rules</a></li><li><a href="#pr">Sending it in</a></li><li><a href="#bugs">Reporting a bug</a></li><li><a href="#ideas">Ideas to pick up</a></li><li><a href="#care">Looking after each other</a></li>
+    </ul>
+  </nav>
+
+  <article>
+    <p class="kicker">Contributing</p>
+    <h1>Help build the town</h1>
+    <p class="sub" id="welcome">Commonplace is meant to be added to. It is small enough to read in an afternoon, it runs from one file, and every system is built to be extended by someone who has never seen the rest. If you have an idea, you are already qualified.</p>
+
+    <div class="callout good"><p><strong>The shortest path.</strong> Play for ten minutes. Notice one thing that felt alive or one thing that felt wrong. Open an issue with the seed and one sentence. That is a contribution, and it is a good one.</p></div>
+
+    <h2 id="ways">Ways to add</h2>
+    <p>Pick what fits the hour you have.</p>
+    <table>
+      <tr><th>You have</th><th>Do this</th><th>You touch</th></tr>
+      <tr><td>10 minutes</td><td><span class="tag">Report</span> Play and report a moment, with the seed (see <a href="#bugs">reporting</a>).</td><td>An issue</td></tr>
+      <tr><td>An hour</td><td><span class="tag t">Mod</span> Write a mod: a festival, a scandal, a tax, a ghost.</td><td>One script, in the Studio</td></tr>
+      <tr><td>An hour</td><td><span class="tag r">Art</span> Add a hairstyle, hat, outfit or accessory.</td><td><code>looks.js</code>, <code>draw_people.js</code></td></tr>
+      <tr><td>An evening</td><td><span class="tag b">World</span> Generate a county from a phrase, or a world preset.</td><td>One JSON file</td></tr>
+      <tr><td>An evening</td><td><span class="tag t">Test</span> Write a scenario that checks something should emerge.</td><td>One file in <code>tools/</code></td></tr>
+      <tr><td>A weekend</td><td><span class="tag">Slice</span> Build a feature from the roadmap, with its test.</td><td>A module, a test, two log lines</td></tr>
+      <tr><td>Any time</td><td><span class="tag r">Docs</span> Fix a sentence, explain a system, caption a screenshot.</td><td>Markdown</td></tr>
+    </table>
+
+    <h2 id="setup">Ten-minute setup</h2>
+    <p>You need <strong>Node 22 or newer</strong> and a browser. There is nothing to install: the game has no dependencies.</p>
+    <ol class="steps">
+      <li><div><strong>Get the code</strong><span><code>git clone https://github.com/SolutionsAsService/commonplace</code>, then <code>cd commonplace/prototype</code>.</span></div></li>
+      <li><div><strong>Build the game</strong><span><code>node tools/build.mjs</code> writes <code>dist/commonplace.html</code>. Open it in a browser. That is the whole game.</span></div></li>
+      <li><div><strong>Run the tests</strong><span><code>node tools/test-all.mjs</code> runs every script and prints one line each. Add <code>--fast</code> to skip the slow ones, or name a script: <code>node tools/test-all.mjs scenario5</code>.</span></div></li>
+      <li><div><strong>Make a change, rebuild, look</strong><span>Edit a file in <code>src/</code>, rebuild, refresh. Add <code>?play=1</code> to the page address to skip the title screen.</span></div></li>
+    </ol>
+    <div class="callout"><p>The browser smoke test (<code>node tools/smoke.cjs</code>, or <code>test-all.mjs --smoke</code>) drives the real page with Playwright. You only need it if you touch the interface.</p></div>
+
+    <h2 id="mods">Write a mod</h2>
+    <p>The gentlest way in. A mod is one script in a small Lisp-style language. It is not JavaScript: it can read a fixed list of facts and call a fixed list of actions under a step budget, so a mod someone shares can never harm your browser.</p>
+    <ol class="steps">
+      <li><div><strong>Open Studio, then Mods</strong><span>Pick an example, change it, press <em>Save mod</em>, then <em>Restart world with mods</em>.</span></div></li>
+      <li><div><strong>Listen for an event</strong><span><code>daily</code>, <code>hourly</code>, <code>birth</code>, <code>death</code>, <code>wedding</code>, <code>breakup</code>.</span></div></li>
+      <li><div><strong>Share it</strong><span>Mods travel inside share codes (Studio, then Share). Paste a code in an issue to show people what you made.</span></div></li>
+    </ol>
+<pre><code>(mod <span class="s">"Harvest Tax"</span>
+  (on daily
+    (when (and (= (month) <span class="s">11</span>) (chance <span class="s">0.2</span>))
+      (let p (random-person))
+      (news (format <span class="s">"The county assessor visits {0}."</span> (first-name p)))
+      (add-mood p <span class="s">-4</span>))))</code></pre>
+    <p>The full list of events, forms and actions is in <a href="https://github.com/SolutionsAsService/commonplace/blob/main/prototype/MODS.md">MODS.md</a>. If a mod needs a fact or an action that does not exist, that is a great small change to the engine: add it to <code>src/mods.js</code> with a test.</p>
+
+    <h2 id="art">Draw a part</h2>
+    <p>People are assembled from parts, and every list of parts lives in <code>src/looks.js</code>: hair styles, face shapes, eyes, brows, outfits, hats, glasses, bags. The customiser, the town generator and the sprite renderer all read the same lists.</p>
+    <ul class="check">
+      <li>Add an entry to the list, such as a new line in <code>HAIR_STYLES</code>.</li>
+      <li>Add its drawing case in <code>src/draw_people.js</code>. Draw in the house style: one dark-navy ink line, flat two-tone shading, no gradients.</li>
+      <li>Open the game with <code>?play=1</code>, pick your part in the customiser, and in the browser console run <code>game.spriteSheet()</code> to see every sprite side by side (<code>game.spriteMetrics()</code> prints how distinct they are). A new part should be easy to tell from its neighbours.</li>
+    </ul>
+    <p>The art rules are written down and measured: <a href="https://github.com/SolutionsAsService/commonplace/blob/main/prototype/THEME.md">THEME.md</a>. Read the table once. It is short.</p>
+
+    <h2 id="counties">Grow a county</h2>
+    <p>A county is a set of towns joined by roads, built from a SHADW Terrain map that is addressed by a phrase. The same words always give the same land.</p>
+    <ol class="steps">
+      <li><div><strong>Get SHADW Terrain</strong><span>Clone <code>PrometheusIntelligence/shadw-terrain</code> beside this repository, or point <code>SHADW_TERRAIN</code> at it.</span></div></li>
+      <li><div><strong>Generate</strong><span><code>node tools/county-gen.mjs "Willow Bend" python</code>. The engine can be <code>ts</code>, <code>python</code>, <code>go</code>, <code>rust</code> or <code>dart</code>: they all produce the same terrain. (<code>tools/county.mjs</code> builds from the realm maps instead.)</span></div></li>
+      <li><div><strong>Index and look</strong><span><code>node tools/county-index.mjs</code>, rebuild, and pick it in Settings. Towns are named, sized and given a setting (river, lake, forest, prairie) from the land around them.</span></div></li>
+    </ol>
+    <p>Pick a phrase that means something to you. A county named for your home town is a lovely thing to give a game.</p>
+
+    <h2 id="slice">Build a slice</h2>
+    <p>A slice is one new feature: a system, a holiday, a place, a way to make trouble. The project has built thirty-seven of them in the same shape, and you can follow it.</p>
+    <ol class="steps">
+      <li><div><strong>Pick one</strong><span>From <a href="#ideas">the ideas below</a> or <a href="https://github.com/SolutionsAsService/commonplace/blob/main/prototype/ROADMAP.md">ROADMAP.md</a>. Say so in an issue, so two people do not build the same thing.</span></div></li>
+      <li><div><strong>Write the module</strong><span>One file in <code>src/</code>, added to the build order in <code>tools/build.mjs</code>. A player action is a command: a case in <code>apply</code> in <code>main.js</code>, calling your function, which returns <code>{ ok, text }</code>.</span></div></li>
+      <li><div><strong>Hook the daily tick</strong><span>If something should happen each morning, call it from the daily block in <code>sim.js</code>. If it should survive a time skip, call it from <code>skipTime</code> in <code>dynasty.js</code> too.</span></div></li>
+      <li><div><strong>Show it</strong><span>Put a section in the right tab in <code>ui.js</code>. Buttons use <code>data-</code> attributes and go through one click handler.</span></div></li>
+      <li><div><strong>Test it</strong><span>Write <code>tools/scenarioNN.mjs</code>. Test the rules, the limits and the ways it can fail, not just the happy path.</span></div></li>
+      <li><div><strong>Log it</strong><span>Add a row to <code>GDADA-LOG.md</code> and an entry to <code>ROADMAP.md</code>, saying what you built and what you left out.</span></div></li>
+    </ol>
+
+    <h2 id="tests">Write a test</h2>
+    <p>The tests are the project's memory. They do not check that a button works; they check that the <em>town</em> behaves: that a harvest pays, that a funeral is held, that a rumour distorts, that a replay is identical.</p>
+    <pre><code><span class="k">import</span> { createSim, tick } <span class="k">from</span> <span class="s">'../src/sim.js'</span>
+<span class="k">let</span> fails = <span class="s">0</span>
+<span class="k">const</span> ok = (c, m) =&gt; { console.log((c ? <span class="s">'PASS '</span> : <span class="s">'FAIL '</span>) + m); <span class="k">if</span> (!c) fails++ }
+
+<span class="k">const</span> s = createSim(<span class="s">1842</span>, { size: <span class="s">'small'</span> })
+<span class="k">for</span> (<span class="k">let</span> i = <span class="s">0</span>; i &lt; <span class="s">1440</span>; i++) tick(s)
+ok(s.npcs.length &gt; <span class="s">40</span>, <span class="s">'a town of more than forty people runs for a day'</span>)
+process.exit(fails ? <span class="s">1 : 0</span>)</code></pre>
+    <p>Tests print <code>PASS</code> or <code>FAIL</code> lines and exit non-zero on any failure. <code>test-all.mjs</code> finds them by name. A test that depends on a lucky seed will break the next time anything changes: build the situation you need, or measure over many runs and test a range.</p>
+
+    <h2 id="map">Project map</h2>
+    <table>
+      <tr><th>File</th><th>What it does</th></tr>
+      <tr><td><code>sim.js</code></td><td>Creates a world and runs it: the tick, the daily block, who is open when</td></tr>
+      <tr><td><code>world.js</code>, <code>themes.js</code></td><td>The town generator and its art themes</td></tr>
+      <tr><td><code>people.js</code>, <code>social.js</code></td><td>People, decisions, conversation, rumours, the police</td></tr>
+      <tr><td><code>career.js</code>, <code>business.js</code></td><td>Jobs, shifts, shops, wages, loans</td></tr>
+      <tr><td><code>romance.js</code>, <code>family.js</code>, <code>dynasty.js</code></td><td>Couples, births and deaths, heirs, time skips</td></tr>
+      <tr><td><code>court.js</code>, <code>emergency.js</code>, <code>prison.js</code></td><td>The law, fire and rescue, serving a sentence</td></tr>
+      <tr><td><code>crime.js</code>, <code>mafia.js</code>, <code>guns.js</code>, <code>arena.js</code></td><td>The underworld and fights</td></tr>
+      <tr><td><code>county.js</code>, <code>realm.js</code></td><td>Counties of towns and travel between them</td></tr>
+      <tr><td><code>calendar.js</code>, <code>holidays.js</code>, <code>milestones.js</code>, <code>weather.js</code></td><td>Dates, holidays, funerals, anniversaries, the sky</td></tr>
+      <tr><td><code>road.js</code>, <code>inventory.js</code></td><td>Country work, the road, and what you carry</td></tr>
+      <tr><td><code>mods.js</code>, <code>worldedit.js</code>, <code>studio.js</code></td><td>The mod language, the world editor, the Studio</td></tr>
+      <tr><td><code>render.js</code>, <code>draw_*.js</code></td><td>Everything drawn, all live on a canvas</td></tr>
+      <tr><td><code>ui.js</code>, <code>main.js</code></td><td>The panels, and the game loop with its command log</td></tr>
+    </table>
+    <p>Design intent lives in <a href="https://github.com/SolutionsAsService/commonplace/tree/main/design">design/</a>; the running record of every decision is <a href="https://github.com/SolutionsAsService/commonplace/blob/main/prototype/GDADA-LOG.md">GDADA-LOG.md</a>.</p>
+
+    <h2 id="rules">The rules</h2>
+    <p>Few, and each one protects something.</p>
+    <div class="callout warn"><p><strong>Never use <code>Math.random()</code> in the simulation.</strong> Use <code>sim.rng</code>. Everything replays from a seed; one stray random number and a saved world drifts into a different town.</p></div>
+    <ul class="check">
+      <li><strong>Player actions go through <code>exec</code>.</strong> A save is the seed plus the command list. If it is not a command, it is not saved.</li>
+      <li><strong>Top-level names are unique.</strong> The build joins every module into one scope and fails on a duplicate. Prefix what you add (<code>holKey</code>, not <code>key</code>).</li>
+      <li><strong>No dependencies.</strong> The game is one file with nothing to install. Please do not add a package.</li>
+      <li><strong>Nothing is scripted.</strong> Give people needs and let the consequences happen. If you write "at 9 AM the baker opens", it should come from opening hours, not from a cutscene.</li>
+      <li><strong>Notices are news, not pop-ups.</strong> Do not queue modal alerts during a time skip.</li>
+      <li><strong>Keep it replayable and the tests green.</strong> <code>node tools/test-all.mjs</code> before you send anything.</li>
+      <li><strong>Be honest in the log.</strong> Say what you built and what you did not. A limit that is written down is a gift to the next person.</li>
+    </ul>
+    <p>The underworld is part of the world, so grown-up themes are welcome when they are part of the simulation and drawn in the same storybook style. Gore for its own sake, targeting real people or groups, and anything that glorifies harm are not.</p>
+
+    <h2 id="pr">Sending it in</h2>
+    <ol class="steps">
+      <li><div><strong>Open an issue first</strong><span>For anything bigger than a fix: say what you want to build. A paragraph is plenty. We will tell you if it is already underway.</span></div></li>
+      <li><div><strong>Branch, build, test</strong><span>Keep one idea per pull request. Run <code>node tools/build.mjs</code> and <code>node tools/test-all.mjs</code>.</span></div></li>
+      <li><div><strong>Open the pull request</strong><span>Say what it does, how you checked it, and what it leaves out. A screenshot helps whenever you changed how something looks. Say how you would like to be credited.</span></div></li>
+      <li><div><strong>Talk it through</strong><span>Reviews are conversations. Expect questions, not verdicts.</span></div></li>
+    </ol>
+    <p>The <code>dist/</code> build and <code>src/county_data.js</code> are generated files that the repository keeps; rebuild them rather than editing them by hand.</p>
+
+    <h2 id="bugs">Reporting a bug</h2>
+    <p>Commonplace replays, so a good report is nearly a test. Include:</p>
+    <ul class="check">
+      <li>The <strong>seed, size and theme</strong> (Settings, then World), or the <strong>share code</strong> from Studio, then Share.</li>
+      <li>What you did, in a few steps, and what you expected.</li>
+      <li>A screenshot, and the browser and device.</li>
+      <li>If it is a saved game, the save (Settings, Save) lets us replay it move for move.</li>
+    </ul>
+
+    <h2 id="ideas">Ideas to pick up</h2>
+    <p>Each of these is roughly one slice. Claim one in an issue.</p>
+    <table>
+      <tr><th>Idea</th><th>Where it would live</th></tr>
+      <tr><td>A cemetery, with graves to visit and flowers to leave</td><td>Builds on funerals in <code>milestones.js</code></td></tr>
+      <tr><td>Parade floats drawn in the street on parade days</td><td><code>draw_weather.js</code> overlays, <code>holidays.js</code></td></tr>
+      <tr><td>A festival per county town (harvest fair, regatta, rodeo week)</td><td><code>weather.js</code> fair, <code>road.js</code></td></tr>
+      <tr><td>Seasonal shop stock: pumpkins, snow shovels, sunscreen</td><td><code>business.js</code>, <code>calendar.js</code></td></tr>
+      <tr><td>A farm auction when a loan goes bad</td><td><code>business.js</code> <code>seize</code>, <code>road.js</code></td></tr>
+      <tr><td>A hay barn, a second field, hired hands on day labour</td><td><code>road.js</code></td></tr>
+      <tr><td>Snow settling on the ground; rain on interior windows</td><td><code>draw_world.js</code>, <code>draw_interior.js</code></td></tr>
+      <tr><td>New mod examples, and new facts and actions for mods</td><td><code>mods.js</code></td></tr>
+      <tr><td>More hairstyles, hats, outfits and accessories</td><td><code>looks.js</code>, <code>draw_people.js</code></td></tr>
+      <tr><td>More counties and world presets</td><td><code>counties/</code>, <code>studio.js</code></td></tr>
+      <tr><td>A critic round on the art, or a written playtest</td><td>Anywhere: it is the most useful thing nobody has done yet</td></tr>
+      <tr><td>Translations of the interface text</td><td>A good first design question: open an issue to discuss</td></tr>
+    </table>
+
+    <h2 id="care">Looking after each other</h2>
+    <p>Be kind, be specific, and assume good faith. Critique the work and not the person. Newcomers are the point: answer the question you wish someone had answered for you. If something is not right, tell a maintainer in an issue or in private, and it will be dealt with.</p>
+
+    <div class="callout good"><p><strong>Ready?</strong> <a href="https://github.com/SolutionsAsService/commonplace/issues/new">Open an issue</a> and say what you would like to add. We would love to read it.</p></div>
+    <p><a class="btn go" href="https://github.com/SolutionsAsService/commonplace">Go to the repository</a> &nbsp; <a class="btn ghost" href="../">Back to the game</a></p>
+  </article>
+</div>
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <div><a class="mark" href="../">Common<b>place</b></a><small>A living world simulator. Open to everyone who wants to add to it.</small></div>
+    <div><h4>Play</h4><ul><li><a href="../#play">Play in the browser</a></li><li><a href="../play/">Full screen</a></li></ul></div>
+    <div><h4>Build</h4><ul><li><a href="./">Contributing guide</a></li><li><a href="https://github.com/SolutionsAsService/commonplace">Source on GitHub</a></li></ul></div>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>
