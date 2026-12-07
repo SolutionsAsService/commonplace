@@ -6,6 +6,8 @@ The friendly version of this guide, with pictures, is on the website (`site/cont
 
 **The shortest path:** play for ten minutes, notice one thing that felt alive or one thing that felt wrong, and open an issue with the seed and a sentence. That is a contribution, and a good one.
 
+> **Licence.** Commonplace is under the [PolyForm Shield License 1.0.0](LICENSE) (see [LICENSING.md](LICENSING.md)): fork and change it freely, but do not use it to provide a competing product. By sending a change you offer it under the same licence and confirm you wrote it or have the right to offer it. You keep the copyright in what you wrote.
+
 ## Ways to add
 
 | You have | Do this | You touch |
