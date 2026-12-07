@@ -10,6 +10,21 @@ const today = sim => dayOf(sim.t);
 const milMarks = p => (p.mil || (p.mil = {}));
 export const FLOWERS_COST = 15, ANNIVERSARY_DINNER = 30, SUMMER_PAY = 35;
 export const PARADE_DAYS = new Set(['memorial', 'july4', 'xmaseve']);
+export const PARADE_FLOATS = {
+  memorial: ['the veterans\' float', 'the brass band', 'the flag wagon', 'the fire engine'],
+  july4: ['the liberty float', 'the fife and drum', 'the ball-game wagon', 'the fire engine'],
+  xmaseve: ['the lantern float', 'the carol band', 'the tree wagon', 'Santa on the fire engine'],
+};
+// Parade floats are ambient, drawn exactly like traffic: a pure function of the day, the hour and the sim clock,
+// so a still frame repeats, a replay sees the same parade, and no simulation state or RNG is involved.
+export function paradeAt(sim, t = 0) {
+  const h = hourOf(sim.t), ho = holidayOnDay(today(sim));
+  if (!ho || !PARADE_DAYS.has(ho.id) || h < 11 || h >= 13) return [];
+  const w = sim.world, y = (w.hr[Math.floor(w.hr.length / 2)] || 0) + 0.6, L = w.W, names = PARADE_FLOATS[ho.id];
+  const out = [], m = sim.t + t, start = today(sim) * DAY + 11 * 60;
+  for (let i = 0; i < names.length; i++) out.push({ x: (((m - start) * 0.22 + (names.length - 1 - i) * 4) % L + L) % L, y, i, id: ho.id, kind: names[i] });
+  return out;
+}
 
 // ---- funerals ----
 export function scheduleFuneral(sim, n, nearIds) {
@@ -62,7 +77,8 @@ export function milestoneAction(sim, what, id) {
   }
   if (what === 'parade') {
     const ho = holidayOnDay(d); if (!ho || !PARADE_DAYS.has(ho.id)) return mReply(false, 'There is no parade today.'); if (h < 11 || h >= 13) return mReply(false, 'The parade is at noon, eleven to one.'); if (p.in != null) return mReply(false, 'Go out to Main Street.'); if (M['par' + d]) return mReply(false, 'You have seen it.');
-    M['par' + d] = 1; p.needs.fun = clamp(p.needs.fun + 25); p.needs.social = clamp(p.needs.social + 15); p.mood = clamp((p.mood ?? 50) + 6); return mReply(true, ho.id === 'xmaseve' ? 'Floats with lights, a brass band playing carols, and Santa on the fire engine.' : 'The high-school band, the fire engine, the veterans, and children with flags on the kerb.');
+    M['par' + d] = 1; p.needs.fun = clamp(p.needs.fun + 25); p.needs.social = clamp(p.needs.social + 15); p.mood = clamp((p.mood ?? 50) + 6);
+    return mReply(true, `On Main Street: ${PARADE_FLOATS[ho.id].join(', ')}. ${ho.id === 'xmaseve' ? 'Lights, carols and children with paper cups of cider on the kerb.' : ho.id === 'july4' ? 'Flags, a fife and drum, and children running alongside for the sweets they throw.' : 'The veterans salute, the band plays, and the town stands quietly for a while.'}`);
   }
   return mReply(false, 'What?');
 }

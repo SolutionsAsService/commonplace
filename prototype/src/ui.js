@@ -2,7 +2,8 @@ import { roleLabel, flavorOf, isRural } from './flavor.js';
 import { skyOf, fairOf } from './weather.js';
 import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
 import { termBreak, saleOnDay } from './calendar.js';
-import { funeralToday, anniversaryOf, PARADE_DAYS } from './milestones.js';
+import { funeralToday, anniversaryOf, PARADE_DAYS, PARADE_FLOATS } from './milestones.js';
+import { festivalOf, festivalAction, festivalOdds, FEST_ENTRY, FEST_FEAST, FEST_DAYS } from './festivals.js';
 import { cemGraves, cemAt, cemWeeds, cemDate, CEM_FLOWERS, CEM_STONE, CEM_FLOWER_DAYS, CEM_EPITAPHS, CEM_VISITS_PER_DAY } from './cemetery.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
@@ -83,8 +84,9 @@ export class UI {
   bind() {
     document.addEventListener('change', e => { if (e.target && e.target.id === 'cemphrase') this.cemPhrase = +e.target.value; });
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem],[data-fest]'); if (!t) return;
       const d = t.dataset;
+      if (d.fest) { const r = this.g.exec({ k: 'fest', what: d.fest }); this.toast(r && r.text, 7000); if (r && r.ok) sfx(d.fest === 'contest' ? 'coin' : 'blip'); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cem) {
         const [what, id] = d.cem.split(':');
         if (what === 'walk') { const c = this.sim.world.cemetery, r = this.g.exec({ k: 'walk', x: Math.round(c.x), y: Math.round(c.y) }); this.toast(r ? 'Walking to the cemetery.' : 'No path to the cemetery right now.', 4000); if (r) { this.g.renderer.follow = true; sfx('blip'); this.closePanel(); } return; }
@@ -92,7 +94,7 @@ export class UI {
         if (r && r.ok) sfx(what === 'flowers' ? 'coin' : 'blip');
         this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return;
       }
-      if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); if (what === 'parade' && r && r.ok) sfx('cheer'); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -175,7 +177,7 @@ export class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen) sfxForEvent(e.kind); if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court', 'fire', 'murder'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen) sfxForEvent(e.kind); if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court', 'fire', 'murder', 'festival'].includes(e.kind)) this.toast(e.kind === 'festival' ? e.text + ' Open the City tab.' : e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
     if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
@@ -596,7 +598,11 @@ export class UI {
     const f = funeralToday(sim); if (f) o += `<div class="sec">Funeral today</div><p class="hint">${esc(f.name)}, ${f.age}. The service is between ten and two.</p><div class="btns"><button class="btn dim" data-mile="funeral">Attend</button><button class="btn dim" data-mile="flowers">Send flowers $15</button><button class="btn dim" data-mile="eulogy">Speak</button></div>`;
     const a = anniversaryOf(sim); if (a) o += `<div class="sec">Anniversary</div><p class="hint">Year ${a.years} with ${esc(first(a.spouse.name))}.</p><div class="btns"><button class="btn dim" data-mile="anniversary">Dinner out $30</button></div>`;
     const b = termBreak(day); if (b && b.id === 'summer' && p.age >= 14 && p.age <= 21 && !p.job) o += '<div class="btns"><button class="btn dim" data-mile="summerjob">Summer job $35</button></div>';
-    if (ho && PARADE_DAYS.has(ho.id)) o += '<div class="btns"><button class="btn dim" data-mile="parade">Watch the parade</button></div>';
+    if (ho && PARADE_DAYS.has(ho.id)) {
+      const open = hourOf(sim.t) >= 11 && hourOf(sim.t) < 13;
+      o += `<p class="hint">Parade on Main Street, eleven to one: ${esc(PARADE_FLOATS[ho.id].join(', '))}.${open ? ' The floats are on the street now.' : ' Watch for it at noon.'}</p>`;
+      o += `<div class="btns"><button class="btn dim" data-mile="parade" ${open ? '' : 'disabled title="The parade is at noon, eleven to one."'}>Watch the parade</button></div>`;
+    }
     return o;
   }
   // the cemetery: stones from the town's funerals, flowers that wilt, and four small things to do there
@@ -624,6 +630,20 @@ export class UI {
     if (graves.length > recent.length) o += `<p class="hint">... and ${graves.length - recent.length} older stone${graves.length - recent.length === 1 ? '' : 's'} among the plots.</p>`;
     return o;
   }
+  // the town's own festival: three days a year, chosen by the land around it
+  festivalBlock() {
+    const f = festivalOf(this.sim); if (!f.id) return '';
+    let o = `<div class="sec">${f.on ? esc(f.name) : `${esc(f.name)} (in ${f.startsIn} day${f.startsIn === 1 ? '' : 's'})`}</div>`;
+    o += `<p class="hint">${esc(f.blurb)}. ${f.on ? `Day ${f.day + 1} of ${FEST_DAYS}; one occasion a year, nine in the morning to nine at night. Be out in the town.` : `The county fair still comes round every four weeks.`}</p>`;
+    if (f.on) {
+      const M = this.sim.player.fest || {}, day = Math.floor(this.sim.t / 1440), used = what => M[f.start + ':' + what + ':' + day];
+      const odds = Math.round(festivalOdds(this.sim, f) * 100), prize = this.sim.player.festHelp === f.start ? Math.round(f.prize * 1.1) : f.prize;
+      const btn = (what, label, title) => `<button class="btn dim" data-fest="${what}" ${used(what) ? 'disabled title="Done today. Come back tomorrow."' : `title="${title}"`}>${label}</button>`;
+      o += `<div class="btns">${btn('join', 'Join in', 'Free; lifts fun and social, once a day')}${btn('feast', `Eat $${FEST_FEAST}`, `$${FEST_FEAST}; fills hunger, once a day`)}${btn('contest', `Enter ${esc(f.contest)} $${FEST_ENTRY}`, `$${FEST_ENTRY} entry, ${odds}% odds from your ${f.skill} skill, $${prize} prize`)}${btn('help', 'Help set up', '15 energy for affection and a better draw in the contest')}</div>`;
+      o += `<p class="hint">The contest uses your ${esc(f.skill)} skill: ${odds}% odds, $${prize} if you win. ${this.sim.player.festHelp === f.start ? 'The organisers remember your help: +10% odds and prize.' : 'Help set up for a better draw.'} Each verb is once a day.</p>`;
+    }
+    return o;
+  }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
   countyBlock() {
@@ -647,7 +667,7 @@ export class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
-    h = this.holidayBlock() + this.cemeteryBlock() + this.countyBlock() + h; h += this.courtBlock();
+    h = this.holidayBlock() + this.festivalBlock() + this.cemeteryBlock() + this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';

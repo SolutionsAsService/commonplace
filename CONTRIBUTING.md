@@ -76,7 +76,7 @@ node tools/build.mjs                              # rebuild, then pick the count
 
 ## Build a slice
 
-A slice is one new feature: a system, a holiday, a place, a way to make trouble. The project has built thirty-eight of them in the same shape.
+A slice is one new feature: a system, a holiday, a place, a way to make trouble. The project has built forty of them in the same shape.
 
 1. **Pick one** from the ideas below or `prototype/ROADMAP.md`, and say so in an issue so two people do not build the same thing.
 2. **Write the module**: one file in `src/`, added to the build order in `tools/build.mjs`. A player action is a command: a case in `apply` in `main.js`, calling your function, which returns `{ ok, text }`.
@@ -160,8 +160,6 @@ Commonplace replays, so a good report is nearly a test. Include:
 Each is roughly one slice. Claim one in an issue.
 
 - A funeral procession that walks to the cemetery on the day (built on `cemetery.js` in slice 38)
-- Parade floats drawn in the street on parade days
-- A festival for each county town: a harvest fair, a regatta, rodeo week
 - Seasonal shop stock: pumpkins, snow shovels, sunscreen
 - A farm auction when a loan goes bad
 - A hay barn, a second field, hired hands on day labour

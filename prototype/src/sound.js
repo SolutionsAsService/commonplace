@@ -45,7 +45,7 @@ export function sfx(name, arg) {
   }
 }
 // a few world events by their log kind: the sound a player would expect
-export function sfxForEvent(kind) { const m = { fire: 'bell', chase: 'siren', arrest: 'siren', turf: 'gunshot-far', murder: 'bad', fight: 'gunshot-far', biz: 'coin', rent: 'coin', court: 'blip', crime: 'blip', assault: 'bad', story: 'cheer', cleared: 'cheer' }; if (m[kind]) sfx(m[kind]); }
+export function sfxForEvent(kind) { const m = { fire: 'bell', chase: 'siren', arrest: 'siren', turf: 'gunshot-far', murder: 'bad', fight: 'gunshot-far', biz: 'coin', rent: 'coin', court: 'blip', crime: 'blip', assault: 'bad', story: 'cheer', cleared: 'cheer', festival: 'cheer' }; if (m[kind]) sfx(m[kind]); }
 
 // the engine hum: a sawtooth through a low-pass whose pitch follows speed
 export function engineStart() { if (!ok() || engine) return; const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 55; o2.frequency.value = 27; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 0.0001; o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start(); g.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.3); engine = { o, o2, g, f }; }

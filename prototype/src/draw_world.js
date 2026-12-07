@@ -443,6 +443,58 @@ export function drawCar(ctx, view, c) {
   if (!c.bus) box(ctx, view, cx, cy, cw, cd, 7, 2 + h, { top: shade(c.col, 0.1), l: '#a6c0cf', r: '#6f8794' }, { lw: 0.7 });
   else { ctx.fillStyle = C.paper; }
 }
+// A parade float on Main Street (slice 39): four different silhouettes, decorated for the holiday. Ambient, like traffic.
+export function drawFloat(ctx, view, f, t) {
+  const z = view.zoom, ink = view.ink, horiz = f.horiz !== false, sign = f.sign || 1;
+  const shape = [[2.4, 11], [1.7, 16], [2.1, 9], [2.7, 13]][f.i] || [2.3, 11];
+  const len = shape[0], ht = shape[1], w = horiz ? len : 0.8, d = horiz ? 0.8 : len;
+  const cols = ['#d9402a', '#3a78c8', '#e0a84a', '#ab554c'], col = f.id === 'xmaseve' ? '#3d6b64' : f.id === 'july4' ? cols[f.i] : cols[(f.i + 1) % 4];
+  ctx.save(); if (f.alpha != null) ctx.globalAlpha = f.alpha;
+  box(ctx, view, f.x - w / 2, f.y - d / 2, w, d, ht, 0, { top: shade(col, 0.22), l: col, r: shade(col, -0.3) }, { lw: 1 });
+  const along = (u, h = 0) => view.p(f.x + (horiz ? u : 0), f.y + (horiz ? 0 : u), h);
+  ctx.fillStyle = C.ink;
+  for (const s of [-1, 1]) { const a = along(s * 0.8, 0); ctx.beginPath(); ctx.ellipse(a[0], a[1], (horiz ? 3 : 2) * z, (horiz ? 3 : 2) * z, 0, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8;
+  const flagCols = f.id === 'xmaseve' ? ['#f6c91c', '#e0525a', '#fcf3df'] : ['#f6c91c', '#d9402a', '#3a78c8'];
+  if (f.i === 0) {              // the flag float: three tall poles with pennants leaning the way it travels
+    for (let k = -1; k <= 1; k++) {
+      const [bx, by] = along(k * 0.7, ht), [ax, ay] = along(k * 0.7, ht + 26);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ax, ay); ctx.stroke();
+      poly(ctx, [[ax, ay], [ax + sign * 11 * z, ay + 4 * z], [ax, ay + 8 * z]], flagCols[k + 1], view, { lw: 0.6 });
+    }
+  } else if (f.i === 1) {       // the band: a drum and three music stands
+    const [dx, dy] = along(0, ht + 6); ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.ellipse(dx, dy, 7 * z, 4 * z, 0, 0, 7); ctx.fill(); ctx.stroke();
+    for (let k = -1; k <= 1; k++) {
+      const [sx, sy] = along(k * 0.55, ht), [tx, ty] = along(k * 0.55, ht + 18);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke();
+      poly(ctx, [[tx - 4 * z, ty], [tx + 4 * z, ty], [tx + 3 * z, ty + 5 * z], [tx - 3 * z, ty + 5 * z]], C.paper, view, { lw: 0.6 });
+      ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(sx, sy - 3 * z, 3 * z, 0, 7); ctx.fill(); ctx.stroke();
+    }
+  } else if (f.i === 2) {       // hay bales, or the Christmas tree wagon
+    if (f.id === 'xmaseve') { const [tx, ty] = along(0, ht); poly(ctx, [[tx, ty - 30 * z], [tx - 12 * z, ty], [tx + 12 * z, ty]], '#3f7a55', view, { lw: 1 }); }
+    else for (let k = -1; k <= 1; k++) { const u = k * 0.6; box(ctx, view, f.x + (horiz ? u : 0) - 0.25, f.y + (horiz ? 0 : u) - 0.25, 0.5, 0.5, 8, ht, { top: '#e0b24a', l: '#c98a3a', r: '#a36a2a' }, { lw: 0.7 }); }
+  } else {                      // the fire engine: ladder, bell and a lamp, leaning the way it travels
+    const [lx, ly] = along(0, ht); ctx.beginPath(); ctx.moveTo(lx - 14 * z * sign, ly); ctx.lineTo(lx + 14 * z * sign, ly - 20 * z); ctx.moveTo(lx - 10 * z * sign, ly - 2 * z); ctx.lineTo(lx + 18 * z * sign, ly - 22 * z); ctx.stroke();
+    for (let k = 0; k < 4; k++) { const q = k / 4; ctx.beginPath(); ctx.moveTo(lx - 14 * z * sign + q * 28 * z * sign, ly - q * 20 * z); ctx.lineTo(lx - 10 * z * sign + q * 28 * z * sign, ly - 2 * z - q * 20 * z); ctx.stroke(); }
+    ctx.fillStyle = f.id === 'xmaseve' ? '#f6c91c' : C.paper; ctx.beginPath(); ctx.arc(lx, ly - 10 * z, 3 * z, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (f.id === 'xmaseve') {     // a string of lights over the float, twinkling with the clock
+    const light = ['#f6c91c', '#e0525a', '#3fa59a', '#fcf3df'];
+    for (let k = 0; k < 6; k++) { const [ax, ay] = along(-0.9 + k * 0.36, ht + 16); ctx.globalAlpha = (f.alpha ?? 1) * (0.55 + 0.45 * Math.abs(Math.sin(t * 0.003 + k))); ctx.fillStyle = light[k % 4]; ctx.beginPath(); ctx.arc(ax, ay, 2.3 * z, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+}
+// Festival bunting over a street: drawn for the three days a town's own festival is on, never stored in the simulation.
+export function drawBunting(ctx, view, b) {
+  const z = view.zoom, ink = view.ink, [lx, ly] = view.p(b.x - 1.5, b.y, 28), [rx, ry] = view.p(b.x + 1.5, b.y, 28);
+  ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7;
+  ctx.beginPath(); ctx.moveTo(lx, ly); ctx.quadraticCurveTo((lx + rx) / 2, (ly + ry) / 2 + 10 * z, rx, ry); ctx.stroke();
+  const cols = b.id === 'regatta' ? ['#3a78c8', '#fcf3df', '#3fa59a'] : b.id === 'harvest' ? ['#e0a84a', '#ab554c', '#f6c91c'] : ['#d9402a', '#f6c91c', '#3d6b64'];
+  for (let i = 0; i < 6; i++) {
+    const q = (i + 0.5) / 6, x = lx + (rx - lx) * q, y = ly + (ry - ly) * q + 10 * z * Math.sin(Math.PI * q);
+    poly(ctx, [[x - 3 * z, y], [x + 3 * z, y], [x, y + 9 * z]], cols[i % 3], view, { lw: 0.5 });
+  }
+}
 
 // pines, palms and cacti for the themed towns (round trees stay in drawTree)
 function drawTreeStyled(ctx, view, tr) {

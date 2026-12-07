@@ -5,7 +5,7 @@
 - [`design/`](design/) the master design spec, the world and visual identity spec, and two pieces of concept art.
 - [`prototype/`](prototype/) **the vertical slice**: Maplewood, a small town of 50+ autonomous people, drawn as an inked graphic novel. Open `prototype/dist/commonplace.html` in a browser (no server, no install), or read [`prototype/README.md`](prototype/README.md).
 
-Commonplace today is a lot more than that first slice. **[FEATURES.md](FEATURES.md) is the complete list of everything built** (38 slices): a deterministic living town with people who have minds, rumours, work and shops, love and dynasties, courts, fire and prison, an underworld with guns and fights, counties of connected towns built from SHADW Terrain maps, weather, fourteen holidays, funerals and a cemetery, birthdays, farming and moonshine, and what you carry. It runs from one HTML file.
+Commonplace today is a lot more than that first slice. **[FEATURES.md](FEATURES.md) is the complete list of everything built** (40 slices): a deterministic living town with people who have minds, rumours, work and shops, love and dynasties, courts, fire and prison, an underworld with guns and fights, counties of connected towns built from SHADW Terrain maps, weather, fourteen holidays, funerals and a cemetery, birthdays, parade floats and local festivals, farming and moonshine, and what you carry. It runs from one HTML file.
 
 Highlights, by theme:
 

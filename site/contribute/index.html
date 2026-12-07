@@ -99,7 +99,7 @@
     <p>Pick a phrase that means something to you. A county named for your home town is a lovely thing to give a game.</p>
 
     <h2 id="slice">Build a slice</h2>
-    <p>A slice is one new feature: a system, a holiday, a place, a way to make trouble. The project has built thirty-eight of them in the same shape, and you can follow it.</p>
+    <p>A slice is one new feature: a system, a holiday, a place, a way to make trouble. The project has built forty of them in the same shape, and you can follow it.</p>
     <ol class="steps">
       <li><div><strong>Pick one</strong><span>From <a href="#ideas">the ideas below</a> or <a href="https://github.com/SolutionsAsService/commonplace/blob/main/prototype/ROADMAP.md">ROADMAP.md</a>. Say so in an issue, so two people do not build the same thing.</span></div></li>
       <li><div><strong>Write the module</strong><span>One file in <code>src/</code>, added to the build order in <code>tools/build.mjs</code>. A player action is a command: a case in <code>apply</code> in <code>main.js</code>, calling your function, which returns <code>{ ok, text }</code>.</span></div></li>
@@ -176,9 +176,8 @@ process.exit(fails ? <span class="s">1 : 0</span>)</code></pre>
     <p>Each of these is roughly one slice. Claim one in an issue.</p>
     <table>
       <tr><th>Idea</th><th>Where it would live</th></tr>
-      <tr><td>A cemetery, with graves to visit and flowers to leave</td><td>Builds on funerals in <code>milestones.js</code></td></tr>
-      <tr><td>Parade floats drawn in the street on parade days</td><td><code>draw_weather.js</code> overlays, <code>holidays.js</code></td></tr>
-      <tr><td>A festival per county town (harvest fair, regatta, rodeo week)</td><td><code>weather.js</code> fair, <code>road.js</code></td></tr>
+      <tr><td>A funeral procession that walks to the cemetery</td><td>Builds on <code>cemetery.js</code> and <code>milestones.js</code></td></tr>
+      <tr><td>A festival crowd and stalls drawn in the street</td><td><code>festivals.js</code>, <code>draw_world.js</code></td></tr>
       <tr><td>Seasonal shop stock: pumpkins, snow shovels, sunscreen</td><td><code>business.js</code>, <code>calendar.js</code></td></tr>
       <tr><td>A farm auction when a loan goes bad</td><td><code>business.js</code> <code>seize</code>, <code>road.js</code></td></tr>
       <tr><td>A hay barn, a second field, hired hands on day labour</td><td><code>road.js</code></td></tr>

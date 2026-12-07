@@ -1,7 +1,7 @@
 import { C, mix, hash, darkness, skyAt } from './theme.js';
 import { View, poly } from './iso.js';
 import { T, rotWorld, rotPt } from './world.js';
-import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, trafficAt } from './draw_world.js';
+import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, drawFloat, drawBunting, trafficAt } from './draw_world.js';
 import { drawPersonCached, drawBubble, drawChip } from './draw_people.js';
 import { drawPetCached } from './draw_pets.js';
 import { drawInterior } from './draw_interior.js';
@@ -9,6 +9,8 @@ import { drawDollhouse, totalHeight } from './draw_dollhouse.js';
 import { IW, IH } from './interiors.js';
 import { hourOf } from './state.js';
 import { cemWeeds } from './cemetery.js';
+import { paradeAt } from './milestones.js';
+import { festivalOf } from './festivals.js';
 import { drawWeather, drawHoliday, monthOf } from './draw_weather.js';
 import { holidayOnDay } from './calendar.js';
 import { skyOf } from './weather.js';
@@ -69,6 +71,13 @@ export class Renderer {
     for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    const fest = festivalOf(sim);
+    if (fest.on) { const fy = sim.world.hr[Math.floor(sim.world.hr.length / 2)] - 0.5; for (const u of [0.15, 0.4, 0.65, 0.9]) { const [x, y] = mp(sim.world.W * u, fy); items.push({ L: 'bunting', k: x + y + 1.1, f: () => drawBunting(ctx, v, { x, y, id: fest.id }) }); } }
+    const pdir = rd(1, 0), ph = hourOf(sim.t), fade = ph >= 12 + 50 / 60 ? Math.max(0.12, (13 - ph) * 6) : 1;
+    for (const fl of paradeAt(sim, alpha)) {
+      const [x, y] = mp(fl.x, fl.y);
+      items.push({ L: 'float', k: x + y + 0.95, f: () => drawFloat(ctx, v, { ...fl, x, y, alpha: fade, horiz: Math.abs(pdir[0]) >= Math.abs(pdir[1]), sign: pdir[0] + pdir[1] > 0 ? 1 : -1 }, now) });
+    }
     for (const n of sim.npcs) {
       if (n.in != null) continue;
       const [x, y] = mp(n.px + (n.x - n.px) * alpha, n.py + (n.y - n.py) * alpha);

@@ -332,7 +332,7 @@ function sfx(name, arg) {
   }
 }
 // a few world events by their log kind: the sound a player would expect
-function sfxForEvent(kind) { const m = { fire: 'bell', chase: 'siren', arrest: 'siren', turf: 'gunshot-far', murder: 'bad', fight: 'gunshot-far', biz: 'coin', rent: 'coin', court: 'blip', crime: 'blip', assault: 'bad', story: 'cheer', cleared: 'cheer' }; if (m[kind]) sfx(m[kind]); }
+function sfxForEvent(kind) { const m = { fire: 'bell', chase: 'siren', arrest: 'siren', turf: 'gunshot-far', murder: 'bad', fight: 'gunshot-far', biz: 'coin', rent: 'coin', court: 'blip', crime: 'blip', assault: 'bad', story: 'cheer', cleared: 'cheer', festival: 'cheer' }; if (m[kind]) sfx(m[kind]); }
 
 // the engine hum: a sawtooth through a low-pass whose pitch follows speed
 function engineStart() { if (!ok() || engine) return; const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 55; o2.frequency.value = 27; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 0.0001; o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start(); g.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.3); engine = { o, o2, g, f }; }
@@ -3980,6 +3980,21 @@ const today = sim => dayOf(sim.t);
 const milMarks = p => (p.mil || (p.mil = {}));
 const FLOWERS_COST = 15, ANNIVERSARY_DINNER = 30, SUMMER_PAY = 35;
 const PARADE_DAYS = new Set(['memorial', 'july4', 'xmaseve']);
+const PARADE_FLOATS = {
+  memorial: ['the veterans\' float', 'the brass band', 'the flag wagon', 'the fire engine'],
+  july4: ['the liberty float', 'the fife and drum', 'the ball-game wagon', 'the fire engine'],
+  xmaseve: ['the lantern float', 'the carol band', 'the tree wagon', 'Santa on the fire engine'],
+};
+// Parade floats are ambient, drawn exactly like traffic: a pure function of the day, the hour and the sim clock,
+// so a still frame repeats, a replay sees the same parade, and no simulation state or RNG is involved.
+function paradeAt(sim, t = 0) {
+  const h = hourOf(sim.t), ho = holidayOnDay(today(sim));
+  if (!ho || !PARADE_DAYS.has(ho.id) || h < 11 || h >= 13) return [];
+  const w = sim.world, y = (w.hr[Math.floor(w.hr.length / 2)] || 0) + 0.6, L = w.W, names = PARADE_FLOATS[ho.id];
+  const out = [], m = sim.t + t, start = today(sim) * DAY + 11 * 60;
+  for (let i = 0; i < names.length; i++) out.push({ x: (((m - start) * 0.22 + (names.length - 1 - i) * 4) % L + L) % L, y, i, id: ho.id, kind: names[i] });
+  return out;
+}
 
 // ---- funerals ----
 function scheduleFuneral(sim, n, nearIds) {
@@ -4032,7 +4047,8 @@ function milestoneAction(sim, what, id) {
   }
   if (what === 'parade') {
     const ho = holidayOnDay(d); if (!ho || !PARADE_DAYS.has(ho.id)) return mReply(false, 'There is no parade today.'); if (h < 11 || h >= 13) return mReply(false, 'The parade is at noon, eleven to one.'); if (p.in != null) return mReply(false, 'Go out to Main Street.'); if (M['par' + d]) return mReply(false, 'You have seen it.');
-    M['par' + d] = 1; p.needs.fun = clamp(p.needs.fun + 25); p.needs.social = clamp(p.needs.social + 15); p.mood = clamp((p.mood ?? 50) + 6); return mReply(true, ho.id === 'xmaseve' ? 'Floats with lights, a brass band playing carols, and Santa on the fire engine.' : 'The high-school band, the fire engine, the veterans, and children with flags on the kerb.');
+    M['par' + d] = 1; p.needs.fun = clamp(p.needs.fun + 25); p.needs.social = clamp(p.needs.social + 15); p.mood = clamp((p.mood ?? 50) + 6);
+    return mReply(true, `On Main Street: ${PARADE_FLOATS[ho.id].join(', ')}. ${ho.id === 'xmaseve' ? 'Lights, carols and children with paper cups of cider on the kerb.' : ho.id === 'july4' ? 'Flags, a fife and drum, and children running alongside for the sweets they throw.' : 'The veterans salute, the band plays, and the town stands quietly for a while.'}`);
   }
   return mReply(false, 'What?');
 }
@@ -4171,6 +4187,86 @@ function cemAction(sim, what, id, n) {
     return cemReply(true, `The mason cuts "${phrase}" into ${g.name}'s stone ($${CEM_STONE}).`);
   }
   return cemReply(false, 'What? Choose Visit, Flowers, Tend or Cut the words.');
+}
+
+// ---- festivals.js ----
+// Local festivals (slice 40). Every county town keeps one three-day festival a year, chosen by the land around it:
+// a regatta for the water towns in July, a harvest fair for the farm towns in October, and rodeo week in the hills
+// and woods in August. The date is a pure function of the town, the year and the calendar, so a replay agrees and
+// each town in a county has its own week. No RNG stream is consumed by the morning hook.
+
+
+
+
+const fReply = (ok, text) => ({ ok, text });
+const FEST_DAYS = 3, FEST_ENTRY = 15, FEST_FEAST = 10;
+const FESTIVALS = {
+  regatta: { name: 'Regatta', month: 6, blurb: 'boat races on the river, a fish fry and lanterns along the bank', contest: 'the skiff race', skill: 'trades', prize: 55 },
+  harvest: { name: 'Harvest Fair', month: 9, blurb: 'the weigh-in for the biggest pumpkin, pies, a fiddle band and a barn dance', contest: 'the pumpkin weigh-in', skill: 'trades', prize: 50 },
+  rodeo: { name: 'Rodeo Week', month: 7, blurb: 'a parade of riders, calf roping, a pie auction and three nights of music', contest: 'the calf roping', skill: 'service', prize: 60 },
+};
+const dayNum = (y, m, d) => Math.round((Date.UTC(y, m, d) - START_UTC) / 86400000);
+const festKind = sim => {
+  const s = sim.setting || {}, kind = s.kind || '';
+  if (/lake|river/.test(kind)) return 'regatta';
+  if (/prairie|crossroads/.test(kind) || (s.farms || 0) >= 3) return 'harvest';
+  return 'rodeo';
+};
+const startOf = (sim, y, def) => dayNum(y, def.month, 4 + (parseInt(fnv(String(sim.townId || sim.seed) + '|fest|' + y), 16) % 18));
+
+function festivalOf(sim, d = dayOf(sim.t)) {
+  if (!isRural(sim)) return { on: false };
+  const id = festKind(sim), F = FESTIVALS[id], y = dateOfDay(d).y, name = `${sim.townName || 'County'} ${F.name}`;
+  let start = startOf(sim, y, F);
+  if (d >= start + FEST_DAYS) start = startOf(sim, y + 1, F);
+  if (d >= start && d < start + FEST_DAYS) return { on: true, id, ...F, name, start, day: d - start, daysLeft: FEST_DAYS - (d - start) };
+  return { on: false, id, ...F, name, start, startsIn: Math.max(1, start - d) };
+}
+
+// The first morning: the town is in a good mood, the paper says so, and no modal alert is queued during a time skip.
+function festivalDaily(sim) {
+  const f = festivalOf(sim), d = dayOf(sim.t);
+  if (!f.on || f.day !== 0 || sim.festSeen === f.start) return;
+  sim.festSeen = f.start;
+  for (const n of sim.npcs) n.mood = clamp((n.mood ?? 50) + 6);
+  log(sim, 'festival', `${f.name} opens for three days: ${f.blurb}.`, [], true);
+}
+
+// The contest odds are public: the player's own skill, plus a small, stated advantage from helping set up earlier.
+const festivalOdds = (sim, f = festivalOf(sim)) => clamp(0.32 + ((sim.player.skills[f.skill] || 0) / 250) + ((sim.player.festHelp === f.start) ? 0.1 : 0), 0.1, 0.9);
+
+function festivalAction(sim, what) {
+  const f = festivalOf(sim), p = sim.player, d = dayOf(sim.t), h = hourOf(sim.t), M = p.fest || (p.fest = {});
+  if (!f.on) return fReply(false, f.id ? `${f.name} is in ${f.startsIn} day${f.startsIn === 1 ? '' : 's'}. Open the City tab then; the county fair comes round every four weeks.` : 'Festivals are county-town occasions. Travel to a county town.');
+  if (p.arrested) return fReply(false, 'Not from a cell. Wait out your sentence.');
+  if (p.in != null) return fReply(false, `Leave the building first: be out in the town for ${f.name}.`);
+  if (h < 9 || h >= 21) return fReply(false, 'The festival runs between nine in the morning and nine at night. Come back then.');
+  const key = f.start + ':' + what + ':' + d;
+  if (M[key]) return fReply(false, 'You have done that today. Come back tomorrow.');
+  if (what === 'join') {
+    M[key] = 1; p.needs.fun = clamp(p.needs.fun + 20); p.needs.social = clamp(p.needs.social + 18); p.mood = clamp((p.mood ?? 50) + 6);
+    return fReply(true, `You spend the afternoon at ${f.name}: ${f.blurb}.`);
+  }
+  if (what === 'feast') {
+    if (p.money < FEST_FEAST) return fReply(false, `You have $${Math.round(p.money)}; a plate is $${FEST_FEAST}. Earn $${FEST_FEAST - Math.round(p.money)} first, or join in for free.`);
+    M[key] = 1; p.money -= FEST_FEAST; p.needs.hunger = clamp(p.needs.hunger + 40); p.needs.fun = clamp(p.needs.fun + 8);
+    return fReply(true, `A paper plate of something fried, eaten standing up while the band plays ($${FEST_FEAST}).`);
+  }
+  if (what === 'contest') {
+    if (p.money < FEST_ENTRY) return fReply(false, `You have $${Math.round(p.money)}; entering ${f.contest} is $${FEST_ENTRY}. Earn $${FEST_ENTRY - Math.round(p.money)} first, or help set up.`);
+    M[key] = 1; p.money -= FEST_ENTRY;
+    const odds = festivalOdds(sim, f), prize = p.festHelp === f.start ? Math.round(f.prize * 1.1) : f.prize;
+    if (sim.rng.chance(odds)) { p.money += prize; p.mood = clamp((p.mood ?? 50) + 8); return fReply(true, `You win ${f.contest} (${Math.round(odds * 100)}% odds) and take $${prize}. The town cheers.`); }
+    p.needs.fun = clamp(p.needs.fun + 8); return fReply(false, `You lose ${f.contest} (${Math.round(odds * 100)}% odds), $${FEST_ENTRY} gone, and a good story about it.`);
+  }
+  if (what === 'help') {
+    if (p.needs.energy < 20) return fReply(false, 'Too tired to help set up. Rest first.');
+    M[key] = 1; p.needs.energy = clamp(p.needs.energy - 15); p.mood = clamp((p.mood ?? 50) + 4); p.festHelp = f.start;
+    const folk = sim.npcs.filter(n => !n.isPlayer && !n.arrested).slice(0, 5);
+    for (const n of folk) rel(n, p).aff = clamp(rel(n, p).aff + 5, -100, 100);
+    return fReply(true, `An hour hanging bunting and carrying chairs with ${folk.map(n => n.name.split(' ')[0]).join(', ')}. They remember your name, and the organisers give you a better draw in ${f.contest}.`);
+  }
+  return fReply(false, 'What? Join in, eat, help set up, or enter the contest.');
 }
 
 // ---- road.js ----
@@ -4994,6 +5090,7 @@ function crimesDaily(sim, C) {
 
 
 
+
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
 // (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
 const SKIP_CHOICES = [[7, 'A week'], [30, 'A month'], [365, 'A year'], [1825, 'Five years']];
@@ -5151,7 +5248,7 @@ function skipTime(sim, days) {
   let day = dayOf(sim.t), done = 0; sim.skipping = true;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
-    bizRoll(sim, true); holidayDaily(sim); milestoneDaily(sim); cemDaily(sim);
+    bizRoll(sim, true); holidayDaily(sim); milestoneDaily(sim); cemDaily(sim); festivalDaily(sim);
     if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t)) && !closedOnHoliday(sim.world.bldgs[pl.job.bid].kind, sim.t)) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
@@ -5418,6 +5515,7 @@ function historyAction(sim, what) {
 
 
 
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -5472,7 +5570,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); cemDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); cemDaily(sim); festivalDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -6912,6 +7010,58 @@ function drawCar(ctx, view, c) {
   if (!c.bus) box(ctx, view, cx, cy, cw, cd, 7, 2 + h, { top: shade(c.col, 0.1), l: '#a6c0cf', r: '#6f8794' }, { lw: 0.7 });
   else { ctx.fillStyle = C.paper; }
 }
+// A parade float on Main Street (slice 39): four different silhouettes, decorated for the holiday. Ambient, like traffic.
+function drawFloat(ctx, view, f, t) {
+  const z = view.zoom, ink = view.ink, horiz = f.horiz !== false, sign = f.sign || 1;
+  const shape = [[2.4, 11], [1.7, 16], [2.1, 9], [2.7, 13]][f.i] || [2.3, 11];
+  const len = shape[0], ht = shape[1], w = horiz ? len : 0.8, d = horiz ? 0.8 : len;
+  const cols = ['#d9402a', '#3a78c8', '#e0a84a', '#ab554c'], col = f.id === 'xmaseve' ? '#3d6b64' : f.id === 'july4' ? cols[f.i] : cols[(f.i + 1) % 4];
+  ctx.save(); if (f.alpha != null) ctx.globalAlpha = f.alpha;
+  box(ctx, view, f.x - w / 2, f.y - d / 2, w, d, ht, 0, { top: shade(col, 0.22), l: col, r: shade(col, -0.3) }, { lw: 1 });
+  const along = (u, h = 0) => view.p(f.x + (horiz ? u : 0), f.y + (horiz ? 0 : u), h);
+  ctx.fillStyle = C.ink;
+  for (const s of [-1, 1]) { const a = along(s * 0.8, 0); ctx.beginPath(); ctx.ellipse(a[0], a[1], (horiz ? 3 : 2) * z, (horiz ? 3 : 2) * z, 0, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8;
+  const flagCols = f.id === 'xmaseve' ? ['#f6c91c', '#e0525a', '#fcf3df'] : ['#f6c91c', '#d9402a', '#3a78c8'];
+  if (f.i === 0) {              // the flag float: three tall poles with pennants leaning the way it travels
+    for (let k = -1; k <= 1; k++) {
+      const [bx, by] = along(k * 0.7, ht), [ax, ay] = along(k * 0.7, ht + 26);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ax, ay); ctx.stroke();
+      poly(ctx, [[ax, ay], [ax + sign * 11 * z, ay + 4 * z], [ax, ay + 8 * z]], flagCols[k + 1], view, { lw: 0.6 });
+    }
+  } else if (f.i === 1) {       // the band: a drum and three music stands
+    const [dx, dy] = along(0, ht + 6); ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.ellipse(dx, dy, 7 * z, 4 * z, 0, 0, 7); ctx.fill(); ctx.stroke();
+    for (let k = -1; k <= 1; k++) {
+      const [sx, sy] = along(k * 0.55, ht), [tx, ty] = along(k * 0.55, ht + 18);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke();
+      poly(ctx, [[tx - 4 * z, ty], [tx + 4 * z, ty], [tx + 3 * z, ty + 5 * z], [tx - 3 * z, ty + 5 * z]], C.paper, view, { lw: 0.6 });
+      ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(sx, sy - 3 * z, 3 * z, 0, 7); ctx.fill(); ctx.stroke();
+    }
+  } else if (f.i === 2) {       // hay bales, or the Christmas tree wagon
+    if (f.id === 'xmaseve') { const [tx, ty] = along(0, ht); poly(ctx, [[tx, ty - 30 * z], [tx - 12 * z, ty], [tx + 12 * z, ty]], '#3f7a55', view, { lw: 1 }); }
+    else for (let k = -1; k <= 1; k++) { const u = k * 0.6; box(ctx, view, f.x + (horiz ? u : 0) - 0.25, f.y + (horiz ? 0 : u) - 0.25, 0.5, 0.5, 8, ht, { top: '#e0b24a', l: '#c98a3a', r: '#a36a2a' }, { lw: 0.7 }); }
+  } else {                      // the fire engine: ladder, bell and a lamp, leaning the way it travels
+    const [lx, ly] = along(0, ht); ctx.beginPath(); ctx.moveTo(lx - 14 * z * sign, ly); ctx.lineTo(lx + 14 * z * sign, ly - 20 * z); ctx.moveTo(lx - 10 * z * sign, ly - 2 * z); ctx.lineTo(lx + 18 * z * sign, ly - 22 * z); ctx.stroke();
+    for (let k = 0; k < 4; k++) { const q = k / 4; ctx.beginPath(); ctx.moveTo(lx - 14 * z * sign + q * 28 * z * sign, ly - q * 20 * z); ctx.lineTo(lx - 10 * z * sign + q * 28 * z * sign, ly - 2 * z - q * 20 * z); ctx.stroke(); }
+    ctx.fillStyle = f.id === 'xmaseve' ? '#f6c91c' : C.paper; ctx.beginPath(); ctx.arc(lx, ly - 10 * z, 3 * z, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (f.id === 'xmaseve') {     // a string of lights over the float, twinkling with the clock
+    const light = ['#f6c91c', '#e0525a', '#3fa59a', '#fcf3df'];
+    for (let k = 0; k < 6; k++) { const [ax, ay] = along(-0.9 + k * 0.36, ht + 16); ctx.globalAlpha = (f.alpha ?? 1) * (0.55 + 0.45 * Math.abs(Math.sin(t * 0.003 + k))); ctx.fillStyle = light[k % 4]; ctx.beginPath(); ctx.arc(ax, ay, 2.3 * z, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+}
+// Festival bunting over a street: drawn for the three days a town's own festival is on, never stored in the simulation.
+function drawBunting(ctx, view, b) {
+  const z = view.zoom, ink = view.ink, [lx, ly] = view.p(b.x - 1.5, b.y, 28), [rx, ry] = view.p(b.x + 1.5, b.y, 28);
+  ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7;
+  ctx.beginPath(); ctx.moveTo(lx, ly); ctx.quadraticCurveTo((lx + rx) / 2, (ly + ry) / 2 + 10 * z, rx, ry); ctx.stroke();
+  const cols = b.id === 'regatta' ? ['#3a78c8', '#fcf3df', '#3fa59a'] : b.id === 'harvest' ? ['#e0a84a', '#ab554c', '#f6c91c'] : ['#d9402a', '#f6c91c', '#3d6b64'];
+  for (let i = 0; i < 6; i++) {
+    const q = (i + 0.5) / 6, x = lx + (rx - lx) * q, y = ly + (ry - ly) * q + 10 * z * Math.sin(Math.PI * q);
+    poly(ctx, [[x - 3 * z, y], [x + 3 * z, y], [x, y + 9 * z]], cols[i % 3], view, { lw: 0.5 });
+  }
+}
 
 // pines, palms and cacti for the themed towns (round trees stay in drawTree)
 function drawTreeStyled(ctx, view, tr) {
@@ -7227,6 +7377,8 @@ function drawHoliday(ctx, w, h, id, t, dpr = 1, dark = 0) {
 
 
 
+
+
 class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
@@ -7283,6 +7435,13 @@ class Renderer {
     for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    const fest = festivalOf(sim);
+    if (fest.on) { const fy = sim.world.hr[Math.floor(sim.world.hr.length / 2)] - 0.5; for (const u of [0.15, 0.4, 0.65, 0.9]) { const [x, y] = mp(sim.world.W * u, fy); items.push({ L: 'bunting', k: x + y + 1.1, f: () => drawBunting(ctx, v, { x, y, id: fest.id }) }); } }
+    const pdir = rd(1, 0), ph = hourOf(sim.t), fade = ph >= 12 + 50 / 60 ? Math.max(0.12, (13 - ph) * 6) : 1;
+    for (const fl of paradeAt(sim, alpha)) {
+      const [x, y] = mp(fl.x, fl.y);
+      items.push({ L: 'float', k: x + y + 0.95, f: () => drawFloat(ctx, v, { ...fl, x, y, alpha: fade, horiz: Math.abs(pdir[0]) >= Math.abs(pdir[1]), sign: pdir[0] + pdir[1] > 0 ? 1 : -1 }, now) });
+    }
     for (const n of sim.npcs) {
       if (n.in != null) continue;
       const [x, y] = mp(n.px + (n.x - n.px) * alpha, n.py + (n.y - n.py) * alpha);
@@ -7735,6 +7894,7 @@ class WorldFight {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -7774,8 +7934,9 @@ class UI {
   bind() {
     document.addEventListener('change', e => { if (e.target && e.target.id === 'cemphrase') this.cemPhrase = +e.target.value; });
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem],[data-fest]'); if (!t) return;
       const d = t.dataset;
+      if (d.fest) { const r = this.g.exec({ k: 'fest', what: d.fest }); this.toast(r && r.text, 7000); if (r && r.ok) sfx(d.fest === 'contest' ? 'coin' : 'blip'); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cem) {
         const [what, id] = d.cem.split(':');
         if (what === 'walk') { const c = this.sim.world.cemetery, r = this.g.exec({ k: 'walk', x: Math.round(c.x), y: Math.round(c.y) }); this.toast(r ? 'Walking to the cemetery.' : 'No path to the cemetery right now.', 4000); if (r) { this.g.renderer.follow = true; sfx('blip'); this.closePanel(); } return; }
@@ -7783,7 +7944,7 @@ class UI {
         if (r && r.ok) sfx(what === 'flowers' ? 'coin' : 'blip');
         this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return;
       }
-      if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); if (what === 'parade' && r && r.ok) sfx('cheer'); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
       if (d.inv) { const [what, ...rest] = d.inv.split(':'), r = this.g.exec({ k: 'inv', what, id: rest.join(':') }); this.toast(r && r.text, 5000); this.renderPanel(); this.renderNeeds(true); return; }
@@ -7866,7 +8027,7 @@ class UI {
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
-    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen) sfxForEvent(e.kind); if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court', 'fire', 'murder'].includes(e.kind)) this.toast(e.text); }
+    const evs = sim.events; for (let i = this.lastEv; i < evs.length; i++) { const e = evs[i]; if (e.seen) sfxForEvent(e.kind); if (e.seen && ['arrest', 'theft', 'romance', 'story', 'consequence', 'rent', 'biz', 'interview', 'case', 'learn', 'closed', 'faint', 'cleared', 'news', 'job', 'court', 'fire', 'murder', 'festival'].includes(e.kind)) this.toast(e.kind === 'festival' ? e.text + ' Open the City tab.' : e.text); }
     this.lastEv = evs.length;
     if (sim.results.length) { this.showResult(sim.results.shift()); this.renderPanel(); }
     if (p.dead && sim.succession) { if (this.succKey !== sim.succession.t) { this.succKey = sim.succession.t; this.successionModal(); } return; }
@@ -8287,7 +8448,11 @@ class UI {
     const f = funeralToday(sim); if (f) o += `<div class="sec">Funeral today</div><p class="hint">${esc(f.name)}, ${f.age}. The service is between ten and two.</p><div class="btns"><button class="btn dim" data-mile="funeral">Attend</button><button class="btn dim" data-mile="flowers">Send flowers $15</button><button class="btn dim" data-mile="eulogy">Speak</button></div>`;
     const a = anniversaryOf(sim); if (a) o += `<div class="sec">Anniversary</div><p class="hint">Year ${a.years} with ${esc(first(a.spouse.name))}.</p><div class="btns"><button class="btn dim" data-mile="anniversary">Dinner out $30</button></div>`;
     const b = termBreak(day); if (b && b.id === 'summer' && p.age >= 14 && p.age <= 21 && !p.job) o += '<div class="btns"><button class="btn dim" data-mile="summerjob">Summer job $35</button></div>';
-    if (ho && PARADE_DAYS.has(ho.id)) o += '<div class="btns"><button class="btn dim" data-mile="parade">Watch the parade</button></div>';
+    if (ho && PARADE_DAYS.has(ho.id)) {
+      const open = hourOf(sim.t) >= 11 && hourOf(sim.t) < 13;
+      o += `<p class="hint">Parade on Main Street, eleven to one: ${esc(PARADE_FLOATS[ho.id].join(', '))}.${open ? ' The floats are on the street now.' : ' Watch for it at noon.'}</p>`;
+      o += `<div class="btns"><button class="btn dim" data-mile="parade" ${open ? '' : 'disabled title="The parade is at noon, eleven to one."'}>Watch the parade</button></div>`;
+    }
     return o;
   }
   // the cemetery: stones from the town's funerals, flowers that wilt, and four small things to do there
@@ -8315,6 +8480,20 @@ class UI {
     if (graves.length > recent.length) o += `<p class="hint">... and ${graves.length - recent.length} older stone${graves.length - recent.length === 1 ? '' : 's'} among the plots.</p>`;
     return o;
   }
+  // the town's own festival: three days a year, chosen by the land around it
+  festivalBlock() {
+    const f = festivalOf(this.sim); if (!f.id) return '';
+    let o = `<div class="sec">${f.on ? esc(f.name) : `${esc(f.name)} (in ${f.startsIn} day${f.startsIn === 1 ? '' : 's'})`}</div>`;
+    o += `<p class="hint">${esc(f.blurb)}. ${f.on ? `Day ${f.day + 1} of ${FEST_DAYS}; one occasion a year, nine in the morning to nine at night. Be out in the town.` : `The county fair still comes round every four weeks.`}</p>`;
+    if (f.on) {
+      const M = this.sim.player.fest || {}, day = Math.floor(this.sim.t / 1440), used = what => M[f.start + ':' + what + ':' + day];
+      const odds = Math.round(festivalOdds(this.sim, f) * 100), prize = this.sim.player.festHelp === f.start ? Math.round(f.prize * 1.1) : f.prize;
+      const btn = (what, label, title) => `<button class="btn dim" data-fest="${what}" ${used(what) ? 'disabled title="Done today. Come back tomorrow."' : `title="${title}"`}>${label}</button>`;
+      o += `<div class="btns">${btn('join', 'Join in', 'Free; lifts fun and social, once a day')}${btn('feast', `Eat $${FEST_FEAST}`, `$${FEST_FEAST}; fills hunger, once a day`)}${btn('contest', `Enter ${esc(f.contest)} $${FEST_ENTRY}`, `$${FEST_ENTRY} entry, ${odds}% odds from your ${f.skill} skill, $${prize} prize`)}${btn('help', 'Help set up', '15 energy for affection and a better draw in the contest')}</div>`;
+      o += `<p class="hint">The contest uses your ${esc(f.skill)} skill: ${odds}% odds, $${prize} if you win. ${this.sim.player.festHelp === f.start ? 'The organisers remember your help: +10% odds and prize.' : 'Help set up for a better draw.'} Each verb is once a day.</p>`;
+    }
+    return o;
+  }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
   countyBlock() {
@@ -8338,7 +8517,7 @@ class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
-    h = this.holidayBlock() + this.cemeteryBlock() + this.countyBlock() + h; h += this.courtBlock();
+    h = this.holidayBlock() + this.festivalBlock() + this.cemeteryBlock() + this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
@@ -8471,6 +8650,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -8562,6 +8742,7 @@ class Game {
       case 'cal': return holidayAction(sim, cmd.what, cmd.id);
       case 'mile': return milestoneAction(sim, cmd.what, cmd.id);
       case 'cem': return cemAction(sim, cmd.what, cmd.id, cmd.n);
+      case 'fest': return festivalAction(sim, cmd.what);
     }
   }
   travel(to, mode) {
