@@ -541,7 +541,6 @@ export class UI {
     const ride = p.scooter ? `<button class="btn" data-car="scoot" ${p.in != null ? 'disabled title="Go outside first; scooters stay on the street."' : ''}>${p.scooting ? 'Park scooter' : 'Ride scooter'}</button><button class="btn dim" data-car="sellscooter">Sell scooter $${Math.round(SCOOTER_PRICE * 0.6)}</button>` : `<button class="btn dim" data-car="buyscooter">Buy scooter $${SCOOTER_PRICE}</button>`;
     return `<div class="sec">Cheap transport</div><div class="btns">${ride}</div><p class="hint">A scooter is $${SCOOTER_PRICE} from age ${SCOOTER_MIN_AGE}, about twice walking speed, outdoors only, and uses a little energy as you ride. People wait at the kerb for cars; you choose for yourself.</p>`;
   }
-  }
   property() {
     const sim = this.sim, p = sim.player, t = sim.t, d = new Date(Date.UTC(2026, 9, 13 + dayOf(t))), next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)), days = Math.round((next - d) / 864e5);
     const nb = sim.npcs.filter(n => n.home === p.home && n !== p);

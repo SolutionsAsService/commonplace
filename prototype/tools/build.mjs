@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const order = ['rng','sound', 'data', 'looks', 'theme', 'themes', 'iso', 'world', 'traffic', 'worldedit', 'mods', 'calendar', 'state', 'interiors', 'people', 'social', 'career', 'romance', 'family', 'business','court','body','emergency','mafia','network','arena','guns','smuggle','hierarchy','prison','vehicle','county_data','shadw','county','flavor','weather','inventory','holidays','milestones','cemetery','festivals','road','realm','crime','crimes','dynasty', 'pets', 'history', 'sim', 'player', 'draw_people', 'draw_pets', 'spritelab', 'draw_tower', 'draw_world', 'draw_interior', 'draw_dollhouse', 'draw_weather', 'render', 'studio', 'world_fight', 'ui', 'main'];
 let js = ''; const mods = {}, nsAlias = {};
@@ -15,6 +16,7 @@ for (const m of order) {
   if (nsAlias[m]) { const names = [...s0.matchAll(/^export\s+(?:async\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)].map(x => x[1]); for (const al of nsAlias[m]) js += `\nconst ${al} = { ${names.join(', ')} };\n`; }
   mods[m] = { src: s0 };
 }
+try { new Script(js); } catch (e) { console.error('BUNDLE SYNTAX: ' + e.message); process.exit(1); }   // gate: a stray brace must never ship a white screen
 if (dup.length) { console.error('DUPLICATE TOP-LEVEL NAMES: ' + dup.join(', ')); process.exit(1); }
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'style.css'), 'utf8');
