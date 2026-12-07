@@ -27,6 +27,7 @@ import { invAction } from './inventory.js';
 import { roadAction } from './road.js';
 import { holidayAction } from './holidays.js';
 import { milestoneAction } from './milestones.js';
+import { cemAction } from './cemetery.js';
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -117,6 +118,7 @@ class Game {
       case 'road': return roadAction(sim, cmd.what);
       case 'cal': return holidayAction(sim, cmd.what, cmd.id);
       case 'mile': return milestoneAction(sim, cmd.what, cmd.id);
+      case 'cem': return cemAction(sim, cmd.what, cmd.id, cmd.n);
     }
   }
   travel(to, mode) {

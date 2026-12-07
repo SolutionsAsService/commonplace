@@ -9,7 +9,7 @@ site/
   play/index.html     the game itself (copied from prototype/dist/commonplace.html by tools/build-site.mjs)
   img/                screenshots (WebP, plus 720 px thumbnails) and og.jpg for link previews
   assets/             site.css, site.js
-  404.html, favicon.svg, robots.txt, vercel.json, _headers
+  404.html, favicon.svg, robots.txt, sitemap.xml, vercel.json, _headers
 ```
 
 ## Build and look
@@ -27,12 +27,12 @@ node tools/build-site.mjs --serve 8080 # then browse http://localhost:8080
 
 Any static host works; the folder to publish is `site/`.
 
-- **Vercel**: import the repository, set the *Root Directory* to `site`, no build command. `vercel.json` is included.
+- **Vercel**: import the repository and leave the *Root Directory* blank, no build command. The repo-root `vercel.json` points at `site/` with an empty install and build; `site/vercel.json` does the same if the Root Directory is set to `site`. Both work.
 - **Netlify**: publish directory `site`, no build command (`_headers` is included).
-- **GitHub Pages**: publish the `site/` folder (for example with an action that uploads it as the Pages artifact). Pages serves a project site from a sub-path, and every link in the pages is relative, so it works there. Only `404.html` uses root-absolute paths; edit it if you deploy under a sub-path.
-- **Anywhere else**: copy the folder.
+- **GitHub Pages**: publish the `site/` folder (for example with an action that uploads it as the Pages artifact). Pages serves a project site from a sub-path, and every link in the pages is relative, so it works there.
+- **Anywhere else**: copy the folder, or open the repo-root `index.html`, which redirects to `site/`.
 
-Before you go live, set `og:image` in both pages to the absolute address of `img/og.jpg` so link previews work (most hosts need an absolute URL there).
+The site's default live address is `https://commonplace.shadw.app/`: canonical URLs, `og:url`, the sitemap and the structured data use it. `og:image` is absolute for the same reason.
 
 ## Update the screenshots
 

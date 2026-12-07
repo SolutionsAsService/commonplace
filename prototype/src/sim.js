@@ -4,6 +4,7 @@ import { closedOnHoliday } from './calendar.js';
 import { roadDaily } from './road.js';
 import { holidayDaily } from './holidays.js';
 import { milestoneDaily } from './milestones.js';
+import { ensureCemetery, cemDaily } from './cemetery.js';
 import { genWorld, findPath, walkable } from './world.js';
 import * as D from './data.js';
 import { genPeople } from './people.js';
@@ -45,6 +46,7 @@ export function createSim(seed = 1842, opts = {}) {
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
   initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim); initFit(sim); initMafia(sim); initUnder(sim); for (const n of sim.npcs) if (!n.isPlayer && n.age >= 22 && n.age < 75 && !n.armed && sim.rng.chance(sim.laws.guns === 'free' ? 0.3 : 0.03)) n.armed = 'legal';
   { const lk = applyEdits(sim.world, sim.edits, 'look'); sim.editReport.applied += lk.applied; sim.editReport.rejected.push(...lk.rejected); } loadMods(sim, opts.mods);
+  ensureCemetery(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -81,7 +83,7 @@ export function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); cemDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 

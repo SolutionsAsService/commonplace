@@ -1,13 +1,14 @@
 import { C, mix, hash, darkness, skyAt } from './theme.js';
 import { View, poly } from './iso.js';
 import { T, rotWorld, rotPt } from './world.js';
-import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawFountain, drawCar, trafficAt } from './draw_world.js';
+import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, trafficAt } from './draw_world.js';
 import { drawPersonCached, drawBubble, drawChip } from './draw_people.js';
 import { drawPetCached } from './draw_pets.js';
 import { drawInterior } from './draw_interior.js';
 import { drawDollhouse, totalHeight } from './draw_dollhouse.js';
 import { IW, IH } from './interiors.js';
 import { hourOf } from './state.js';
+import { cemWeeds } from './cemetery.js';
 import { drawWeather, drawHoliday, monthOf } from './draw_weather.js';
 import { holidayOnDay } from './calendar.js';
 import { skyOf } from './weather.js';
@@ -64,6 +65,8 @@ export class Renderer {
     for (const t of rw.trees) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
     for (const l of rw.lamps) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
     for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    const cem = sim.cemetery, byPlot = cem ? cem.byPlot : {}, weeds = cemWeeds(sim);
+    for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const n of sim.npcs) {

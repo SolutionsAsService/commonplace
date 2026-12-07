@@ -112,7 +112,7 @@ Tests print `PASS` or `FAIL` lines and exit non-zero on failure; `test-all.mjs` 
 | `court.js`, `emergency.js`, `prison.js` | The law, fire and rescue, serving a sentence |
 | `crime.js`, `mafia.js`, `guns.js`, `arena.js` | The underworld and fights |
 | `county.js`, `realm.js` | Counties of towns and travel between them |
-| `calendar.js`, `holidays.js`, `milestones.js`, `weather.js` | Dates, holidays, funerals, anniversaries, the sky |
+| `calendar.js`, `holidays.js`, `milestones.js`, `cemetery.js`, `weather.js` | Dates, holidays, funerals, graves, anniversaries, the sky |
 | `road.js`, `inventory.js` | Country work, the road, and what you carry |
 | `mods.js`, `worldedit.js`, `studio.js` | The mod language, the world editor, the Studio |
 | `render.js`, `draw_*.js` | Everything drawn, live on a canvas |
@@ -157,7 +157,7 @@ Commonplace replays, so a good report is nearly a test. Include:
 
 Each is roughly one slice. Claim one in an issue.
 
-- A cemetery with graves to visit and flowers to leave (builds on funerals in `milestones.js`)
+- A funeral procession that walks to the cemetery on the day (built on `cemetery.js` in slice 38)
 - Parade floats drawn in the street on parade days
 - A festival for each county town: a harvest fair, a regatta, rodeo week
 - Seasonal shop stock: pumpkins, snow shovels, sunscreen

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<style>
+  .bg{fill:#f6c91c;stroke:#1a1420;stroke-width:4}
+  .ink{stroke:#1a1420;stroke-width:3.5;stroke-linejoin:round}
+  .win{fill:#fbf2de;stroke:#1a1420;stroke-width:2.5}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#2a1a21;stroke:#fbf2de}
+    .ink{stroke:#fbf2de}
+    .win{fill:#f6c91c;stroke:#fbf2de}
+  }
+</style>
+<rect class="bg" width="64" height="64" rx="14"/>
+<path class="ink" d="M12 50V30l12-10 12 10v20z" fill="#c8362a"/>
+<path class="ink" d="M34 50V26l10-8 10 8v24z" fill="#3a78c8"/>
+<rect class="win" x="19" y="38" width="7" height="12"/>
+<rect class="win" x="42" y="34" width="7" height="8"/>
+</svg>

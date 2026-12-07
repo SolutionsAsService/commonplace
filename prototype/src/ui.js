@@ -3,6 +3,7 @@ import { skyOf, fairOf } from './weather.js';
 import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
 import { termBreak, saleOnDay } from './calendar.js';
 import { funeralToday, anniversaryOf, PARADE_DAYS } from './milestones.js';
+import { cemGraves, cemAt, cemWeeds, cemDate, CEM_FLOWERS, CEM_STONE, CEM_FLOWER_DAYS, CEM_EPITAPHS, CEM_VISITS_PER_DAY } from './cemetery.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
 import { COUNTY_KEYS, drawCounty } from './county.js';
@@ -18,6 +19,7 @@ import { SKILLS, vacancies, odds, canStartShift, JOB_REQ } from './career.js';
 import { coupleOf, STAGES, STAGE_LABEL } from './romance.js';
 import { PET_KINDS, petsOf, adoptionBuilding } from './pets.js';
 import { plaqueOf } from './history.js';
+import { sfx } from './sound.js';
 import { treeOf } from './family.js';
 import { healthOf, GYM_FEE, DOCTOR_FEE } from './body.js';
 import { switchables } from './dynasty.js';
@@ -80,8 +82,15 @@ export class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem]'); if (!t) return;
       const d = t.dataset;
+      if (d.cem) {
+        const [what, id] = d.cem.split(':');
+        if (what === 'walk') { const c = this.sim.world.cemetery, r = this.g.exec({ k: 'walk', x: Math.round(c.x), y: Math.round(c.y) }); this.toast(r ? 'Walking to the cemetery.' : 'No path to the cemetery right now.', 4000); if (r) { this.g.renderer.follow = true; sfx('blip'); this.closePanel(); } return; }
+        const sel = this.$('cemphrase'), r = this.g.exec({ k: 'cem', what, id, n: sel ? +sel.value : undefined });
+        if (r && r.ok) sfx(what === 'flowers' ? 'coin' : 'blip');
+        this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return;
+      }
       if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
@@ -143,11 +152,14 @@ export class UI {
     this.$('panel').classList.remove('hidden'); this.renderPanel();
   }
   closePanel(keep) { this.$('panel').classList.add('hidden'); this.tab = 'life'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === 'life')); this.person = null; }
-  toast(text) { if (!text) return; const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; const f = this.$('feed'); f.appendChild(el); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => el.remove(), 6200); }
+  toast(text, ms = 6200) { if (!text) return; const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; el.style.animationDelay = `0s, ${Math.max(0, ms - 600) / 1000}s`; const f = this.$('feed'); f.appendChild(el); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => el.remove(), ms); }
 
   // ----- per-frame update (cheap; rebuilds only on change) -----
   update(force) {
     const sim = this.sim, p = sim.player, t = sim.t;
+    const atCem = cemAt(sim);
+    if (atCem && this.cemWasAt === false) { this.toast('You reach the cemetery. Its stones are in the City tab.', 5000); sfx('blip'); this.openTab('city'); }
+    this.cemWasAt = atCem;
     if (sim.encounter && !(this.g.worldFight && this.g.worldFight.active) && !this.g.ui.state.title) { if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g); this.g.worldFight.start(sim.encounter); }
     if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else engineStop();
     this.$('dt').textContent = `${fmtDate(t)} ${fmtTime(t)}`;
@@ -586,6 +598,30 @@ export class UI {
     if (ho && PARADE_DAYS.has(ho.id)) o += '<div class="btns"><button class="btn dim" data-mile="parade">Watch the parade</button></div>';
     return o;
   }
+  // the cemetery: stones from the town's funerals, flowers that wilt, and four small things to do there
+  cemeteryBlock() {
+    const sim = this.sim, p = sim.player, c = sim.world.cemetery, graves = cemGraves(sim);
+    if (!c) return '';
+    const day = Math.floor(sim.t / 1440), weeds = cemWeeds(sim), at = cemAt(sim), fresh = g => (g.flowers || []).filter(f => day - f.day < CEM_FLOWER_DAYS);
+    const blk = sim.world.blocks.find(b => c.x >= b.x0 && c.x <= b.x1 && c.y >= b.y0 && c.y <= b.y1);
+    const zone = blk ? (ZONES[blk.zone] || {}).name || blk.zone : 'the park';
+    const dist = Math.round(Math.hypot(c.x - p.x, c.y - p.y)), tip = 'Walk to the cemetery first (City tab)';
+    let o = `<div class="sec">The cemetery</div><p class="hint">${graves.length} stone${graves.length === 1 ? '' : 's'} in ${esc(zone)}'s quiet corner, about ${dist} tile${dist === 1 ? '' : 's'} from you. ${at ? 'You are standing among them.' : 'Walk out to the plot to visit one.'} ${weeds > 7 ? `Weeds are taking hold (${weeds} days untended).` : 'The plot is tidy.'}</p>`;
+    o += `<p class="hint">You can visit ${CEM_VISITS_PER_DAY} stones a day: a stranger's lifts your mood, a family stone is quieter but the family notices. An overgrown plot halves what they make of a visit or flowers.</p>`;
+    o += `<div class="btns"><button class="btn dim" data-cem="walk">Walk to the cemetery</button><button class="btn dim" data-cem="tend" ${at ? '' : `disabled title="${tip}"`}>Tend the plot</button></div>`;
+    const mine = g => g.kin.includes(p.id) || (p.rel[g.id] && p.rel[g.id].fam > 0);
+    if (graves.some(g => mine(g) && !g.inscribed)) o += `<div class="sec">Words for a stone ($${CEM_STONE}, family only, permanent)</div><p class="hint">Choose the words, then cut them on the stone you want. Once cut, they cannot be changed.</p><select id="cemphrase" aria-label="Epitaph" style="min-height:44px;border:2.5px solid var(--ink);border-radius:3px;background:#fff;padding:2px 6px;font:inherit">${CEM_EPITAPHS.map((e, i) => `<option value="${i}">${esc(e)}</option>`).join('')}</select>`;
+    const recent = graves.slice().sort((a, b) => (mine(b) - mine(a)) || b.day - a.day).slice(0, 8);
+    for (const g of recent) {
+      const fl = fresh(g);
+      o += `<div class="row" style="cursor:default"><span class="sw" style="background:${g.founder ? '#c9c2ae' : '#e8dfc8'}"></span><span><b>${esc(g.name)}</b><small>${mine(g) ? 'family stone' : g.founder ? 'founding stone' : 'town stone'} · ${g.age} · ${esc(cemDate(g.day))} · "${esc(g.epitaph)}"${fl.length ? ` · ${fl.length} bunch${fl.length === 1 ? '' : 'es'} of flowers` : ''}${g.visits ? ` · visited ${g.visits} time${g.visits === 1 ? '' : 's'}` : ''}</small></span></div>`;
+      o += `<div class="btns"><button class="btn dim" data-cem="visit:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Visit</button><button class="btn dim" data-cem="flowers:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Flowers $${CEM_FLOWERS}</button>`;
+      if (mine(g) && !g.inscribed) o += `<button class="btn dim" data-cem="stone:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Cut the words $${CEM_STONE}</button>`;
+      o += '</div>';
+    }
+    if (graves.length > recent.length) o += `<p class="hint">... and ${graves.length - recent.length} older stone${graves.length - recent.length === 1 ? '' : 's'} among the plots.</p>`;
+    return o;
+  }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
   countyBlock() {
@@ -609,7 +645,7 @@ export class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
-    h = this.holidayBlock() + this.countyBlock() + h; h += this.courtBlock();
+    h = this.holidayBlock() + this.cemeteryBlock() + this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';

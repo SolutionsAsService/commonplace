@@ -1,0 +1,11 @@
+# R3 WHOLE — Sid Meier (interesting decisions), Slice 38 cemetery
+
+Evidence: `src/cemetery.js`, `ui.js` cemeteryBlock, `scenario31.mjs` (43 checks, all PASS), `GDADA-LOG.md` §6. Playwright/Chromium unavailable; no live browser session — code/headless readings only.
+
+No fail state is not no stakes: $12, $45, 15 energy, 6-day wilting and the oldest stone turned when land runs out (`cemetery.js:31-34`; `scenario31.mjs:82-88`). Decisions: **Visit** = which stone, trading +5 mood (stranger) against +2 mood/−4 fun but +4 aff with up to 4 kin (`cemetery.js:103-108`); **Flowers** = $12 on a kin stone (+6 aff) or a founder with `kin: []` (+3 mood only, `:54,112-117`); **Cut the words** = one of six epitaphs, $45, family only, irreversible (`:11,119-127`), the strongest verb; **Tend** = no decision, a daily +6 mood/+6 fun grant — make it tactile for its own sake (Swink) or cut it. Walk-to is a gate, not a choice (`:91,102`).
+
+**1. OBJECT — Visit's answer is "all of them".** The cap is per stone (`cemetery.js:105`; `scenario31.mjs:57`), with eight Visit buttons (`ui.js:613,617`) each worth +5 mood/+8 social (`cemetery.js:107`), so clicking every stone dominates and "which one" vanishes; the tradeoff is stated nowhere (`ui.js:609,617`). Change: cap visits per day (or charge energy), put the tradeoff in the hint, and assert a second stone refuses that day in `scenario31.mjs`.
+
+**2. OBJECT — Tend has no stake.** `cemWeeds` is days since tended, clamped at 30 (`cemetery.js:15`); no stated rule makes weeds cost anything (`cemetery.js:92-98`; `scenario31.mjs:62-63`). Change: tie overgrowth to a consequence (weaker family affection on Visit/Flowers, or town news), or declare it a tactile-for-its-own-sake ritual with its own response and settle, and stop selling it as a choice.
+
+**3. ANDON — the paid decisions hide their inputs.** `ui.js:616` never says whether a stone has living kin (`cemetery.js:20,54`), only the 8 newest are actionable and older ones are text (`ui.js:613,621`), and one `#cemphrase` select serves per-stone Cut buttons with no "permanent" label (`ui.js:612,618,90`). Change: label "family stone"/"founding stone", always keep kin stones actionable, mark Cut permanent, scope the phrase to the clicked stone, and test two family stones taking different epitaphs.

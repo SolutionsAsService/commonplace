@@ -390,6 +390,31 @@ export function drawBench(ctx, view, b) {
   box(ctx, view, b.x + 0.2, b.y + 0.35, 0.9, 0.3, 7, 0, { top: '#a9684a', l: '#8a4b3a', r: '#5f2f30' }, { lw: 0.7 });
   box(ctx, view, b.x + 0.2, b.y + 0.3, 0.9, 0.1, 15, 0, { top: '#a9684a', l: '#8a4b3a', r: '#5f2f30' }, { lw: 0.7 });
 }
+// A plot in the cemetery: an empty plot is a faint flat marker, a buried one an inked headstone with flowers left on it.
+export function drawGrave(ctx, view, q, grave, weeds = 0) {
+  const p = view.p(q.x + 0.5, q.y + 0.5), z = view.zoom, ink = view.ink, stone = '#ddd6c3';
+  ctx.save(); ctx.globalAlpha = grave ? 1 : 0.3;
+  poly(ctx, [[p[0] - 13 * z, p[1]], [p[0], p[1] + 5 * z], [p[0] + 13 * z, p[1]], [p[0], p[1] - 5 * z]], grave ? '#a4c47a' : '#9dc46e', view, { lw: 0.7 });
+  // weeds grow with the days untended, so tending the plot clears something you can see
+  if (weeds > 7) { ctx.strokeStyle = '#5f7a42'; ctx.lineWidth = ink * 0.6; for (let i = 0; i < Math.min(4, Math.floor(weeds / 7)); i++) { const wx = p[0] - 10 * z + i * 6 * z, wy = p[1] + 2 * z; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx - 1.5 * z, wy - 5 * z); ctx.moveTo(wx, wy); ctx.lineTo(wx + 2 * z, wy - 4 * z); ctx.stroke(); } }
+  const l = p[0] - 7 * z, r = p[0] + 7 * z, bot = p[1] - 3 * z, top = p[1] - (grave ? 22 : 15) * z + hash(q.i, 7, 7) * 2 * z;
+  poly(ctx, [[l, bot], [l, top + 5 * z], [l + 2.5 * z, top + 1 * z], [p[0], top], [r - 2.5 * z, top + 1 * z], [r, top + 5 * z], [r, bot]], stone, view, { lw: 1.1 });
+  poly(ctx, [[r, bot], [r, top + 5 * z], [r + 2 * z, top + 5 * z], [r + 2 * z, bot + 1 * z]], shade(stone, -0.28), view, { lw: 0.7 });
+  if (grave) {
+    ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7;
+    ctx.beginPath(); ctx.moveTo(p[0], top + 5 * z); ctx.lineTo(p[0], top + 11 * z); ctx.moveTo(p[0] - 3 * z, top + 8 * z); ctx.lineTo(p[0] + 3 * z, top + 8 * z); ctx.stroke();
+    if (grave.inscribed) { ctx.lineWidth = ink * 0.45; ctx.beginPath(); ctx.moveTo(l + 2 * z, bot - 3 * z); ctx.lineTo(r - 2 * z, bot - 3 * z); ctx.moveTo(l + 3 * z, bot - 6 * z); ctx.lineTo(r - 3 * z, bot - 6 * z); ctx.stroke(); }
+    if (grave.flowers && grave.flowers.length) {
+      const cols = ['#e0525a', '#f6c91c', '#e8788a', '#fb9045', '#fcf3df'];
+      for (let i = 0; i < Math.min(5, grave.flowers.length); i++) {
+        const fx = p[0] + (i - 2) * 3.4 * z, fy = p[1] + 2 * z - (i % 2) * 2 * z, wreath = grave.flowers[i].by === 'the town';
+        ctx.fillStyle = wreath ? '#8a9c62' : cols[i]; ctx.beginPath(); ctx.arc(fx, fy, 2.8 * z, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.5; ctx.stroke();
+        if (wreath) { ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(fx, fy, 1.1 * z, 0, 7); ctx.fill(); }
+      }
+    }
+  }
+  ctx.restore();
+}
 export function drawFountain(ctx, view, f, t) {
   const p = view.p(f.x + 0.5, f.y + 0.5), z = view.zoom, ink = view.ink;
   ctx.fillStyle = C.walk[1]; ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.2; ctx.beginPath(); ctx.ellipse(p[0], p[1], 30 * z, 15 * z, 0, 0, 7); ctx.fill(); ctx.stroke();

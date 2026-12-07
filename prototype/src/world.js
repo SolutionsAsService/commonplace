@@ -183,6 +183,21 @@ export function build(seed, sizeKey, theme = 'river', setting = null) {
   if (spots.length < 4) for (let i = 0; i < 6; i++) spots.push({ x: vr[0] - 1 + i * 0.5, y: hr[0] - 1 });
   const fountainBlock = parks[0] || civic, fountain = fountainBlock.fountain || { x: Math.round(civic.cx), y: civic.lane ? civic.lane[0] + 1 : Math.round(civic.cy) };
   if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
+  // ---- 6b. the cemetery: a quiet corner of the farthest park, with drawn plots for the town's dead ----
+  // Additive only: no tile, tree, bench or social spot is changed, so an existing town behaves exactly as before.
+  const cemBlock = parks[parks.length - 1] || { x0: 0, y0: 3, x1: 3, y1: H - 5 };
+  let gx0 = cemBlock.x0 + 1, gx1 = cemBlock.x1 - 1, gy0 = cemBlock.y0 + 1, gy1 = cemBlock.y1 - 1;
+  const occupied = (x, y) => trees.some(t => t.x === x && t.y === y) || benches.some(b => b.x === x && b.y === y) || spots.some(s => Math.round(s.x) === x && Math.round(s.y) === y) || lamps.some(l => l.x === x && l.y === y) || (fountain.x === x && fountain.y === y);
+  const freeTile = t => t === T.GRASS || t === T.PARK || t === T.WALK || t === T.PLAZA;
+  const mapNow = { W, H, tiles }, hall = bldgs.find(b => b.kind === 'hall');
+  const reachable = (x, y) => !hall || !!findPath(mapNow, hall.front.x, hall.front.y, x, y);
+  const cellsIn = () => { const out = []; for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) if (freeTile(get(x, y)) && !occupied(x, y) && reachable(x, y)) out.push({ x, y }); return out; };
+  let cells = cellsIn();
+  if (cells.length < 4) { gx0 = cemBlock.x0; gx1 = cemBlock.x1; gy0 = cemBlock.y0; gy1 = cemBlock.y1; cells = cellsIn(); }
+  const spaced = cells.filter(c => (c.x - gx0) % 2 === 0 && (c.y - gy0) % 2 === 0);
+  const gravePlots = (spaced.length >= 4 ? spaced : cells).slice(0, 60).map((c, i) => ({ ...c, i }));
+  const centre = gravePlots[Math.floor(gravePlots.length / 2)] || { x: (gx0 + gx1) / 2, y: (gy0 + gy1) / 2 };
+  const cemetery = { x0: gx0, y0: gy0, x1: gx1, y1: gy1, x: centre.x, y: centre.y, plots: gravePlots };
   // lighthouse on the far bank
   const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
   if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: TH.light || 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
@@ -191,7 +206,7 @@ export function build(seed, sizeKey, theme = 'river', setting = null) {
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 export function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
@@ -266,6 +281,9 @@ export function rotWorld(world, r) {
   const roads = world.roads.map(rd => { const q = rd.o === 'h' ? rotRect(r, rd.x0, rd.y, rd.x1 - rd.x0 + 1, 2, W, H) : rotRect(r, rd.x, rd.y0, 2, rd.y1 - rd.y0 + 1, W, H); return q.w > q.h ? { o: 'h', y: q.y, x0: q.x, x1: q.x + q.w - 1 } : { o: 'v', x: q.x, y0: q.y, y1: q.y + q.h - 1 }; });
   const crosswalks = world.crosswalks.map(c => { const q = c.o === 'v' ? rotRect(r, c.x, c.y, 1, 2, W, H) : rotRect(r, c.x, c.y, 2, 1, W, H); return { x: q.x, y: q.y, o: q.w > q.h ? 'h' : 'v' }; });
   const marks = world.marks.map(([x1, y1, x2, y2]) => { const [a, b] = rotPt(r, x1, y1, W, H), [c, d] = rotPt(r, x2, y2, W, H); return [a, b, c, d]; });
-  const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
+  const gravePlots = world.gravePlots.map(g => ({ ...g, ...cell(g) }));
+  const cq = rotRect(r, world.cemetery.x0, world.cemetery.y0, world.cemetery.x1 - world.cemetery.x0 + 1, world.cemetery.y1 - world.cemetery.y0 + 1, W, H);
+  const cemetery = { ...world.cemetery, ...cell(world.cemetery), x0: cq.x, y0: cq.y, x1: cq.x + cq.w - 1, y1: cq.y + cq.h - 1, plots: gravePlots };
+  const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, gravePlots, cemetery, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
   return (world._rot[r] = out);
 }

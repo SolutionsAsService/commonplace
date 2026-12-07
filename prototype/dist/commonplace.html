@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Commonplace: Maplewood (vertical slice)</title>
 <meta name="description" content="A playable vertical slice of Commonplace: a living town of 50+ autonomous people, drawn as an inked graphic novel.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://commonplace.shadw.app/play/">
+<meta property="og:url" content="https://commonplace.shadw.app/play/">
 <style>
 :root {
   --ink: #1a1420; --paper: #fcf3df; --paper2: #f3e3c4; --text: #1c1420; --muted: #6b5a5a; --amber: #f6c91c; --terra: #e0525a; --plum: #3a3f52; --rose: #e8788a; --teal: #3fa59a; --slate: #5a6a86;
@@ -88,7 +91,7 @@ button:focus-visible, .row:focus-visible { outline: 3px solid var(--amber); outl
 .row .sw { width: 14px; height: 30px; border: 2px solid var(--ink); flex: none; }
 .row b { font-weight: 800; } .row small { display: block; color: var(--muted); font-size: 12px; }
 .row .r { margin-left: auto; text-align: right; font-size: 12px; color: var(--muted); }
-.btn { background: var(--teal); color: var(--paper); border: 2.5px solid var(--ink); font-weight: 800; padding: 8px 12px; border-radius: 3px; font-size: 13.5px; min-height: 38px; }
+.btn { background: var(--teal); color: var(--paper); border: 2.5px solid var(--ink); font-weight: 800; padding: 8px 12px; border-radius: 3px; font-size: 13.5px; min-height: 44px; }
 .btn.alt { background: var(--terra); } .btn.dim { background: var(--slate); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
@@ -749,6 +752,21 @@ function build(seed, sizeKey, theme = 'river', setting = null) {
   if (spots.length < 4) for (let i = 0; i < 6; i++) spots.push({ x: vr[0] - 1 + i * 0.5, y: hr[0] - 1 });
   const fountainBlock = parks[0] || civic, fountain = fountainBlock.fountain || { x: Math.round(civic.cx), y: civic.lane ? civic.lane[0] + 1 : Math.round(civic.cy) };
   if (!fountainBlock.fountain) { fountain.y = Math.min(fountain.y, H - 4); }
+  // ---- 6b. the cemetery: a quiet corner of the farthest park, with drawn plots for the town's dead ----
+  // Additive only: no tile, tree, bench or social spot is changed, so an existing town behaves exactly as before.
+  const cemBlock = parks[parks.length - 1] || { x0: 0, y0: 3, x1: 3, y1: H - 5 };
+  let gx0 = cemBlock.x0 + 1, gx1 = cemBlock.x1 - 1, gy0 = cemBlock.y0 + 1, gy1 = cemBlock.y1 - 1;
+  const occupied = (x, y) => trees.some(t => t.x === x && t.y === y) || benches.some(b => b.x === x && b.y === y) || spots.some(s => Math.round(s.x) === x && Math.round(s.y) === y) || lamps.some(l => l.x === x && l.y === y) || (fountain.x === x && fountain.y === y);
+  const freeTile = t => t === T.GRASS || t === T.PARK || t === T.WALK || t === T.PLAZA;
+  const mapNow = { W, H, tiles }, hall = bldgs.find(b => b.kind === 'hall');
+  const reachable = (x, y) => !hall || !!findPath(mapNow, hall.front.x, hall.front.y, x, y);
+  const cellsIn = () => { const out = []; for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) if (freeTile(get(x, y)) && !occupied(x, y) && reachable(x, y)) out.push({ x, y }); return out; };
+  let cells = cellsIn();
+  if (cells.length < 4) { gx0 = cemBlock.x0; gx1 = cemBlock.x1; gy0 = cemBlock.y0; gy1 = cemBlock.y1; cells = cellsIn(); }
+  const spaced = cells.filter(c => (c.x - gx0) % 2 === 0 && (c.y - gy0) % 2 === 0);
+  const gravePlots = (spaced.length >= 4 ? spaced : cells).slice(0, 60).map((c, i) => ({ ...c, i }));
+  const centre = gravePlots[Math.floor(gravePlots.length / 2)] || { x: (gx0 + gx1) / 2, y: (gy0 + gy1) / 2 };
+  const cemetery = { x0: gx0, y0: gy0, x1: gx1, y1: gy1, x: centre.x, y: centre.y, plots: gravePlots };
   // lighthouse on the far bank
   const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
   if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: TH.light || 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
@@ -757,7 +775,7 @@ function build(seed, sizeKey, theme = 'river', setting = null) {
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
@@ -832,7 +850,10 @@ function rotWorld(world, r) {
   const roads = world.roads.map(rd => { const q = rd.o === 'h' ? rotRect(r, rd.x0, rd.y, rd.x1 - rd.x0 + 1, 2, W, H) : rotRect(r, rd.x, rd.y0, 2, rd.y1 - rd.y0 + 1, W, H); return q.w > q.h ? { o: 'h', y: q.y, x0: q.x, x1: q.x + q.w - 1 } : { o: 'v', x: q.x, y0: q.y, y1: q.y + q.h - 1 }; });
   const crosswalks = world.crosswalks.map(c => { const q = c.o === 'v' ? rotRect(r, c.x, c.y, 1, 2, W, H) : rotRect(r, c.x, c.y, 2, 1, W, H); return { x: q.x, y: q.y, o: q.w > q.h ? 'h' : 'v' }; });
   const marks = world.marks.map(([x1, y1, x2, y2]) => { const [a, b] = rotPt(r, x1, y1, W, H), [c, d] = rotPt(r, x2, y2, W, H); return [a, b, c, d]; });
-  const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
+  const gravePlots = world.gravePlots.map(g => ({ ...g, ...cell(g) }));
+  const cq = rotRect(r, world.cemetery.x0, world.cemetery.y0, world.cemetery.x1 - world.cemetery.x0 + 1, world.cemetery.y1 - world.cemetery.y0 + 1, W, H);
+  const cemetery = { ...world.cemetery, ...cell(world.cemetery), x0: cq.x, y0: cq.y, x1: cq.x + cq.w - 1, y1: cq.y + cq.h - 1, plots: gravePlots };
+  const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, gravePlots, cemetery, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
   return (world._rot[r] = out);
 }
 
@@ -4016,6 +4037,142 @@ function milestoneAction(sim, what, id) {
   return mReply(false, 'What?');
 }
 
+// ---- cemetery.js ----
+// The cemetery: a plot in the town with stones for the dead. Graves come from real funerals (and a handful of founding
+// stones), flowers wilt, kin come back on the anniversary, and the town lays wreaths on Memorial Day. The cemetery has
+// its own RNG stream, so a burial can never change who lives where on a replayed seed.
+
+
+
+
+const cemReply = (ok, text) => ({ ok, text });
+const CEM_FLOWERS = 12, CEM_STONE = 45, CEM_FLOWER_DAYS = 6, CEM_TEND_ENERGY = 15, CEM_VISITS_PER_DAY = 3;
+const CEM_EPITAPHS = ['Beloved, and deeply missed', 'A life of quiet kindness', 'They kept the lights on', 'Gone but not forgotten', 'Here lies a good neighbour', 'At rest by the river'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const cemDate = day => { const q = dateOfDay(day); return `${MONTHS[q.m]} ${q.d}, ${q.y}`; };
+const cemGraves = sim => ensureCemetery(sim).graves;
+const cemWeeds = (sim, d = dayOf(sim.t)) => clamp(d - ensureCemetery(sim).tended, 0, 30);
+const cemAt = (sim, p = sim.player) => {
+  const c = sim.world.cemetery; if (!c || !p) return false;
+  return p.in == null && p.x >= c.x0 - 2 && p.x <= c.x1 + 2 && p.y >= c.y0 - 2 && p.y <= c.y1 + 2;
+};
+const cemKin = (sim, g) => (g.kin || []).map(i => sim.byId[i]).filter(k => k && k.alive !== false && k !== sim.player);
+
+// A burial is one stone on one plot. When every plot is taken the oldest stone is turned over: land is finite.
+function cemBury(sim, rec, announce = true) {
+  const c = ensureCemetery(sim);
+  let i = rec.plot;
+  if (i == null || c.byPlot[i]) {
+    const used = new Set(c.graves.map(g => g.plot)), free = (sim.world.gravePlots || []).map(q => q.i).filter(k => !used.has(k));
+    if (free.length) i = free[0];
+    else if (!c.graves.length) return null;   // a town with no plots simply has no cemetery
+    else {
+      // founding stones are the town's oldest layer: turn a later stone first, and only a founder if none are left
+      const later = c.graves.filter(g => !g.founder);
+      const old = (later.length ? later : c.graves).reduce((a, b) => a.day <= b.day ? a : b);
+      i = old.plot; c.graves = c.graves.filter(g => g !== old); delete c.byPlot[i];
+      if (announce) chron(sim, `The cemetery is full. The oldest stone, ${old.name}'s, is turned for ${rec.name}.`);
+    }
+  }
+  const g = { ...rec, plot: i, flowers: [], visits: 0, lastVisit: -1 };
+  c.graves.push(g); c.byPlot[i] = g; c.burials++;
+  if (announce) {
+    chron(sim, `${g.name} is buried in the cemetery, aged ${g.age}.`);
+    log(sim, 'cemetery', `${g.name}'s stone is up in the cemetery.`, g.kin || [], true);
+  }
+  return g;
+}
+
+function ensureCemetery(sim) {
+  if (sim.cemetery) return sim.cemetery;
+  const plots = sim.world.gravePlots || [];
+  const c = { graves: [], byPlot: {}, rng: new RNG((sim.seed ^ 0x5eed) >>> 0), tended: dayOf(sim.t) - 30, lastDay: -1, burials: 0, visits: 0, flowers: 0 };
+  sim.cemetery = c;
+  const open = plots.map(q => q.i); c.rng.shuffle(open);
+  const n = Math.min(10, Math.max(4, Math.floor(plots.length * 0.45)));
+  for (let k = 0; k < n; k++) {
+    const name = `${c.rng.chance(0.5) ? c.rng.pick(FIRST_F) : c.rng.pick(FIRST_M)} ${c.rng.pick(LAST)}`;
+    cemBury(sim, { id: -(k + 1), name, age: c.rng.int(42, 91), day: -(c.rng.int(3, 48) * 365 + c.rng.int(0, 200)), kin: [], epitaph: c.rng.pick(CEM_EPITAPHS), founder: true, plot: open[k] }, false);
+  }
+  return c;
+}
+
+// Once each morning: bury the funerals held yesterday, wilt old flowers, let kin and the town remember.
+function cemDaily(sim) {
+  const c = ensureCemetery(sim), d = dayOf(sim.t);
+  if (c.lastDay === d) return c;
+  c.lastDay = d;
+  for (const f of sim.funerals || []) {
+    if (!f.done || f.buried) continue;
+    f.buried = true;
+    cemBury(sim, { id: f.id, name: f.name, age: f.age, day: d, kin: f.kin || [], epitaph: c.rng.pick(CEM_EPITAPHS) });
+  }
+  for (const g of c.graves) g.flowers = (g.flowers || []).filter(f => d - f.day < CEM_FLOWER_DAYS);
+  for (const g of c.graves) {
+    if (g.day >= 0 && d > g.day && (d - g.day) % 365 === 0) {
+      for (const k of cemKin(sim, g).slice(0, 2)) if (c.rng.chance(0.55)) {
+        g.flowers.push({ day: d, by: k.name }); k.mood = clamp((k.mood ?? 50) + 5);
+      }
+    }
+  }
+  const ho = holidayOnDay(d);
+  if (ho && ho.id === 'memorial') {
+    for (const g of c.graves) if (!g.flowers.some(f => f.day === d && f.by === 'the town')) g.flowers.push({ day: d, by: 'the town' });
+    c.tended = d;
+    log(sim, 'cemetery', 'For Memorial Day the town lays wreaths on every stone in the cemetery.', [], true);
+  }
+  return c;
+}
+
+function cemAction(sim, what, id, n) {
+  const c = ensureCemetery(sim), p = sim.player, d = dayOf(sim.t);
+  if (p.arrested) return cemReply(false, 'Not from a cell. Wait out your sentence.');
+  if (p.age < 6) return cemReply(false, 'Too young to go there alone. Come back when you are six.');
+  if (what === 'tend') {
+    if (!cemAt(sim)) return cemReply(false, p.in != null ? 'Go out to the cemetery. The walk button is in the City tab.' : 'Walk to the cemetery first (City tab).');
+    if (c.tended === d) return cemReply(false, 'The plot is tidy today. Come back tomorrow.');
+    if (p.needs.energy < CEM_TEND_ENERGY + 5) return cemReply(false, 'Too tired to clear the plot. Rest or eat first.');
+    c.tended = d; p.needs.energy = clamp(p.needs.energy - CEM_TEND_ENERGY); p.mood = clamp((p.mood ?? 50) + 6); p.needs.fun = clamp(p.needs.fun + 6);
+    const kin = [], seen = new Set();
+    for (const g of c.graves) if (d - g.day <= 60 && g.day <= d) for (const k of cemKin(sim, g)) if (!seen.has(k.id)) { seen.add(k.id); kin.push(k); }
+    for (const k of kin.slice(0, 8)) rel(k, p).aff = clamp(rel(k, p).aff + 3, -100, 100);
+    log(sim, 'cemetery', `You clear the weeds from the cemetery${kin.length ? '; the family notices' : ''}.`, [], true);
+    return cemReply(true, kin.length ? `An hour pulling weeds and straightening stones. ${kin.length} of the bereaved nod to you on their way past.` : 'An hour pulling weeds and straightening stones. The plot looks like someone cares.');
+  }
+  const g = c.byPlot[+id]; if (!g) return cemReply(false, 'There is no stone there. Pick one from the City tab.');
+  if (!cemAt(sim)) return cemReply(false, p.in != null ? 'Go out to the cemetery. The walk button is in the City tab.' : 'Walk to the cemetery first (City tab).');
+  const kin = cemKin(sim, g), mine = g.kin.includes(p.id), close = mine || (p.rel[g.id] && (p.rel[g.id].fam > 0 || p.rel[g.id].aff >= 40));
+  const overgrown = cemWeeds(sim) > 14, regard = overgrown ? 0.5 : 1;   // an untended plot weakens what the family makes of your visit
+  if (what === 'visit') {
+    if (c.visitDay !== d) { c.visitDay = d; c.visitCount = 0; }
+    if (c.visitCount >= CEM_VISITS_PER_DAY) return cemReply(false, `You have paid your respects at ${CEM_VISITS_PER_DAY} stones today. Come back tomorrow.`);
+    if (g.lastVisit === d) return cemReply(false, 'You have stood here today. Come back tomorrow.');
+    c.visitCount++; g.lastVisit = d; g.visits++; c.visits++;
+    p.mood = clamp((p.mood ?? 50) + (close ? 2 : 5)); p.needs.social = clamp(p.needs.social + 8); p.needs.fun = clamp(p.needs.fun - (close ? 4 : 0));
+    if (close) for (const k of kin.slice(0, 4)) { const r = rel(k, p); r.aff = clamp(r.aff + 4 * regard, -100, 100); r.trust = clamp(r.trust + 1); }
+    if (close) log(sim, 'cemetery', `You visit ${g.name}'s stone.`, [], true);
+    return cemReply(true, close ? `You stand at ${g.name}'s stone. "${g.epitaph}". ${first(g.name)} was ${g.age}, buried ${cemDate(g.day)}.` : `You read the stone: "${g.epitaph}". ${g.name}, ${g.age}, buried ${cemDate(g.day)}.`);
+  }
+  if (what === 'flowers') {
+    if (g.flowers.some(f => f.day === d && f.by === 'you')) return cemReply(false, 'You have left flowers today. Come back tomorrow.');
+    if (p.money < CEM_FLOWERS) return cemReply(false, `Flowers are $${CEM_FLOWERS}. You have $${Math.round(p.money)}.`);
+    p.money -= CEM_FLOWERS; g.flowers.push({ day: d, by: 'you' }); c.flowers++; p.mood = clamp((p.mood ?? 50) + 3);
+    for (const k of kin.slice(0, 4)) { const r = rel(k, p); r.aff = clamp(r.aff + 6 * regard, -100, 100); r.trust = clamp(r.trust + 1); }
+    return cemReply(true, `You leave flowers at ${g.name}'s stone ($${CEM_FLOWERS}). They will last about ${CEM_FLOWER_DAYS} days.`);
+  }
+  if (what === 'stone') {
+    if (!mine && !(p.rel[g.id] && p.rel[g.id].fam > 0)) return cemReply(false, 'Only the family may choose the words. Visit a relative\'s stone instead.');
+    if (g.inscribed) return cemReply(false, 'The stone has its words. Nothing more to cut.');
+    const phrase = CEM_EPITAPHS[+n]; if (!phrase) return cemReply(false, 'Choose the words from the list above.');
+    if (p.money < CEM_STONE) return cemReply(false, `A stonemason is $${CEM_STONE}. You have $${Math.round(p.money)}.`);
+    p.money -= CEM_STONE; g.epitaph = phrase; g.inscribed = true; p.mood = clamp((p.mood ?? 50) + 6);
+    for (const k of kin.slice(0, 4)) rel(k, p).aff = clamp(rel(k, p).aff + 8, -100, 100);
+    chron(sim, `${p.name} has "${phrase}" cut into ${g.name}'s stone.`);
+    return cemReply(true, `The mason cuts "${phrase}" into ${g.name}'s stone ($${CEM_STONE}).`);
+  }
+  return cemReply(false, 'What? Choose Visit, Flowers, Tend or Cut the words.');
+}
+
 // ---- road.js ----
 // The road: what happens between towns, and the country crime that needs one. Journeys can break down, pick up a kind or a
 // dangerous driver, find a roadside stand, or run into a sheriff's checkpoint that really searches what you carry (see inventory.js).
@@ -4836,6 +4993,7 @@ function crimesDaily(sim, C) {
 
 
 
+
 // Generations: the player ages, can die, and play passes to an heir; time can be skipped forward in days while the town lives on
 // (jobs, romance, births, deaths, moves). Like a dynasty game, the protagonist is a person, and the story is the line.
 const SKIP_CHOICES = [[7, 'A week'], [30, 'A month'], [365, 'A year'], [1825, 'Five years']];
@@ -4993,7 +5151,7 @@ function skipTime(sim, days) {
   let day = dayOf(sim.t), done = 0; sim.skipping = true;
   for (let i = 0; i < days && !sim.player.dead; i++, done++) {
     day++; sim.t = day * DAY; const pl = sim.player, d = new Date(Date.UTC(2026, 9, 13 + day));
-    bizRoll(sim, true); holidayDaily(sim); milestoneDaily(sim);
+    bizRoll(sim, true); holidayDaily(sim); milestoneDaily(sim); cemDaily(sim);
     if (pl.job) { const k = sim.kinds[sim.world.bldgs[pl.job.bid].kind]; if (k.days.includes(dowOf(sim.t)) && !closedOnHoliday(sim.world.bldgs[pl.job.bid].kind, sim.t)) { pl.job.doneDay = day - 1; pl.job.shifts++; pl.job.perf = clamp(pl.job.perf + 0.4, 0, 85); pl.money += pl.job.wage * Math.max(1, pl.job.shift[1] - pl.job.shift[0]); } }
     pl.money += (pl.dispatch ? pl.subs * 0.4 : 0) + (pl.job ? 0 : 22) - 22;                  // the paper, a little freelance work, and the cost of living
     if (d.getUTCDate() === 1 && pl.home.kind === 'apts') pl.money -= 850;
@@ -5259,6 +5417,7 @@ function historyAction(sim, what) {
 
 
 
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
 const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
 
@@ -5276,6 +5435,7 @@ function createSim(seed = 1842, opts = {}) {
   for (const n of sim.npcs) { n.nextDecide = sim.t + sim.rng.int(0, 40); n.pix = n.ix; n.piy = n.iy; }
   initFamily(sim); seedSecrets(sim); initCouples(sim); genPets(sim); initFit(sim); initMafia(sim); initUnder(sim); for (const n of sim.npcs) if (!n.isPlayer && n.age >= 22 && n.age < 75 && !n.armed && sim.rng.chance(sim.laws.guns === 'free' ? 0.3 : 0.03)) n.armed = 'legal';
   { const lk = applyEdits(sim.world, sim.edits, 'look'); sim.editReport.applied += lk.applied; sim.editReport.rejected.push(...lk.rejected); } loadMods(sim, opts.mods);
+  ensureCemetery(sim);
   const warm = opts.warm ?? 360;
   for (let i = 0; i < warm; i++) tick(sim);
   sim.events.length = 0; sim.feed.length = 0;
@@ -5312,7 +5472,7 @@ function tick(sim) {
   if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
-  if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
+  if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); cemDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
   if (sim.t % DAY === 7 * 60 && sim.rng.chance(0.0)) { /* reserved: festival */ }
 }
 
@@ -6699,6 +6859,31 @@ function drawBench(ctx, view, b) {
   box(ctx, view, b.x + 0.2, b.y + 0.35, 0.9, 0.3, 7, 0, { top: '#a9684a', l: '#8a4b3a', r: '#5f2f30' }, { lw: 0.7 });
   box(ctx, view, b.x + 0.2, b.y + 0.3, 0.9, 0.1, 15, 0, { top: '#a9684a', l: '#8a4b3a', r: '#5f2f30' }, { lw: 0.7 });
 }
+// A plot in the cemetery: an empty plot is a faint flat marker, a buried one an inked headstone with flowers left on it.
+function drawGrave(ctx, view, q, grave, weeds = 0) {
+  const p = view.p(q.x + 0.5, q.y + 0.5), z = view.zoom, ink = view.ink, stone = '#ddd6c3';
+  ctx.save(); ctx.globalAlpha = grave ? 1 : 0.3;
+  poly(ctx, [[p[0] - 13 * z, p[1]], [p[0], p[1] + 5 * z], [p[0] + 13 * z, p[1]], [p[0], p[1] - 5 * z]], grave ? '#a4c47a' : '#9dc46e', view, { lw: 0.7 });
+  // weeds grow with the days untended, so tending the plot clears something you can see
+  if (weeds > 7) { ctx.strokeStyle = '#5f7a42'; ctx.lineWidth = ink * 0.6; for (let i = 0; i < Math.min(4, Math.floor(weeds / 7)); i++) { const wx = p[0] - 10 * z + i * 6 * z, wy = p[1] + 2 * z; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx - 1.5 * z, wy - 5 * z); ctx.moveTo(wx, wy); ctx.lineTo(wx + 2 * z, wy - 4 * z); ctx.stroke(); } }
+  const l = p[0] - 7 * z, r = p[0] + 7 * z, bot = p[1] - 3 * z, top = p[1] - (grave ? 22 : 15) * z + hash(q.i, 7, 7) * 2 * z;
+  poly(ctx, [[l, bot], [l, top + 5 * z], [l + 2.5 * z, top + 1 * z], [p[0], top], [r - 2.5 * z, top + 1 * z], [r, top + 5 * z], [r, bot]], stone, view, { lw: 1.1 });
+  poly(ctx, [[r, bot], [r, top + 5 * z], [r + 2 * z, top + 5 * z], [r + 2 * z, bot + 1 * z]], shade(stone, -0.28), view, { lw: 0.7 });
+  if (grave) {
+    ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7;
+    ctx.beginPath(); ctx.moveTo(p[0], top + 5 * z); ctx.lineTo(p[0], top + 11 * z); ctx.moveTo(p[0] - 3 * z, top + 8 * z); ctx.lineTo(p[0] + 3 * z, top + 8 * z); ctx.stroke();
+    if (grave.inscribed) { ctx.lineWidth = ink * 0.45; ctx.beginPath(); ctx.moveTo(l + 2 * z, bot - 3 * z); ctx.lineTo(r - 2 * z, bot - 3 * z); ctx.moveTo(l + 3 * z, bot - 6 * z); ctx.lineTo(r - 3 * z, bot - 6 * z); ctx.stroke(); }
+    if (grave.flowers && grave.flowers.length) {
+      const cols = ['#e0525a', '#f6c91c', '#e8788a', '#fb9045', '#fcf3df'];
+      for (let i = 0; i < Math.min(5, grave.flowers.length); i++) {
+        const fx = p[0] + (i - 2) * 3.4 * z, fy = p[1] + 2 * z - (i % 2) * 2 * z, wreath = grave.flowers[i].by === 'the town';
+        ctx.fillStyle = wreath ? '#8a9c62' : cols[i]; ctx.beginPath(); ctx.arc(fx, fy, 2.8 * z, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.5; ctx.stroke();
+        if (wreath) { ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(fx, fy, 1.1 * z, 0, 7); ctx.fill(); }
+      }
+    }
+  }
+  ctx.restore();
+}
 function drawFountain(ctx, view, f, t) {
   const p = view.p(f.x + 0.5, f.y + 0.5), z = view.zoom, ink = view.ink;
   ctx.fillStyle = C.walk[1]; ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 1.2; ctx.beginPath(); ctx.ellipse(p[0], p[1], 30 * z, 15 * z, 0, 0, 7); ctx.fill(); ctx.stroke();
@@ -7039,6 +7224,7 @@ function drawHoliday(ctx, w, h, id, t, dpr = 1, dark = 0) {
 
 
 
+
 class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
@@ -7091,6 +7277,8 @@ class Renderer {
     for (const t of rw.trees) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
     for (const l of rw.lamps) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
     for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    const cem = sim.cemetery, byPlot = cem ? cem.byPlot : {}, weeds = cemWeeds(sim);
+    for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const n of sim.npcs) {
@@ -7543,6 +7731,8 @@ class WorldFight {
 
 
 
+
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -7581,8 +7771,15 @@ class UI {
   }
   bind() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem]'); if (!t) return;
       const d = t.dataset;
+      if (d.cem) {
+        const [what, id] = d.cem.split(':');
+        if (what === 'walk') { const c = this.sim.world.cemetery, r = this.g.exec({ k: 'walk', x: Math.round(c.x), y: Math.round(c.y) }); this.toast(r ? 'Walking to the cemetery.' : 'No path to the cemetery right now.', 4000); if (r) { this.g.renderer.follow = true; sfx('blip'); this.closePanel(); } return; }
+        const sel = this.$('cemphrase'), r = this.g.exec({ k: 'cem', what, id, n: sel ? +sel.value : undefined });
+        if (r && r.ok) sfx(what === 'flowers' ? 'coin' : 'blip');
+        this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return;
+      }
       if (d.mile) { const [what, ...rest] = d.mile.split(':'), r = this.g.exec({ k: 'mile', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cal) { const [what, ...rest] = d.cal.split(':'), r = this.g.exec({ k: 'cal', what, id: rest.join(':') }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.road) { const r = this.g.exec({ k: 'road', what: d.road }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); this.update(true); return; }
@@ -7644,11 +7841,14 @@ class UI {
     this.$('panel').classList.remove('hidden'); this.renderPanel();
   }
   closePanel(keep) { this.$('panel').classList.add('hidden'); this.tab = 'life'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === 'life')); this.person = null; }
-  toast(text) { if (!text) return; const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; const f = this.$('feed'); f.appendChild(el); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => el.remove(), 6200); }
+  toast(text, ms = 6200) { if (!text) return; const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; el.style.animationDelay = `0s, ${Math.max(0, ms - 600) / 1000}s`; const f = this.$('feed'); f.appendChild(el); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => el.remove(), ms); }
 
   // ----- per-frame update (cheap; rebuilds only on change) -----
   update(force) {
     const sim = this.sim, p = sim.player, t = sim.t;
+    const atCem = cemAt(sim);
+    if (atCem && this.cemWasAt === false) { this.toast('You reach the cemetery. Its stones are in the City tab.', 5000); sfx('blip'); this.openTab('city'); }
+    this.cemWasAt = atCem;
     if (sim.encounter && !(this.g.worldFight && this.g.worldFight.active) && !this.g.ui.state.title) { if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g); this.g.worldFight.start(sim.encounter); }
     if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else engineStop();
     this.$('dt').textContent = `${fmtDate(t)} ${fmtTime(t)}`;
@@ -8087,6 +8287,30 @@ class UI {
     if (ho && PARADE_DAYS.has(ho.id)) o += '<div class="btns"><button class="btn dim" data-mile="parade">Watch the parade</button></div>';
     return o;
   }
+  // the cemetery: stones from the town's funerals, flowers that wilt, and four small things to do there
+  cemeteryBlock() {
+    const sim = this.sim, p = sim.player, c = sim.world.cemetery, graves = cemGraves(sim);
+    if (!c) return '';
+    const day = Math.floor(sim.t / 1440), weeds = cemWeeds(sim), at = cemAt(sim), fresh = g => (g.flowers || []).filter(f => day - f.day < CEM_FLOWER_DAYS);
+    const blk = sim.world.blocks.find(b => c.x >= b.x0 && c.x <= b.x1 && c.y >= b.y0 && c.y <= b.y1);
+    const zone = blk ? (ZONES[blk.zone] || {}).name || blk.zone : 'the park';
+    const dist = Math.round(Math.hypot(c.x - p.x, c.y - p.y)), tip = 'Walk to the cemetery first (City tab)';
+    let o = `<div class="sec">The cemetery</div><p class="hint">${graves.length} stone${graves.length === 1 ? '' : 's'} in ${esc(zone)}'s quiet corner, about ${dist} tile${dist === 1 ? '' : 's'} from you. ${at ? 'You are standing among them.' : 'Walk out to the plot to visit one.'} ${weeds > 7 ? `Weeds are taking hold (${weeds} days untended).` : 'The plot is tidy.'}</p>`;
+    o += `<p class="hint">You can visit ${CEM_VISITS_PER_DAY} stones a day: a stranger's lifts your mood, a family stone is quieter but the family notices. An overgrown plot halves what they make of a visit or flowers.</p>`;
+    o += `<div class="btns"><button class="btn dim" data-cem="walk">Walk to the cemetery</button><button class="btn dim" data-cem="tend" ${at ? '' : `disabled title="${tip}"`}>Tend the plot</button></div>`;
+    const mine = g => g.kin.includes(p.id) || (p.rel[g.id] && p.rel[g.id].fam > 0);
+    if (graves.some(g => mine(g) && !g.inscribed)) o += `<div class="sec">Words for a stone ($${CEM_STONE}, family only, permanent)</div><p class="hint">Choose the words, then cut them on the stone you want. Once cut, they cannot be changed.</p><select id="cemphrase" aria-label="Epitaph" style="min-height:44px;border:2.5px solid var(--ink);border-radius:3px;background:#fff;padding:2px 6px;font:inherit">${CEM_EPITAPHS.map((e, i) => `<option value="${i}">${esc(e)}</option>`).join('')}</select>`;
+    const recent = graves.slice().sort((a, b) => (mine(b) - mine(a)) || b.day - a.day).slice(0, 8);
+    for (const g of recent) {
+      const fl = fresh(g);
+      o += `<div class="row" style="cursor:default"><span class="sw" style="background:${g.founder ? '#c9c2ae' : '#e8dfc8'}"></span><span><b>${esc(g.name)}</b><small>${mine(g) ? 'family stone' : g.founder ? 'founding stone' : 'town stone'} · ${g.age} · ${esc(cemDate(g.day))} · "${esc(g.epitaph)}"${fl.length ? ` · ${fl.length} bunch${fl.length === 1 ? '' : 'es'} of flowers` : ''}${g.visits ? ` · visited ${g.visits} time${g.visits === 1 ? '' : 's'}` : ''}</small></span></div>`;
+      o += `<div class="btns"><button class="btn dim" data-cem="visit:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Visit</button><button class="btn dim" data-cem="flowers:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Flowers $${CEM_FLOWERS}</button>`;
+      if (mine(g) && !g.inscribed) o += `<button class="btn dim" data-cem="stone:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Cut the words $${CEM_STONE}</button>`;
+      o += '</div>';
+    }
+    if (graves.length > recent.length) o += `<p class="hint">... and ${graves.length - recent.length} older stone${graves.length - recent.length === 1 ? '' : 's'} among the plots.</p>`;
+    return o;
+  }
   weatherLine() { const sim = this.sim, k = skyOf(sim), f = fairOf(sim); return `<div class="kv"><span>Weather</span><b>${esc(k.name)}</b></div>` + (f.on ? `<div class="kv"><span>${esc(f.name)}</span><b>open, ${f.daysLeft} day${f.daysLeft > 1 ? 's' : ''} left</b></div>` : isRural(sim) ? `<div class="kv"><span>The fair</span><b>in ${f.startsIn} days</b></div>` : ''); }
   // the county map: the SHADW Terrain realm this town sits in, its other towns, and the ways to get there
   countyBlock() {
@@ -8110,7 +8334,7 @@ class UI {
     const last = sim.news[sim.news.length - 1];
     let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
-    h = this.holidayBlock() + this.countyBlock() + h; h += this.courtBlock();
+    h = this.holidayBlock() + this.cemeteryBlock() + this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
     h += this.historyBlock();
     h += '<div class="sec">Neighbourhoods</div>';
@@ -8242,6 +8466,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -8332,6 +8557,7 @@ class Game {
       case 'road': return roadAction(sim, cmd.what);
       case 'cal': return holidayAction(sim, cmd.what, cmd.id);
       case 'mile': return milestoneAction(sim, cmd.what, cmd.id);
+      case 'cem': return cemAction(sim, cmd.what, cmd.id, cmd.n);
     }
   }
   travel(to, mode) {

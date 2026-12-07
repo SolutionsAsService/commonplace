@@ -166,6 +166,12 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 38: The cemetery (built)
+
+`src/cemetery.js` and a drawn plot in the farthest park (`src/world.js`, `draw_world.js`, `render.js`): a few founding stones from a separate RNG stream, then a stone for every funeral three days on (`cemDaily` in `sim.js` and `skipTime`). The player can walk to the plot from the City tab, read a stone (**Visit**), **Leave flowers** ($12, they wilt after six days), **Tend the plot** (energy, clears the weeds) and, as family, **Cut the words** ($45, six epitaphs). Kin leave flowers on the anniversary and the town lays wreaths on Memorial Day; when every plot is taken the oldest stone is turned. All four camera rotations map the plots, and the cemetery's own RNG never touches `sim.rng`. Test: `tools/scenario31.mjs` (42 checks: world plots, rotations, reachability, refusal paths, burial, plot reuse, wilting, anniversaries, Memorial Day, time skip, replay). See D60 and `prototype/GDADA-LOG.md` §6.
+
+Gaps: no funeral procession or gravedigger in the world view, no NPC visitors drawn standing at a stone, no seasonal flowers, no headstone text at street zoom (names live in the City tab). Next candidates: parade floats drawn in the street, county-town festivals, seasonal shop stock, a farm auction when a loan defaults, a second field and a hay barn, a critic round, a hand playtest.
+
 ## Slice 37: The bank and the farm, and the sales (built)
 
 See D59. Next candidates: a cemetery, parade floats drawn in the street, county-town festivals, seasonal shop stock, a farm auction when a loan defaults, a second field and a hay barn, a critic round, a hand playtest.
