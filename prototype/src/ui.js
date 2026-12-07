@@ -81,13 +81,14 @@ export class UI {
     this.$('tabs').innerHTML = TABS.map(([id, label, svg]) => `<button class="tab" data-tab="${id}" aria-label="${label}">${svg}<span>${label}</span></button>`).join('');
   }
   bind() {
+    document.addEventListener('change', e => { if (e.target && e.target.id === 'cemphrase') this.cemPhrase = +e.target.value; });
     document.addEventListener('click', e => {
       const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem]'); if (!t) return;
       const d = t.dataset;
       if (d.cem) {
         const [what, id] = d.cem.split(':');
         if (what === 'walk') { const c = this.sim.world.cemetery, r = this.g.exec({ k: 'walk', x: Math.round(c.x), y: Math.round(c.y) }); this.toast(r ? 'Walking to the cemetery.' : 'No path to the cemetery right now.', 4000); if (r) { this.g.renderer.follow = true; sfx('blip'); this.closePanel(); } return; }
-        const sel = this.$('cemphrase'), r = this.g.exec({ k: 'cem', what, id, n: sel ? +sel.value : undefined });
+        const sel = this.$('cemphrase'), r = this.g.exec({ k: 'cem', what, id, n: sel ? +sel.value : this.cemPhrase });
         if (r && r.ok) sfx(what === 'flowers' ? 'coin' : 'blip');
         this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return;
       }
@@ -158,7 +159,7 @@ export class UI {
   update(force) {
     const sim = this.sim, p = sim.player, t = sim.t;
     const atCem = cemAt(sim);
-    if (atCem && this.cemWasAt === false) { this.toast('You reach the cemetery. Its stones are in the City tab.', 5000); sfx('blip'); this.openTab('city'); }
+    if (atCem && this.cemWasAt === false) { const opened = this.$('panel').classList.contains('hidden'); if (opened) this.openTab('city'); this.toast(opened ? 'You reach the cemetery. Its stones are open in the City tab.' : 'You reach the cemetery. Its stones are in the City tab.', 5000); sfx('blip'); }
     this.cemWasAt = atCem;
     if (sim.encounter && !(this.g.worldFight && this.g.worldFight.active) && !this.g.ui.state.title) { if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g); this.g.worldFight.start(sim.encounter); }
     if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else engineStop();
@@ -607,15 +608,16 @@ export class UI {
     const zone = blk ? (ZONES[blk.zone] || {}).name || blk.zone : 'the park';
     const dist = Math.round(Math.hypot(c.x - p.x, c.y - p.y)), tip = 'Walk to the cemetery first (City tab)';
     let o = `<div class="sec">The cemetery</div><p class="hint">${graves.length} stone${graves.length === 1 ? '' : 's'} in ${esc(zone)}'s quiet corner, about ${dist} tile${dist === 1 ? '' : 's'} from you. ${at ? 'You are standing among them.' : 'Walk out to the plot to visit one.'} ${weeds > 7 ? `Weeds are taking hold (${weeds} days untended).` : 'The plot is tidy.'}</p>`;
-    o += `<p class="hint">You can visit ${CEM_VISITS_PER_DAY} stones a day: a stranger's lifts your mood, a family stone is quieter but the family notices. An overgrown plot halves what they make of a visit or flowers.</p>`;
+    const cc = sim.cemetery, left = cc.visitDay === day ? Math.max(0, CEM_VISITS_PER_DAY - cc.visitCount) : CEM_VISITS_PER_DAY;
+    o += `<p class="hint">${left} of ${CEM_VISITS_PER_DAY} visits left today: a stranger's lifts your mood, a family stone is quieter but the family notices. After 14 days untended the weeds halve what a family makes of a visit or flowers.</p>`;
     o += `<div class="btns"><button class="btn dim" data-cem="walk">Walk to the cemetery</button><button class="btn dim" data-cem="tend" ${at ? '' : `disabled title="${tip}"`}>Tend the plot</button></div>`;
     const mine = g => g.kin.includes(p.id) || (p.rel[g.id] && p.rel[g.id].fam > 0);
-    if (graves.some(g => mine(g) && !g.inscribed)) o += `<div class="sec">Words for a stone ($${CEM_STONE}, family only, permanent)</div><p class="hint">Choose the words, then cut them on the stone you want. Once cut, they cannot be changed.</p><select id="cemphrase" aria-label="Epitaph" style="min-height:44px;border:2.5px solid var(--ink);border-radius:3px;background:#fff;padding:2px 6px;font:inherit">${CEM_EPITAPHS.map((e, i) => `<option value="${i}">${esc(e)}</option>`).join('')}</select>`;
+    if (graves.some(g => mine(g) && !g.inscribed)) o += `<div class="sec">Words for a stone ($${CEM_STONE}, family only, permanent)</div><p class="hint">Choose the words, then cut them on the stone you want. Once cut, they cannot be changed.</p><select id="cemphrase" aria-label="Epitaph" style="min-height:44px;border:2.5px solid var(--ink);border-radius:3px;background:#fff;padding:2px 6px;font:inherit">${CEM_EPITAPHS.map((e, i) => `<option value="${i}" ${i === (this.cemPhrase || 0) ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>`;
     const recent = graves.slice().sort((a, b) => (mine(b) - mine(a)) || b.day - a.day).slice(0, 8);
     for (const g of recent) {
       const fl = fresh(g);
       o += `<div class="row" style="cursor:default"><span class="sw" style="background:${g.founder ? '#c9c2ae' : '#e8dfc8'}"></span><span><b>${esc(g.name)}</b><small>${mine(g) ? 'family stone' : g.founder ? 'founding stone' : 'town stone'} · ${g.age} · ${esc(cemDate(g.day))} · "${esc(g.epitaph)}"${fl.length ? ` · ${fl.length} bunch${fl.length === 1 ? '' : 'es'} of flowers` : ''}${g.visits ? ` · visited ${g.visits} time${g.visits === 1 ? '' : 's'}` : ''}</small></span></div>`;
-      o += `<div class="btns"><button class="btn dim" data-cem="visit:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Visit</button><button class="btn dim" data-cem="flowers:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Flowers $${CEM_FLOWERS}</button>`;
+      o += `<div class="btns"><button class="btn dim" data-cem="visit:${g.plot}" ${at && left ? '' : `disabled title="${at ? 'No visits left today. Come back tomorrow.' : tip}"`}>Visit</button><button class="btn dim" data-cem="flowers:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Flowers $${CEM_FLOWERS}</button>`;
       if (mine(g) && !g.inscribed) o += `<button class="btn dim" data-cem="stone:${g.plot}" ${at ? '' : `disabled title="${tip}"`}>Cut the words $${CEM_STONE}</button>`;
       o += '</div>';
     }

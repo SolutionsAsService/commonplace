@@ -1,6 +1,6 @@
 # Everything in Commonplace
 
-The complete list of what is built, as of slice 37. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
+The complete list of what is built, as of slice 38. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
 
 > Commonplace is a living world simulator. Nothing is scripted: people have needs, memories and personalities, and everything below can touch everything else.
 
@@ -97,6 +97,7 @@ The complete list of what is built, as of slice 37. Later features name the slic
 - **School terms:** summer, winter and spring breaks that close the school. *(S35)*
 - **Birthdays:** everyone has one; give a present, or throw a party on your own. *(S35)*
 - **Funerals** three days after a death with grieving families, flowers and a eulogy; **wedding anniversaries** (forget one and it costs you); **summer jobs** for the young; the **parade** on Memorial Day, the Fourth and Christmas Eve. *(S36)*
+- **The cemetery.** A drawn plot in every town with founding stones and a stone for each funeral three days on. Visit three stones a day, leave flowers that wilt after six days, tend the weeds, or cut one of six epitaphs on a family stone; kin come back on the anniversary and the town lays wreaths on Memorial Day. When the plots are full the oldest later stone is turned, but the founders stay. *(S38)*
 - **Weather:** a seeded sky for each county and day (clear, overcast, rain, fog, thunderstorm, snow) that comes in spells and follows the season. It slows the road, floods fords, changes how crops and rustling go, and is drawn over the world. *(S31, S32)*
 - **The county fair** every 28 days for three days in each country town, with ring toss, funnel cake, a livestock show and a rodeo. *(S31, S32, S33)*
 
@@ -134,4 +135,4 @@ The complete list of what is built, as of slice 37. Later features name the slic
 - **A website** (`site/`) with the game playable in the page, and a contributing guide. See [`LICENSING.md`](LICENSING.md) for how the code may be used.
 
 ## Not built yet
-Said plainly, so nobody has to guess: a cemetery; parade floats drawn in the street; a festival per county town; seasonal shop stock; a farm auction when a loan defaults; a hay barn and a second field; snow settling on the ground and rain on indoor windows; wills for houses and shops; named guardians; a separate prison building and riots; doors you can close in a fight; a critic round on the art by someone other than the author; **and a hand playtest by a person**, which has not been done: everything here was driven by scripts and Playwright. See [`prototype/ROADMAP.md`](prototype/ROADMAP.md).
+Said plainly, so nobody has to guess: parade floats drawn in the street; a festival per county town; seasonal shop stock; a farm auction when a loan defaults; a hay barn and a second field; snow settling on the ground and rain on indoor windows; wills for houses and shops; named guardians; a separate prison building and riots; doors you can close in a fight; a critic round on the art by someone other than the author; **and a hand playtest by a person**, which has not been done: everything here was driven by scripts and Playwright. See [`prototype/ROADMAP.md`](prototype/ROADMAP.md).

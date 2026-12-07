@@ -98,6 +98,10 @@ const sig = s => cemGraves(s).map(g => `${g.plot}:${g.name}:${g.day}:${g.epitaph
   const a0 = rel(tidy.fr, tidy.q.p).aff, b0 = rel(weedy.fr, weedy.q.p).aff;
   cemAction(tidy.q.s, 'flowers', tidy.g.plot); cemAction(weedy.q.s, 'flowers', weedy.g.plot);
   ok(rel(tidy.fr, tidy.q.p).aff - a0 > rel(weedy.fr, weedy.q.p).aff - b0, 'an overgrown plot weakens what the family makes of your flowers');
+  const edge = n => { const q = build(); q.q.s.cemetery.tended = dayOf(q.q.s.t) - n; return q; };
+  const d14 = edge(14), d15 = edge(15), c0 = rel(d14.fr, d14.q.p).aff, e0 = rel(d15.fr, d15.q.p).aff;
+  cemAction(d14.q.s, 'flowers', d14.g.plot); cemAction(d15.q.s, 'flowers', d15.g.plot);
+  ok(rel(d14.fr, d14.q.p).aff - c0 === 2 * (rel(d15.fr, d15.q.p).aff - e0), 'the stated boundary holds: full regard at 14 days, half at 15');
 }
 
 { // finite land: the oldest later stone is turned when every plot is taken; founding stones are kept

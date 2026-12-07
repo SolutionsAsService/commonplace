@@ -19,7 +19,7 @@ export const cemAt = (sim, p = sim.player) => {
 };
 const cemKin = (sim, g) => (g.kin || []).map(i => sim.byId[i]).filter(k => k && k.alive !== false && k !== sim.player);
 
-// A burial is one stone on one plot. When every plot is taken the oldest stone is turned over: land is finite.
+// A burial is one stone on one plot. When every plot is taken the oldest later stone is turned over: land is finite.
 export function cemBury(sim, rec, announce = true) {
   const c = ensureCemetery(sim);
   let i = rec.plot;
@@ -32,7 +32,7 @@ export function cemBury(sim, rec, announce = true) {
       const later = c.graves.filter(g => !g.founder);
       const old = (later.length ? later : c.graves).reduce((a, b) => a.day <= b.day ? a : b);
       i = old.plot; c.graves = c.graves.filter(g => g !== old); delete c.byPlot[i];
-      if (announce) chron(sim, `The cemetery is full. The oldest stone, ${old.name}'s, is turned for ${rec.name}.`);
+      if (announce) chron(sim, `The cemetery is full. The oldest stone that can be turned, ${old.name}'s, is turned for ${rec.name}.`);
     }
   }
   const g = { ...rec, plot: i, flowers: [], visits: 0, lastVisit: -1 };
@@ -58,7 +58,7 @@ export function ensureCemetery(sim) {
   return c;
 }
 
-// Once each morning: bury the funerals held yesterday, wilt old flowers, let kin and the town remember.
+// Once each morning: bury the funerals held today, wilt old flowers, let kin and the town remember.
 export function cemDaily(sim) {
   const c = ensureCemetery(sim), d = dayOf(sim.t);
   if (c.lastDay === d) return c;

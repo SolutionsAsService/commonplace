@@ -406,9 +406,11 @@ export function drawGrave(ctx, view, q, grave, weeds = 0) {
     if (grave.inscribed) { ctx.lineWidth = ink * 0.45; ctx.beginPath(); ctx.moveTo(l + 2 * z, bot - 3 * z); ctx.lineTo(r - 2 * z, bot - 3 * z); ctx.moveTo(l + 3 * z, bot - 6 * z); ctx.lineTo(r - 3 * z, bot - 6 * z); ctx.stroke(); }
     if (grave.flowers && grave.flowers.length) {
       const cols = ['#e0525a', '#f6c91c', '#e8788a', '#fb9045', '#fcf3df'];
-      for (let i = 0; i < Math.min(5, grave.flowers.length); i++) {
-        const fx = p[0] + (i - 2) * 3.4 * z, fy = p[1] + 2 * z - (i % 2) * 2 * z, wreath = grave.flowers[i].by === 'the town';
-        ctx.fillStyle = wreath ? '#8a9c62' : cols[i]; ctx.beginPath(); ctx.arc(fx, fy, 2.8 * z, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.5; ctx.stroke();
+      // a town wreath is drawn first, so it is never hidden by six fresh bunches
+      const shown = grave.flowers.slice().sort((a, b) => (b.by === 'the town') - (a.by === 'the town')).slice(0, 5);
+      for (let i = 0; i < shown.length; i++) {
+        const fx = p[0] + (i - 2) * 3.4 * z, fy = p[1] + 2 * z - (i % 2) * 2 * z, wreath = shown[i].by === 'the town';
+        ctx.fillStyle = wreath ? '#8a9c62' : cols[i % cols.length]; ctx.beginPath(); ctx.arc(fx, fy, 2.8 * z, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.5; ctx.stroke();
         if (wreath) { ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(fx, fy, 1.1 * z, 0, 7); ctx.fill(); }
       }
     }
