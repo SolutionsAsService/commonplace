@@ -1,0 +1,9 @@
+# R10 Norman / left-out player — Slice 44
+
+Evidence: `src/world.js` (build, validate, rotWorld), `src/ui.js:236`, `src/main.js:81,139`; `node tools/scenario37.mjs` → all passed (metro 47.9 ms, region 101.8 ms). Playwright/Chromium unavailable: no browser; visual and screen-reader claims are code evidence only.
+
+1. **ANDON — no signifier for which layout you got.** `world.js:7-8,225` returns `water`, but `main.js:139` writes only size + pop to `#tsub` (`index.html:70`); the Region 0.24 zoom at `main.js:81` applies only while `!this.playing`, and `:154` forces follow at `tz=1.3` on Play. In `ui.js:236` WORLD THEME gets a blurb, WORLD SIZE none; its buttons lack `aria-pressed` (cf. `choice()` at `:225`), so selection is only `style.css:152`'s outline. Change: name `world.water` in `#tsub`, add a size blurb (W×H, pop) plus `aria-pressed`, and a "whole town" control reaching 0.24 while playing.
+
+2. **OBJECT — Region isn't reachable or labelled everywhere.** `ui.js:236` and `main.js:81,139` include it; `studio.js:8` SIZE_LIST (used `:91`) stops at Metropolis, and `road.js:105` THIEF_CHANCE has no region key, so `:108` silently uses 0.03 vs Metropolis's 0.09. Change: derive both lists from `SIZES`, add `region: 0.11`, assert the six keys in scenario37.
+
+3. **OBJECT — rotation invariant unchecked; cache speed-up unmeasured.** `validate` (`world.js:268-281`) checks front reachability/housing unrotated, and only `REQ` kinds (`:270` vs `reqAll` `:130-131`). `rotWorld` (`:289-305`) drops `spots`, rotates `door`/`front`; `scenario37.mjs:43-47` checks only tile histograms and prints `ok(true)` unconditionally. `:36-39` does measure absolute budgets (PASS), but the `door-cell cache instead of a per-tile building scan` phrase (`:37`, `world.js:181-183`) is no A/B. Change: `validate(rotWorld(w,r))` for r=0..3, a computed `ok` boolean, and time an uncached variant.

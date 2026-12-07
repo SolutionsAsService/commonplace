@@ -9,6 +9,20 @@ import { freeHomes, moveHousehold } from './dynasty.js';
 // and houses that can be let. Everything is plain numbers on sim.biz[buildingId] and on the houses, so it saves and replays.
 export const OWNABLE = { cafe: 2600, bakery: 2200, hardware: 3600, books: 2100, diner: 3100, bar: 3300 };
 export const MAX_OWNED = 3, UPKEEP = 40, COGS = 0.3, DEFAULT_AVG = 300;
+// Slice 43: starting a business is a choice of trade, not just buying whatever shop is on the map.
+export const START_TRADES = {
+  cafe: { name: 'Coffee counter', cost: 1200, perk: 1.08, blurb: 'regulars and quick cups', skill: 'service' },
+  bakery: { name: 'Bakehouse', cost: 1000, perk: 1.06, blurb: 'early trade and cheap ingredients', skill: 'trades' },
+  hardware: { name: 'Supply store', cost: 1600, perk: 1.14, blurb: 'high prices, steady custom', skill: 'management' },
+  books: { name: 'Bookshop', cost: 900, perk: 1.05, blurb: 'rumours pass over the counter', skill: 'social' },
+  diner: { name: 'Diner', cost: 1400, perk: 1.12, blurb: 'three sittings a day', skill: 'service' },
+  bar: { name: 'Roadhouse', cost: 1500, perk: 1.13, blurb: 'the evening crowd', skill: 'social' },
+};
+export const startOptions = sim => Object.entries(START_TRADES).map(([k, T]) => {
+  const free = sim.world.bldgs.filter(b => b.kind === k && !sim.biz[b.id].closed && sim.biz[b.id].owner == null);
+  return { key: k, ...T, places: free.map(b => b.id), cost: Math.round((T.cost + (free.length ? Math.min(1.5, (sim.biz[free[0].id].avg || 0) / 400) * T.cost : 0)) / 50) * 50 };
+});
+
 export const PRICE_STEPS = [0.6, 0.8, 1, 1.2, 1.4, 1.6, 2];
 export const HOURS = [['Short', [2, -2]], ['Standard', [0, 0]], ['Long', [-1, 2]]];
 export const RENTS = [300, 400, 500, 600, 800, 1000];
@@ -50,7 +64,7 @@ export function bizRoll(sim, skipping = false) {
     const z = sim.biz[id], b = sim.world.bldgs[id];
     if (z.closed) { if (sim.t - z.closed > 90 * DAY && sim.rng.chance(0.04)) reopen(sim, b, z); continue; }
     const sells = b.kind in OWNABLE || b.kind === 'diner' || b.kind === 'market';
-    const y = skipping ? (z.avg == null ? DEFAULT_AVG : z.avg) : z.today;
+    const skill = z.started ? (sim.player.skills[z.started.skill] || 0) : 0, y0 = skipping ? (z.avg == null ? DEFAULT_AVG : z.avg) : z.today, y = z.started ? Math.round(y0 * (1 + (z.started.perk - 1) * (0.5 + skill / 200))) : y0;
     z.avg = z.avg == null ? y : z.avg * 0.8 + y * 0.2; z.today = 0; z.staffR = staffRatio(sim, b);
     if (z.owner != null && z.owner === p.id) { const pr = dailyProfit(sim, id, y); p.money += pr; z.profit = (z.profit || 0) + pr; z.lastProfit = pr; }
     else if (z.owner == null && sells && b.kind !== 'market') {
@@ -64,6 +78,7 @@ export function bizRoll(sim, skipping = false) {
   }
 }
 function closeShop(sim, b, z) {
+  if (z.started) delete z.started;
   z.closed = sim.t; z.low = 0; const name = b.name || b.title;
   for (const n of staffOf(sim, b.id)) { n.job = null; n.role = 'Between jobs'; }
   chron(sim, `${name} closes down.`); log(sim, 'closed', `${name} has closed for good, for now. Its staff are out of work.`, [], true);
@@ -110,12 +125,26 @@ export function landlordDaily(sim, day) {
 }
 
 export function bizAction(sim, what, id, n) {
-  if (sim.player.age < 18) return { ok: false, text: 'You are too young for that.' };
+  if (sim.player.age < 18) return { ok: false, text: 'You must be 18 to sign a lease; keep working until then.' };
   const p = sim.player;
   if (what === 'borrow' || what === 'repay') {
     const amt = Math.round(+n || 0); if (!(amt > 0)) return { ok: false, text: 'Choose an amount.' };
     if (what === 'borrow') { const room = creditLimit(sim, p) - (p.debt || 0); if (amt > room) return { ok: false, text: room > 0 ? `The bank will lend you $${room} more.` : 'The bank will lend you nothing more.' }; p.money += amt; p.debt = (p.debt || 0) + amt; return { ok: true, text: `You borrow $${amt} at about 18% a year.` }; }
     const pay = Math.min(amt, p.debt || 0, Math.max(0, Math.floor(p.money))); if (pay <= 0) return { ok: false, text: 'Nothing to repay, or no money to do it with.' }; p.money -= pay; p.debt = Math.max(0, Math.round(((p.debt || 0) - pay) * 100) / 100); return { ok: true, text: `You repay $${pay}.` };
+  }
+  if (what === 'start' || what === 'startlist') {
+    const T = START_TRADES[id], opts = startOptions(sim).find(o => o.key === id);
+    if (!T) return { ok: false, text: 'Choose one of the six trades: ' + Object.keys(START_TRADES).join(', ') + '.' };
+    if (what === 'startlist') return { ok: true, text: startOptions(sim).map(o => `${o.name} $${o.cost}`).join('; ') };
+    if (!opts || !opts.places.length) return { ok: false, text: `No vacant ${T.name.toLowerCase()} in this town. Pick another trade, or travel.` };
+    if (ownedBy(sim, p).length >= MAX_OWNED) return { ok: false, text: `You can run ${MAX_OWNED} businesses at most. Sell one first.` };
+    if (p.money < opts.cost) return { ok: false, text: `Starting a ${T.name.toLowerCase()} is $${opts.cost}; you have $${Math.round(p.money)}. Borrow from the bank or pick a cheaper trade.` };
+    if (+n && !opts.places.includes(+n)) return { ok: false, text: 'That address is not a vacant ' + T.name.toLowerCase() + '. Choose another lease in the Business tab.' };
+    const bid = +n && opts.places.includes(+n) ? +n : opts.places[0], b = sim.world.bldgs[bid], z = sim.biz[b.id], name = b.name || b.title;
+    p.money -= opts.cost; z.owner = p.id; z.level = z.level || 1; z.paid = opts.cost; z.profit = 0; z.started = { trade: id, day: dayOf(sim.t), perk: T.perk, skill: T.skill };
+    (p.owned = p.owned || []).push(b.id);
+    chron(sim, `${p.name} starts ${T.name} at ${name}.`); log(sim, 'biz', `You open ${T.name} at ${name}: ${T.blurb}.`, [], true);
+    return { ok: true, text: `You sign the lease on ${name} and open a ${T.name.toLowerCase()} for $${opts.cost}: ${T.blurb}. Its staff stay on, and the till takes ${Math.round((T.perk - 1) * 100)}% more.` };
   }
   const b = sim.world.bldgs[what === 'fire' ? (sim.byId[id] && sim.byId[id].job ? sim.byId[id].job.bid : -1) : id], z = b && sim.biz[b.id];
   if (!b || !z) return { ok: false, text: 'No such place.' };
@@ -152,7 +181,7 @@ export function bizAction(sim, what, id, n) {
     const c = investCost(sim, b); if (p.money < c) return { ok: false, text: `It costs $${c}.` };
     p.money -= c; z.level = (z.level || 1) + 1; return { ok: true, text: `${name} is improved (level ${z.level}).` };
   }
-  if (what === 'sell') {
+  if (what === 'sell') { if (z.started) delete z.started;
     const v = Math.round(bizPrice(sim, b) * 0.7); p.money += v; z.owner = null; z.level = 1; z.priceMul = 1; z.hshift = null; p.owned = (p.owned || []).filter(x => x !== b.id);
     chron(sim, `${p.name} sells ${name}.`); return { ok: true, text: `Sold for $${v}.` };
   }

@@ -1,0 +1,9 @@
+# R9 Norman / excluded-player critic — Slice 43
+
+Evidence: `node tools/scenario36.mjs` → `all passed`. Playwright/Chromium unavailable; 44 px and keyboard claims below are code evidence only, not browser-verified.
+
+1. **PASS — cause + step in refusals.** `src/business.js:138-140` names the cause and the exit ("No vacant ... Pick another trade, or travel"; "Borrow from the bank or pick a cheaper trade"; "Sell one first"); `:136` lists the six valid keys; `tools/scenario36.mjs:23,41,45` confirm. Success repeats cost, perk and blurb, chronicles, and re-renders (`business.js:144-145`, `src/ui.js:115`). Change: the one weak refusal, `business.js:127` "You are too young for that.", should state the gate and step: "You must be 18 to sign a lease; keep working until then."
+
+2. **OBJECT — disabled buttons with no reasons strand those refusals.** `ui.js:581` disables for full / no vacancy / no money / under 18 and leaves only the blurb, perk and vacancy count in `title`; disabled buttons take no focus or click, so the cause+step text can never arrive via the `ui.js:115` toast. Only `full` gets a visible hint (`ui.js:582`). Change: keep focusable with `aria-disabled="true"`, add a visible `<small>` reason from those same predicates, and let the click reach `bizAction` so its text is the feedback.
+
+3. **ANDON — the five-minute / keyboard-only player.** Labels are only name + `$cost` (`ui.js:581`); blurb, perk and vacancies are hover-only; `skill` (`business.js:14-19`, `:142`) is stored but never used or shown; cost quietly follows `z.avg` (`business.js:23`, `:67-68`) — measured 1200→1350 and 1400→2300 after 600 ticks. `ui.js:187` + `:395` replace `innerHTML` every 20 sim minutes with no focus restore; `style.css:10,83,139` give a focus outline and 44 px targets in code. Change: print blurb/perk/vacancies and "lease price follows how busy the shop is" as text, and restore focus by `data-biz` after render.

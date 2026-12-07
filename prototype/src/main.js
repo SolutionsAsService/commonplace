@@ -78,7 +78,7 @@ class Game {
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
     const r = this.renderer; r.sim = this.sim;
-    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = ({ large: 0.55, city: 0.42, metropolis: 0.32 })[this.size] || 0.7; }
+    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = ({ large: 0.55, city: 0.42, metropolis: 0.32, region: 0.24 })[this.size] || 0.7; }
     else { r.follow = true; r.cam.z = r.cam.tz = 1.3; }
   }
   // every player input goes through exec(), so a save is just (seed, commands) and loading replays it
@@ -136,7 +136,7 @@ class Game {
     while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
   }
   hash() { if (!this.realm) return snapshotHash(this.sim); return [...this.realm.towns.keys()].sort().map(k => k + ':' + snapshotHash(this.realm.towns.get(k).sim)).join('|') + '@' + this.realm.current; }
-  townCard() { const tb = document.querySelector('#town-card b'); if (tb) tb.textContent = this.sim.townName || 'Maplewood'; const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
+  townCard() { const tb = document.querySelector('#town-card b'); if (tb) tb.textContent = this.sim.townName || 'Maplewood'; const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis', region: 'Region' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
   save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ county: this.realm ? this.county : undefined, seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
@@ -183,6 +183,8 @@ class Game {
     else if (s === 'mute') setMuted(!soundState().muted);
     else if (s === 'vol+') setVolume(soundState().vol + 0.1);
     else if (s === 'vol-') setVolume(soundState().vol - 0.1);
+    else if (s === 'fs:large' || s === 'fs:normal') { const big = s === 'fs:large'; document.body.classList.toggle('fs-large', big); try { localStorage.setItem('cp.fs', big ? 'large' : 'normal'); } catch (e) {} }
+    else if (s === 'keys') this.ui.toast('Keys: Space pause, 1/2/3 speed, +/- zoom, Q/E turn, X look inside, F follow, WASD or arrows to pan, Escape to close, ? for this help.', 10000);
     this.ui.renderPanel();
   }
   loop(now) {
@@ -228,6 +230,7 @@ class Game {
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       const k = e.key;
+      if (k === '?') { this.setting('keys'); return; }
       if (k === ' ') { e.preventDefault(); this.setSpeed(this.speed ? 0 : 1); }
       else if (k === '1' || k === '2' || k === '3') this.setSpeed(+k);
       else if (k === '+' || k === '=') r.zoomBy(1.15); else if (k === '-') r.zoomBy(0.87);
@@ -239,4 +242,5 @@ class Game {
     addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
   }
 }
+try { if (localStorage.getItem('cp.fs') === 'large') document.body.classList.add('fs-large'); } catch (e) {}
 new Game();

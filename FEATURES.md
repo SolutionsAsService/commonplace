@@ -1,6 +1,6 @@
 # Everything in Commonplace
 
-The complete list of what is built, as of slice 42. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
+The complete list of what is built, as of slice 45. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
 
 > Commonplace is a living world simulator. Nothing is scripted: people have needs, memories and personalities, and everything below can touch everything else.
 
@@ -130,6 +130,9 @@ The complete list of what is built, as of slice 42. Later features name the slic
 - **Camera:** pan, zoom, follow, turn; a neighbourhood and a whole-city view.
 - **A believable street.** People walk 0.38 tiles a minute, children and elders slower; cars and buses are drawn at 2.74 and 5.18 person-heights with a shared pure traffic function, so townspeople wait at the kerb for a passing car (bounded, never stuck). A **$220 scooter** from age 14 is cheap transport next to the $1400 car, drawn under you. The adaptive resolution floor is 0.7 with high-quality smoothing and finer sprite zoom, so the picture no longer turns pixelly under load; the scooter has its own deck silhouette, engine pitch and a small energy cost per riding minute. *(S41)*
 - **Life indoors.** 22 distinct room sets with at least 8 props each (the bank, hotel, cafe, bakery, hardware, shelter and tower have their own furniture); open shops and civic buildings are staffed from a deterministic stream, with a **Who is inside** list, Say hello, and the full talk/ask/gossip verbs. People inside walk along furniture-aware paths with a walk cycle instead of only teleporting. *(S42)*
+- **Start the business you want.** Six trades to choose from (coffee counter, bakehouse, supply store, bookshop, diner, roadhouse) at 00 to 600, each with its own perk on the till; the chooser shows vacancies, and saying no points you at a loan, a cheaper trade, travel or selling one of your three shops. *(S43)*
+- **Six seeded water layouts and a bigger size.** A world can be a meandering river, a dry meadow with no bridges, a lake bulge, a delta, a fork or a narrow canal; Region (160 x 110, 560 people) is the sixth town size. Generation uses a door-cell cache, so a metropolis builds in about 49 ms and a region in about 102 ms. *(S44)*
+- **A readable interface.** No text under 12 px, no button under 44 px, a visible focus ring, reduced-motion support, large-text mode (remembered) and `?` keyboard help; a browser-free `tools/ui-audit.mjs` watches all of it, including the canvas resolution floor, smoothing and sprite zoom. *(S45)*
 - **The county map** with a route preview, quotes that include the weather, and travel buttons. *(S25, S29)*
 
 ## Engineering

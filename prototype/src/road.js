@@ -102,7 +102,7 @@ export function roadDaily(sim) {
 }
 
 // a pickpocket in the crowd: it can happen to you too. A money belt makes it rarer, and a thin purse is not worth the risk.
-export const THIEF_CHANCE = { hamlet: 0.01, small: 0.025, large: 0.045, city: 0.07, metropolis: 0.09 };
+export const THIEF_CHANCE = { hamlet: 0.01, small: 0.025, large: 0.045, city: 0.07, metropolis: 0.09, region: 0.11 };
 export function thiefDaily(sim) {
   const p = sim.player; if (!p || p.dummy || p.arrested || p.age < 12 || p.money < 60) return;
   const base = THIEF_CHANCE[sim.size] || 0.03, odds = base * (hasItem(p, 'moneybelt') ? 0.25 : 1) * (fairOf(sim).on ? 3 : 1);

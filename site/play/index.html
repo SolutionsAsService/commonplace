@@ -58,7 +58,7 @@ button:focus-visible, .row:focus-visible { outline: 3px solid var(--amber); outl
 .who small { display: block; font-size: 12.5px; color: var(--muted); }
 .money { color: #2a5a3a !important; font-weight: 800; }
 .needs { margin-top: 10px; display: grid; gap: 7px; }
-.need { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; font-size: 11.5px; }
+.need { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; font-size: 12px; }
 .need svg { width: 20px; height: 20px; }
 .bar { height: 13px; background: #2b3042; border: 2px solid var(--ink); border-radius: 2px; overflow: hidden; position: relative; }
 .bar i { display: block; height: 100%; background: var(--c1, var(--amber)); box-shadow: inset 0 -3px 0 rgba(18, 8, 8, .25); transition: width .5s; }
@@ -66,11 +66,11 @@ button:focus-visible, .row:focus-visible { outline: 3px solid var(--amber); outl
 #actions { overflow: auto; }
 #actions h3 { margin: 0 0 6px; font-size: 14.5px; display: flex; align-items: center; gap: 6px; font-weight: 900; letter-spacing: .3px; }
 #actions h3::before { content: ""; width: 14px; height: 14px; background: var(--amber); border: 2.5px solid var(--ink); border-radius: 50%; flex: none; }
-.act { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 8px 8px; background: transparent; border: 0; border-bottom: 2px solid rgba(18, 8, 8, .22); font-size: 14.5px; font-weight: 700; min-height: 40px; }
+.act { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 8px 8px; background: transparent; border: 0; border-bottom: 2px solid rgba(18, 8, 8, .22); font-size: 14.5px; font-weight: 700; min-height: 44px; }
 .act:hover:not(:disabled) { background: var(--amber); }
 .act:disabled { opacity: .45; cursor: not-allowed; }
 .act svg { width: 18px; height: 18px; flex: none; }
-.act small { margin-left: auto; font-weight: 600; color: var(--muted); font-size: 11.5px; }
+.act small { margin-left: auto; font-weight: 600; color: var(--muted); font-size: 12px; }
 .hint { font-size: 12.5px; color: var(--muted); margin: 4px 0 2px; line-height: 1.35; }
 
 #tabs { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 8px; max-width: calc(100vw - 16px); overflow-x: auto; padding: 4px; }
@@ -99,13 +99,13 @@ button:focus-visible, .row:focus-visible { outline: 3px solid var(--amber); outl
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 13.5px; padding: 2px 0; }
 .meter { display: grid; grid-template-columns: 82px 1fr 36px; align-items: center; gap: 8px; font-size: 12.5px; margin: 4px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
-.chip { background: var(--plum); color: var(--paper); font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 2px solid var(--ink); }
+.chip { background: var(--plum); color: var(--paper); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 2px solid var(--ink); }
 .chip.warm { background: var(--terra); } .chip.cool { background: var(--teal); }
 .lead { border: 2.5px solid var(--ink); background: rgba(255, 255, 255, .35); padding: 8px; margin: 8px 0; }
 .lead p { margin: 0 0 6px; font-weight: 700; line-height: 1.3; }
 .lead .meta { display: flex; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; align-items: center; }
 .ev { padding: 7px 0; border-bottom: 2px dotted rgba(18, 8, 8, .3); font-size: 13.5px; line-height: 1.35; }
-.ev time { color: var(--muted); font-size: 11.5px; display: block; font-weight: 700; }
+.ev time { color: var(--muted); font-size: 12px; display: block; font-weight: 700; }
 .ev.k-arrest, .ev.k-theft { color: #7a1f1a; font-weight: 700; } .ev.k-romance { color: #8a2a4a; } .ev.k-story, .ev.k-consequence { color: #2a5a3a; font-weight: 700; }
 
 #feed { position: absolute; left: 280px; right: 230px; top: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
@@ -199,6 +199,12 @@ body.studio-open #title .menu { opacity: .92; }
 @media (max-width: 820px) { #studio { top: 112px; right: 8px; left: 8px; width: auto; bottom: 8px; } }
 #studio .kv select { min-width: 9em; } #studio .kv input[type=text], #studio .kv input[type=number] { min-width: 9em; }
 #studio .row .r { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Slice 45: a large-text mode, remembered in the browser, and no text under 12 px */
+body.fs-large #panel .body { font-size: 16px; }
+body.fs-large .hint, body.fs-large .row small, body.fs-large .kv, body.fs-large .meter, body.fs-large .ev, body.fs-large .btn, body.fs-large .act { font-size: 15px; }
+body.fs-large .sec, body.fs-large #where small { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { body.fs-large * { animation: none !important; transition: none !important; } }
 
 </style>
 </head>
@@ -575,6 +581,10 @@ function rr(ctx, x, y, w, h, r = 0) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx
 
 
 const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8, SAND: 9 };
+// Slice 44: the water layout is chosen from the seed, so a county is not always one river with the same bridges.
+const WATER_PATTERNS = ['river', 'river', 'river', 'meadow', 'delta', 'lake', 'canal', 'river', 'meadow', 'fork'];
+const waterPattern = seed => WATER_PATTERNS[((seed >>> 0) ^ 0x5eed) % WATER_PATTERNS.length];
+const safePattern = (p, size) => size === 'hamlet' && (p === 'delta' || p === 'fork' || p === 'lake') ? 'river' : p;   // a small town has no room for two channels or a lake bulge
 const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);
 const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2, [T.SAND]: 1.8 };
 const SIZES = {
@@ -583,6 +593,7 @@ const SIZES = {
   large: { W: 72, H: 50, pop: 110, name: 'Large Town', label: 'Large town', nc: 4, nr: 4 },
   city: { W: 100, H: 66, pop: 240, name: 'City', label: 'City', nc: 6, nr: 4, core: 1.1, tall: true },
   metropolis: { W: 132, H: 86, pop: 420, name: 'Metropolis', label: 'Metropolis', nc: 8, nr: 5, core: 1.7, tall: true },
+  region: { W: 160, H: 110, pop: 560, name: 'Region', label: 'Region', nc: 9, nr: 6, core: 2.0, tall: true },
 };
 
 // footprint specs: width range, depth range, floors
@@ -609,25 +620,36 @@ const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'R
 const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
 function genWorld(seed, sizeKey = 'small', theme = 'river', setting = null) {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const w = build(seed + attempt * 7919, sizeKey, theme, setting);
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const w = build(seed + attempt * 7919, sizeKey, theme, setting, waterPattern(seed));
     if (w && validate(w).ok) { w.seed = seed; w.setting = setting; return w; }
   }
   throw new Error('world generation failed for seed ' + seed);
 }
 
 const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
-function build(seed, sizeKey, theme = 'river', setting = null) {
+function build(seed, sizeKey, theme = 'river', setting = null, pattern = waterPattern(seed)) {
   const TH = WTHEMES[theme] || WTHEMES.river, S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
   const tiles = new Uint8Array(W * H).fill(T.GRASS);
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
   const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
-  // ---- 1. river with a gentle meander, bridges where roads cross ----
+  // ---- 1. a seeded water layout, with bridges wherever a road crosses it ----
+  const pat = safePattern(pattern, sizeKey);
   const rw = setting && setting.rw ? setting.rw : TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
-  for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
-  const landR = Math.min(...xr) - 2;            // last interior x for blocks
+  const bands = (y) => {    const meander = Math.round(Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0);
+    if (pat === 'meadow') return [];
+    if (pat === 'lake') { const bulge = Math.abs(y - H * 0.45) < H * 0.18 ? 2 + Math.round(Math.sin(y * 0.2 + ph) * 0.8) : 0; return [[base + meander - bulge, rw + bulge * 2]]; }
+    if (pat === 'delta' || pat === 'fork') { const split = pat === 'fork' && y > H * 0.6 ? Math.round((y - H * 0.6) * 0.35) : 0; return [[base + meander - 4 - split, rw - 1], [base + meander + 2 + split, rw - 1]]; }
+    if (pat === 'canal') return [[Math.round(W * 0.72), 2]];
+    return [[base + meander, rw]];
+  };
+  for (let y = 0; y < H; y++) {
+    const bs = bands(y); xr[y] = bs.length ? bs[0][0] : W + rw;
+    for (const [x0, w] of bs) rect(x0, y, x0 + w - 1, y, T.WATER);
+  }
+  const landR = Math.min(W - 2, Math.min(...xr) - 2);            // last interior x for blocks
   // ---- 2. street grid ----
   const nc = S.nc, nr = S.nr, hr = [], vr = [];
   for (let j = 0; j < nr; j++) hr.push(Math.round(2 + (j + 1) * (H - 6) / nr));            // the last one is the bottom street at H-4
@@ -736,7 +758,9 @@ function build(seed, sizeKey, theme = 'river', setting = null) {
     for (let k = 0; k < 6; k++) { const t = get(x, y); if (t === T.ROAD || t === T.WALK || t === T.PLAZA) break; if (t === T.GRASS || t === T.PARK) set(x, y, T.WALK); y++; }
   }
   // ---- 6. trees, lamps, benches, landmarks ----
-  const nearDoor = (x, y) => bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
+  const doorCells = new Set();
+  for (const b of bldgs) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) doorCells.add((b.front.x + dx) + ',' + (b.front.y + dy));
+  const nearDoor = (x, y) => doorCells.has(x + ',' + y);   // one lookup instead of a scan of every building per tile
   const trees = [], lamps = [], benches = [], spots = [], hues = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
@@ -778,7 +802,7 @@ function build(seed, sizeKey, theme = 'river', setting = null) {
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, water: pat, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
@@ -2255,6 +2279,20 @@ function treeOf(sim, n) {
 // and houses that can be let. Everything is plain numbers on sim.biz[buildingId] and on the houses, so it saves and replays.
 const OWNABLE = { cafe: 2600, bakery: 2200, hardware: 3600, books: 2100, diner: 3100, bar: 3300 };
 const MAX_OWNED = 3, UPKEEP = 40, COGS = 0.3, DEFAULT_AVG = 300;
+// Slice 43: starting a business is a choice of trade, not just buying whatever shop is on the map.
+const START_TRADES = {
+  cafe: { name: 'Coffee counter', cost: 1200, perk: 1.08, blurb: 'regulars and quick cups', skill: 'service' },
+  bakery: { name: 'Bakehouse', cost: 1000, perk: 1.06, blurb: 'early trade and cheap ingredients', skill: 'trades' },
+  hardware: { name: 'Supply store', cost: 1600, perk: 1.14, blurb: 'high prices, steady custom', skill: 'management' },
+  books: { name: 'Bookshop', cost: 900, perk: 1.05, blurb: 'rumours pass over the counter', skill: 'social' },
+  diner: { name: 'Diner', cost: 1400, perk: 1.12, blurb: 'three sittings a day', skill: 'service' },
+  bar: { name: 'Roadhouse', cost: 1500, perk: 1.13, blurb: 'the evening crowd', skill: 'social' },
+};
+const startOptions = sim => Object.entries(START_TRADES).map(([k, T]) => {
+  const free = sim.world.bldgs.filter(b => b.kind === k && !sim.biz[b.id].closed && sim.biz[b.id].owner == null);
+  return { key: k, ...T, places: free.map(b => b.id), cost: Math.round((T.cost + (free.length ? Math.min(1.5, (sim.biz[free[0].id].avg || 0) / 400) * T.cost : 0)) / 50) * 50 };
+});
+
 const PRICE_STEPS = [0.6, 0.8, 1, 1.2, 1.4, 1.6, 2];
 const HOURS = [['Short', [2, -2]], ['Standard', [0, 0]], ['Long', [-1, 2]]];
 const RENTS = [300, 400, 500, 600, 800, 1000];
@@ -2296,7 +2334,7 @@ function bizRoll(sim, skipping = false) {
     const z = sim.biz[id], b = sim.world.bldgs[id];
     if (z.closed) { if (sim.t - z.closed > 90 * DAY && sim.rng.chance(0.04)) reopen(sim, b, z); continue; }
     const sells = b.kind in OWNABLE || b.kind === 'diner' || b.kind === 'market';
-    const y = skipping ? (z.avg == null ? DEFAULT_AVG : z.avg) : z.today;
+    const skill = z.started ? (sim.player.skills[z.started.skill] || 0) : 0, y0 = skipping ? (z.avg == null ? DEFAULT_AVG : z.avg) : z.today, y = z.started ? Math.round(y0 * (1 + (z.started.perk - 1) * (0.5 + skill / 200))) : y0;
     z.avg = z.avg == null ? y : z.avg * 0.8 + y * 0.2; z.today = 0; z.staffR = staffRatio(sim, b);
     if (z.owner != null && z.owner === p.id) { const pr = dailyProfit(sim, id, y); p.money += pr; z.profit = (z.profit || 0) + pr; z.lastProfit = pr; }
     else if (z.owner == null && sells && b.kind !== 'market') {
@@ -2310,6 +2348,7 @@ function bizRoll(sim, skipping = false) {
   }
 }
 function closeShop(sim, b, z) {
+  if (z.started) delete z.started;
   z.closed = sim.t; z.low = 0; const name = b.name || b.title;
   for (const n of staffOf(sim, b.id)) { n.job = null; n.role = 'Between jobs'; }
   chron(sim, `${name} closes down.`); log(sim, 'closed', `${name} has closed for good, for now. Its staff are out of work.`, [], true);
@@ -2356,12 +2395,26 @@ function landlordDaily(sim, day) {
 }
 
 function bizAction(sim, what, id, n) {
-  if (sim.player.age < 18) return { ok: false, text: 'You are too young for that.' };
+  if (sim.player.age < 18) return { ok: false, text: 'You must be 18 to sign a lease; keep working until then.' };
   const p = sim.player;
   if (what === 'borrow' || what === 'repay') {
     const amt = Math.round(+n || 0); if (!(amt > 0)) return { ok: false, text: 'Choose an amount.' };
     if (what === 'borrow') { const room = creditLimit(sim, p) - (p.debt || 0); if (amt > room) return { ok: false, text: room > 0 ? `The bank will lend you $${room} more.` : 'The bank will lend you nothing more.' }; p.money += amt; p.debt = (p.debt || 0) + amt; return { ok: true, text: `You borrow $${amt} at about 18% a year.` }; }
     const pay = Math.min(amt, p.debt || 0, Math.max(0, Math.floor(p.money))); if (pay <= 0) return { ok: false, text: 'Nothing to repay, or no money to do it with.' }; p.money -= pay; p.debt = Math.max(0, Math.round(((p.debt || 0) - pay) * 100) / 100); return { ok: true, text: `You repay $${pay}.` };
+  }
+  if (what === 'start' || what === 'startlist') {
+    const T = START_TRADES[id], opts = startOptions(sim).find(o => o.key === id);
+    if (!T) return { ok: false, text: 'Choose one of the six trades: ' + Object.keys(START_TRADES).join(', ') + '.' };
+    if (what === 'startlist') return { ok: true, text: startOptions(sim).map(o => `${o.name} $${o.cost}`).join('; ') };
+    if (!opts || !opts.places.length) return { ok: false, text: `No vacant ${T.name.toLowerCase()} in this town. Pick another trade, or travel.` };
+    if (ownedBy(sim, p).length >= MAX_OWNED) return { ok: false, text: `You can run ${MAX_OWNED} businesses at most. Sell one first.` };
+    if (p.money < opts.cost) return { ok: false, text: `Starting a ${T.name.toLowerCase()} is $${opts.cost}; you have $${Math.round(p.money)}. Borrow from the bank or pick a cheaper trade.` };
+    if (+n && !opts.places.includes(+n)) return { ok: false, text: 'That address is not a vacant ' + T.name.toLowerCase() + '. Choose another lease in the Business tab.' };
+    const bid = +n && opts.places.includes(+n) ? +n : opts.places[0], b = sim.world.bldgs[bid], z = sim.biz[b.id], name = b.name || b.title;
+    p.money -= opts.cost; z.owner = p.id; z.level = z.level || 1; z.paid = opts.cost; z.profit = 0; z.started = { trade: id, day: dayOf(sim.t), perk: T.perk, skill: T.skill };
+    (p.owned = p.owned || []).push(b.id);
+    chron(sim, `${p.name} starts ${T.name} at ${name}.`); log(sim, 'biz', `You open ${T.name} at ${name}: ${T.blurb}.`, [], true);
+    return { ok: true, text: `You sign the lease on ${name} and open a ${T.name.toLowerCase()} for $${opts.cost}: ${T.blurb}. Its staff stay on, and the till takes ${Math.round((T.perk - 1) * 100)}% more.` };
   }
   const b = sim.world.bldgs[what === 'fire' ? (sim.byId[id] && sim.byId[id].job ? sim.byId[id].job.bid : -1) : id], z = b && sim.biz[b.id];
   if (!b || !z) return { ok: false, text: 'No such place.' };
@@ -2398,7 +2451,7 @@ function bizAction(sim, what, id, n) {
     const c = investCost(sim, b); if (p.money < c) return { ok: false, text: `It costs $${c}.` };
     p.money -= c; z.level = (z.level || 1) + 1; return { ok: true, text: `${name} is improved (level ${z.level}).` };
   }
-  if (what === 'sell') {
+  if (what === 'sell') { if (z.started) delete z.started;
     const v = Math.round(bizPrice(sim, b) * 0.7); p.money += v; z.owner = null; z.level = 1; z.priceMul = 1; z.hshift = null; p.owned = (p.owned || []).filter(x => x !== b.id);
     chron(sim, `${p.name} sells ${name}.`); return { ok: true, text: `Sold for $${v}.` };
   }
@@ -4430,7 +4483,7 @@ function roadDaily(sim) {
 }
 
 // a pickpocket in the crowd: it can happen to you too. A money belt makes it rarer, and a thin purse is not worth the risk.
-const THIEF_CHANCE = { hamlet: 0.01, small: 0.025, large: 0.045, city: 0.07, metropolis: 0.09 };
+const THIEF_CHANCE = { hamlet: 0.01, small: 0.025, large: 0.045, city: 0.07, metropolis: 0.09, region: 0.11 };
 function thiefDaily(sim) {
   const p = sim.player; if (!p || p.dummy || p.arrested || p.age < 12 || p.money < 60) return;
   const base = THIEF_CHANCE[sim.size] || 0.03, odds = base * (hasItem(p, 'moneybelt') ? 0.25 : 1) * (fairOf(sim).on ? 3 : 1);
@@ -7722,7 +7775,7 @@ class Renderer {
 
 const escS = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LIB_KEY = 'commonplace.mods.v1';
-const SIZE_LIST = [['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']];
+const SIZE_LIST = [['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis'], ['region', 'Region']];
 const TOOLS = [['paint', 'Paint ground'], ['plant', 'Plant tree'], ['clear', 'Clear tree'], ['select', 'Edit building']];
 
 function loadLibrary() { try { const a = JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); return Array.isArray(a) ? a.filter(m => m && typeof m.src === 'string').slice(0, 30) : []; } catch (e) { return []; } }
@@ -8047,6 +8100,7 @@ class WorldFight {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -8113,7 +8167,7 @@ class UI {
       if (d.rescue !== undefined) { const r = this.g.exec({ k: 'rescue', id: +d.rescue }); this.toast(r && r.text, 7000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.mob) { const r = this.g.exec({ k: 'mob', what: d.mob }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.court) { const [what, id] = d.court.split(':'), r = this.g.exec({ k: 'court', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); this.renderActions && this.renderActions(true); return; }
-      if (d.biz) { const [what, id] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: +id, n: d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
+      if (d.biz) { const [what, id, bid] = d.biz.split(':'), r = this.g.exec({ k: 'biz', what, id: what === 'start' ? id : +id, n: bid !== undefined ? +bid : d.n !== undefined ? +d.n : undefined }); this.toast(r && r.text, 6000); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.life) {
         const [what, id] = d.life.split(':'), r = this.g.exec({ k: 'life', what, id: id !== undefined ? +id : undefined, n: d.n !== undefined ? +d.n : undefined });
         if (what === 'succeed' || what === 'retire') { if (r && r.ok) { this.state.selected = null; this.state.selPet = null; this.person = null; this.$('modal').classList.add('hidden'); this.succKey = null; this.g.renderer.follow = true; this.g.setSpeed(1); this.sig = null; } }
@@ -8234,7 +8288,7 @@ class UI {
       body: () => row('BUILD', `<div class="sw-row">${BODIES.map(([v, l]) => `<button class="sw-b ${+v.split(',')[0] === L.h && +(v.split(',')[2] || 0) === (L.muscle || 0) ? 'on' : ''}" data-cr="body:${v}">${l}</button>`).join('')}</div>`) + row('SKIN TONE', color('skin', SKINS)),
       outfit: () => row('OUTFIT', choice('outfit', OUTFIT_LIST)) + row('TOP / JACKET', color('jacket', CLOTH_COLS)) + row('SHIRT', color('shirt', CLOTH_COLS)) + row('BOTTOMS', choice('bottom', BOTTOMS)) + row('BOTTOM COLOR', color('pants', CLOTH_COLS)) + row('SLEEVES', choice('sleeve', SLEEVES)) + row('SHOES', choice('shoeStyle', SHOES)) + row('SHOE COLOR', color('shoeCol', CLOTH_COLS)),
       extras: () => row('HAT', choice('hat', HATS)) + row('HAT COLOR', color('hatCol', CLOTH_COLS)) + row('GLASSES', choice('glasses', GLASSES)) + row('EARRINGS', choice('ear', EARRINGS)) + row('NECKWEAR', choice('neck', NECK)) + row('NECK COLOR', color('neckCol', CLOTH_COLS)) + row('BAG', choice('bag', BAGS)),
-      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD THEME', `<div class="sw-row">${THEME_KEYS.map(v => `<button class="sw-b ${(c.theme || 'river') === v ? 'on' : ''}" data-cr="theme:${v}">${WTHEMES[v].name}</button>`).join('')}</div><small>${esc(WTHEMES[c.theme || 'river'].blurb)}</small>`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
+      world: () => row('STARTER PET', `<div class="sw-row">${[['none', 'None'], ['dog', 'Dog'], ['cat', 'Cat'], ['rabbit', 'Rabbit'], ['bird', 'Bird'], ['fish', 'Fish']].map(([v, l]) => `<button class="sw-b ${(c.pet || 'none') === v ? 'on' : ''}" data-cr="pet:${v}">${l}</button>`).join('')}</div>`) + row('PET NAME', `<input id="crpet" type="text" maxlength="16" value="${esc(c.petName || '')}" placeholder="(random)" aria-label="Pet name">`) + row('NAME', `<input id="crname" type="text" maxlength="28" value="${esc(c.name)}" aria-label="Name">`) + row('WORLD THEME', `<div class="sw-row">${THEME_KEYS.map(v => `<button class="sw-b ${(c.theme || 'river') === v ? 'on' : ''}" data-cr="theme:${v}">${WTHEMES[v].name}</button>`).join('')}</div><small>${esc(WTHEMES[c.theme || 'river'].blurb)}</small>`) + row('WORLD SIZE', `<div class="sw-row">${[['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis'], ['region', 'Region']].map(([v, l]) => `<button class="sw-b ${(c.size || 'small') === v ? 'on' : ''}" data-cr="size:${v}" aria-pressed="${(c.size || 'small') === v}">${l}</button>`).join('')}</div>`) + row('WORLD SEED', `<div class="sw-row" style="flex-wrap:nowrap"><input id="crseed" type="number" min="1" value="${c.seed}" aria-label="World seed"><button class="sw-b" data-cr="dice:1" aria-label="Random seed">🎲</button></div>`),
     };
     const saved = this.crSaved();
     el.innerHTML = `<h2>Character customisation</h2><div class="cr"><div class="crside"><canvas id="crprev" width="420" height="560" aria-label="Preview of your character"></canvas>
@@ -8577,6 +8631,11 @@ class UI {
     }
     h += this.underworld();
     if (sim.mafia && sim.mafia.demand) { const d = sim.mafia.demand; h += `<div class="sec">A visitor</div><div class="lead"><p><b>${esc(bname(sim, d.bid))}</b> <small>protection, $${d.amt} a month, answer by day ${Math.floor(d.until / 1440) - Math.floor(sim.t / 1440)} from now</small></p><div class="btns"><button class="btn" data-mob="pay" ${p.money < d.amt ? 'disabled' : ''}>Pay $${d.amt}</button><button class="btn dim" data-mob="refuse">Refuse</button></div><p class="hint">A man in a good coat says it would be a shame if anything happened to your shop.</p></div>`; }
+    const opts = startOptions(sim), full = mine.length >= MAX_OWNED;
+    h += '<div class="sec">Start a business</div><p class="hint">Choose the trade you want to open. The lease goes on the first vacant shop of that kind in this town; its staff stay on, and the till takes a little more than a bought shop.</p><div class="btns">'
+      + opts.flatMap(o => o.places.length ? o.places.map(bid => { const b = sim.world.bldgs[bid]; return `<button class="btn dim" data-biz="start:${o.key}:${bid}" aria-disabled="${full || p.money < o.cost || p.age < 18}" title="${esc(o.blurb)}; up to ${Math.round((o.perk - 1) * 100)}% more takings with ${esc(o.skill)} skill">${esc(o.name)} $${o.cost} - ${esc(b.street || 'the street')}</button>`; }) : [`<button class="btn dim" data-biz="start:${o.key}">${esc(o.name)} $${o.cost} (no vacancy)</button>`]).join('') + '</div>';
+    h += `<p class="hint">${opts.map(o => `${esc(o.name)}: ${esc(o.blurb)}, up to ${Math.round((o.perk - 1) * 100)}% more takings with your ${esc(o.skill)} skill (${o.places.length} vacant)`).join('; ')}. Lease prices follow how busy the shop is; a bank loan is in Money and loans.</p>`;
+    if (full) h += '<p class="hint">You already run ' + MAX_OWNED + ' businesses. Sell one first.</p>';
     h += '<div class="sec">Town businesses</div>';
     for (const b of sim.world.bldgs) {
       const k = sim.kinds[b.kind]; if (!k.hours) continue; const bz = sim.biz[b.id], open = isOpen(sim, b, sim.t), staff = sim.npcs.filter(n => n.job && n.job.bid === b.id).length, inside = sim.npcs.filter(n => n.in === b.id).length;
@@ -8678,7 +8737,7 @@ class UI {
     const sim = this.sim, emp = sim.npcs.filter(n => n.job).length, adults = sim.npcs.filter(n => n.age >= 18 && n.age < 66).length;
     const mood = sim.npcs.reduce((s, n) => s + n.mood, 0) / sim.npcs.length, open = sim.cases.filter(c => c.open).length;
     const last = sim.news[sim.news.length - 1];
-    let h = `<div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
+    let h = `<div class="kv"><span>World</span><b>${esc((SIZES[sim.size] || {}).label || sim.size)} · ${esc(sim.world.water || 'river')} · ${sim.world.W}x${sim.world.H}</b></div><div class="kv"><span>Population</span><b>${sim.npcs.length}</b></div><div class="kv"><span>Employed (of working age)</span><b>${emp} of ${adults}</b></div><div class="kv"><span>Town mood</span><b>${moodWord(mood)}</b></div><div class="kv"><span>Open police cases</span><b>${open}</b></div><div class="kv"><span>Arrests this week</span><b>${sim.stats.arrests}</b></div>`;
     h += '<div class="sec">Latest edition of the Ledger</div>' + (last ? last.items.map(i => `<div class="ev">${esc(factText(sim, sim.facts[i]))}</div>`).join('') : '<p class="hint">No edition yet. The paper prints at 6 AM.</p>');
     h = this.holidayBlock() + this.festivalBlock() + this.cemeteryBlock() + this.countyBlock() + h; h += this.courtBlock();
     const fires = trappedIn(sim); if (fires.length) h += '<div class="sec">Emergency</div>' + fires.map(b => `<div class="lead"><p><b>${esc(bname(sim, b.id))} is on fire</b> <small>${esc(fires.length ? sim.byId[b.fire.trapped[0]].name : '')} is trapped inside</small></p><div class="btns"><button class="btn" data-rescue="${b.id}">Rush in</button></div><p class="hint">Get close first. A fit player, and a firefighter, has better odds. Failing burns you.</p></div>`).join('');
@@ -8770,7 +8829,8 @@ class UI {
   }
   settings() {
     const g = this.g;
-    return `<div class="btns"><button class="btn" data-set="save">Save</button><button class="btn dim" data-set="load">Load</button><button class="btn alt" data-set="new">New world</button></div>
+    let h = `<div class="sec">Display and keys</div><div class="btns"><button class="btn dim" data-set="fs:normal">Normal text</button><button class="btn dim" data-set="fs:large">Large text</button><button class="btn dim" data-set="keys">Keyboard help</button></div><p class="hint">Large text is remembered in this browser. Press ? for the keys; every panel control works with Tab, Enter and Space.</p>`;
+    return h + `<div class="btns"><button class="btn" data-set="save">Save</button><button class="btn dim" data-set="load">Load</button><button class="btn alt" data-set="new">New world</button></div>
       <div class="sec">County (connected towns, sheriff version)</div><div class="btns">${COUNTY_KEYS.map(k => `<button class="btn ${g.realm && g.county === k ? '' : 'dim'}" data-set="county:${k}">${esc(COUNTY_DATA[k].phrase)}</button>`).join('')}</div><p class="hint">A county is a SHADW Terrain world: its towns are built when you first reach them and you can travel between. Your People and Career tabs read as the sheriff's county.</p>
       <div class="sec">Camera</div><div class="btns"><button class="btn dim" data-set="cam-city">City</button><button class="btn dim" data-set="cam-hood">Neighbourhood</button><button class="btn dim" data-set="cam-street">Street</button><button class="btn dim" data-set="follow">${g.renderer.follow ? 'Following you' : 'Follow you'}</button></div>
       <div class="sec">Share this world</div><textarea class="stbox" rows="3" readonly aria-label="Share code" onfocus="this.select()">${encodeShare(g.config())}</textarea>
@@ -8863,7 +8923,7 @@ class Game {
     if (this.renderer) this.renderer.setSim(this.sim); else this.renderer = new Renderer(this.cv, this.sim);
     this.sim.results.length = 0; this.sim.alerts.length = 0;
     const r = this.renderer; r.sim = this.sim;
-    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = ({ large: 0.55, city: 0.42, metropolis: 0.32 })[this.size] || 0.7; }
+    if (!this.playing) { r.follow = false; const [x, y] = r.view.p(this.sim.world.W * 0.45, this.sim.world.H * 0.42); r.cam.x = x; r.cam.y = y + 30; r.cam.z = r.cam.tz = ({ large: 0.55, city: 0.42, metropolis: 0.32, region: 0.24 })[this.size] || 0.7; }
     else { r.follow = true; r.cam.z = r.cam.tz = 1.3; }
   }
   // every player input goes through exec(), so a save is just (seed, commands) and loading replays it
@@ -8921,7 +8981,7 @@ class Game {
     while (i < sorted.length) { this.cmds.push(sorted[i]); this.apply(sorted[i]); i++; }
   }
   hash() { if (!this.realm) return snapshotHash(this.sim); return [...this.realm.towns.keys()].sort().map(k => k + ':' + snapshotHash(this.realm.towns.get(k).sim)).join('|') + '@' + this.realm.current; }
-  townCard() { const tb = document.querySelector('#town-card b'); if (tb) tb.textContent = this.sim.townName || 'Maplewood'; const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
+  townCard() { const tb = document.querySelector('#town-card b'); if (tb) tb.textContent = this.sim.townName || 'Maplewood'; const e = document.getElementById('tsub'); if (e) e.textContent = ({ hamlet: 'Hamlet', small: 'Small Town', large: 'Large Town', city: 'City', metropolis: 'Metropolis', region: 'Region' })[this.size]; const p = document.getElementById('tpop'); if (p) p.textContent = this.sim.npcs.length; }
   setSpeed(s) { this.speed = s; this.acc = 0; }
   save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ county: this.realm ? this.county : undefined, seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); this.ui.toast('Saved. Loading replays your commands on the same seed.'); } catch (e) { this.ui.toast('Could not save in this browser.'); } }
   load() {
@@ -8968,6 +9028,8 @@ class Game {
     else if (s === 'mute') setMuted(!soundState().muted);
     else if (s === 'vol+') setVolume(soundState().vol + 0.1);
     else if (s === 'vol-') setVolume(soundState().vol - 0.1);
+    else if (s === 'fs:large' || s === 'fs:normal') { const big = s === 'fs:large'; document.body.classList.toggle('fs-large', big); try { localStorage.setItem('cp.fs', big ? 'large' : 'normal'); } catch (e) {} }
+    else if (s === 'keys') this.ui.toast('Keys: Space pause, 1/2/3 speed, +/- zoom, Q/E turn, X look inside, F follow, WASD or arrows to pan, Escape to close, ? for this help.', 10000);
     this.ui.renderPanel();
   }
   loop(now) {
@@ -9013,6 +9075,7 @@ class Game {
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       const k = e.key;
+      if (k === '?') { this.setting('keys'); return; }
       if (k === ' ') { e.preventDefault(); this.setSpeed(this.speed ? 0 : 1); }
       else if (k === '1' || k === '2' || k === '3') this.setSpeed(+k);
       else if (k === '+' || k === '=') r.zoomBy(1.15); else if (k === '-') r.zoomBy(0.87);
@@ -9024,6 +9087,7 @@ class Game {
     addEventListener('beforeunload', () => { try { if (this.playing) localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: this.seed, size: this.size, theme: this.theme, edits: this.edits, mods: this.mods, t: this.sim.t, cmds: this.cmds })); } catch (e) { /* storage may be blocked */ } });
   }
 }
+try { if (localStorage.getItem('cp.fs') === 'large') document.body.classList.add('fs-large'); } catch (e) {}
 new Game();
 
 </script>

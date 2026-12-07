@@ -120,7 +120,7 @@ const sig = s => cemGraves(s).map(g => `${g.plot}:${g.name}:${g.day}:${g.epitaph
     cemBury(q.s, { id: 99998, name: 'New Soul', age: 30, day: 1, kin: [], epitaph: CEM_EPITAPHS[1] }, false);
     if (cc.graves.filter(x => x.founder).length === f0) kept++;
   }
-  ok(kept === 5, `the founding stones survive a full cemetery in all five town sizes (${kept}/5)`);
+  ok(kept === Object.keys(SIZES).length, `the founding stones survive a full cemetery in all ${Object.keys(SIZES).length} town sizes (${kept})`);
 }
 
 { // flowers wilt, kin return on the anniversary, the town remembers on Memorial Day

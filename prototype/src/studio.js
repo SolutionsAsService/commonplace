@@ -5,7 +5,7 @@ import { compileMod, MOD_EXAMPLES } from './mods.js';
 
 const escS = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LIB_KEY = 'commonplace.mods.v1';
-const SIZE_LIST = [['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis']];
+const SIZE_LIST = [['hamlet', 'Hamlet'], ['small', 'Small town'], ['large', 'Large town'], ['city', 'City'], ['metropolis', 'Metropolis'], ['region', 'Region']];
 const TOOLS = [['paint', 'Paint ground'], ['plant', 'Plant tree'], ['clear', 'Clear tree'], ['select', 'Edit building']];
 
 export function loadLibrary() { try { const a = JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); return Array.isArray(a) ? a.filter(m => m && typeof m.src === 'string').slice(0, 30) : []; } catch (e) { return []; } }

@@ -3,6 +3,10 @@ import { ZONES } from './data.js';
 import { WTHEMES, tintWall, treeStyle } from './themes.js';
 
 export const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, TREE: 7, PARK: 8, SAND: 9 };
+// Slice 44: the water layout is chosen from the seed, so a county is not always one river with the same bridges.
+export const WATER_PATTERNS = ['river', 'river', 'river', 'meadow', 'delta', 'lake', 'canal', 'river', 'meadow', 'fork'];
+export const waterPattern = seed => WATER_PATTERNS[((seed >>> 0) ^ 0x5eed) % WATER_PATTERNS.length];
+const safePattern = (p, size) => size === 'hamlet' && (p === 'delta' || p === 'fork' || p === 'lake') ? 'river' : p;   // a small town has no room for two channels or a lake bulge
 export const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);
 export const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2, [T.SAND]: 1.8 };
 export const SIZES = {
@@ -11,6 +15,7 @@ export const SIZES = {
   large: { W: 72, H: 50, pop: 110, name: 'Large Town', label: 'Large town', nc: 4, nr: 4 },
   city: { W: 100, H: 66, pop: 240, name: 'City', label: 'City', nc: 6, nr: 4, core: 1.1, tall: true },
   metropolis: { W: 132, H: 86, pop: 420, name: 'Metropolis', label: 'Metropolis', nc: 8, nr: 5, core: 1.7, tall: true },
+  region: { W: 160, H: 110, pop: 560, name: 'Region', label: 'Region', nc: 9, nr: 6, core: 2.0, tall: true },
 };
 
 // footprint specs: width range, depth range, floors
@@ -37,25 +42,36 @@ const COURTS = ['Birch Court', 'Larch Court', 'Aspen Flats', 'Cedar Terrace', 'R
 const STREETS = ['Main St', 'Fern Lane', 'Oak Ave', 'Elm St', 'Mill Rd', 'Harbor Way', 'Chestnut St', 'Linden Ave', 'Pine St', 'Orchard Rd'];
 
 export function genWorld(seed, sizeKey = 'small', theme = 'river', setting = null) {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const w = build(seed + attempt * 7919, sizeKey, theme, setting);
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const w = build(seed + attempt * 7919, sizeKey, theme, setting, waterPattern(seed));
     if (w && validate(w).ok) { w.seed = seed; w.setting = setting; return w; }
   }
   throw new Error('world generation failed for seed ' + seed);
 }
 
 const bail = m => { if (process.env.WGDBG) console.log('bail:', m); return null; };
-export function build(seed, sizeKey, theme = 'river', setting = null) {
+export function build(seed, sizeKey, theme = 'river', setting = null, pattern = waterPattern(seed)) {
   const TH = WTHEMES[theme] || WTHEMES.river, S = SIZES[sizeKey] || SIZES.small, rng = new RNG(seed ^ 0x9e3779b9), { W, H } = S;
   const tiles = new Uint8Array(W * H).fill(T.GRASS);
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : tiles[y * W + x];
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
   const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
 
-  // ---- 1. river with a gentle meander, bridges where roads cross ----
+  // ---- 1. a seeded water layout, with bridges wherever a road crosses it ----
+  const pat = safePattern(pattern, sizeKey);
   const rw = setting && setting.rw ? setting.rw : TH.rw ? TH.rw(sizeKey) : sizeKey === 'hamlet' ? 3 : 4, base = W - rw - (sizeKey === 'hamlet' ? 4 : 5), ph = rng.range(0, 6), xr = [];
-  for (let y = 0; y < H; y++) { xr[y] = Math.round(base + Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0); rect(xr[y], y, xr[y] + rw - 1, y, T.WATER); }
-  const landR = Math.min(...xr) - 2;            // last interior x for blocks
+  const bands = (y) => {    const meander = Math.round(Math.sin(y * 0.28 + ph) * 1.4 + Math.sin(y * 0.11 + ph * 2) * 1.0);
+    if (pat === 'meadow') return [];
+    if (pat === 'lake') { const bulge = Math.abs(y - H * 0.45) < H * 0.18 ? 2 + Math.round(Math.sin(y * 0.2 + ph) * 0.8) : 0; return [[base + meander - bulge, rw + bulge * 2]]; }
+    if (pat === 'delta' || pat === 'fork') { const split = pat === 'fork' && y > H * 0.6 ? Math.round((y - H * 0.6) * 0.35) : 0; return [[base + meander - 4 - split, rw - 1], [base + meander + 2 + split, rw - 1]]; }
+    if (pat === 'canal') return [[Math.round(W * 0.72), 2]];
+    return [[base + meander, rw]];
+  };
+  for (let y = 0; y < H; y++) {
+    const bs = bands(y); xr[y] = bs.length ? bs[0][0] : W + rw;
+    for (const [x0, w] of bs) rect(x0, y, x0 + w - 1, y, T.WATER);
+  }
+  const landR = Math.min(W - 2, Math.min(...xr) - 2);            // last interior x for blocks
   // ---- 2. street grid ----
   const nc = S.nc, nr = S.nr, hr = [], vr = [];
   for (let j = 0; j < nr; j++) hr.push(Math.round(2 + (j + 1) * (H - 6) / nr));            // the last one is the bottom street at H-4
@@ -164,7 +180,9 @@ export function build(seed, sizeKey, theme = 'river', setting = null) {
     for (let k = 0; k < 6; k++) { const t = get(x, y); if (t === T.ROAD || t === T.WALK || t === T.PLAZA) break; if (t === T.GRASS || t === T.PARK) set(x, y, T.WALK); y++; }
   }
   // ---- 6. trees, lamps, benches, landmarks ----
-  const nearDoor = (x, y) => bldgs.some(b => Math.abs(b.front.x - x) <= 1 && Math.abs(b.front.y - y) <= 1);
+  const doorCells = new Set();
+  for (const b of bldgs) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) doorCells.add((b.front.x + dx) + ',' + (b.front.y + dy));
+  const nearDoor = (x, y) => doorCells.has(x + ',' + y);   // one lookup instead of a scan of every building per tile
   const trees = [], lamps = [], benches = [], spots = [], hues = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const t = get(x, y); if (t !== T.GRASS && t !== T.PARK) continue;
@@ -206,7 +224,7 @@ export function build(seed, sizeKey, theme = 'river', setting = null) {
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, water: pat, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 export function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }

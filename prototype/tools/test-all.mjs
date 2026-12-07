@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), flag = f => args.includes(f), names = args.filter(a => !a.startsWith('--'));
-const all = readdirSync(here).filter(f => /^(headless|sizes|rotate|themes|scenario\d*)\.mjs$/.test(f)).map(f => f.replace('.mjs', '')).sort((a, b) => (parseInt(a.replace(/\D/g, '') || '0') - parseInt(b.replace(/\D/g, '') || '0')) || a.localeCompare(b));
+const all = readdirSync(here).filter(f => /^(headless|sizes|rotate|themes|ui-audit|scenario\d*)\.mjs$/.test(f)).map(f => f.replace('.mjs', '')).sort((a, b) => (parseInt(a.replace(/\D/g, '') || '0') - parseInt(b.replace(/\D/g, '') || '0')) || a.localeCompare(b));
 let list = names.length ? names : all.filter(n => !(flag('--fast') && /^(sizes|themes|rotate)$/.test(n)));
 const jobs = list.map(n => ({ n, file: join(here, n + '.mjs'), cmd: process.execPath })); if (flag('--smoke')) jobs.push({ n: 'smoke', file: join(here, 'smoke.cjs'), cmd: process.execPath });
 let bad = 0, t0 = Date.now();
