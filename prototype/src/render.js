@@ -1,7 +1,7 @@
 import { C, mix, hash, darkness, skyAt } from './theme.js';
 import { View, poly, QUALITY_FLOOR } from './iso.js';
 import { T, rotWorld, rotPt } from './world.js';
-import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, drawFloat, drawBunting } from './draw_world.js';
+import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, drawFloat, drawBunting, drawLandmark } from './draw_world.js';
 import { drawPersonCached, drawBubble, drawChip } from './draw_people.js';
 import { drawPetCached } from './draw_pets.js';
 import { drawInterior } from './draw_interior.js';
@@ -72,6 +72,7 @@ export class Renderer {
     for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    for (const q of sim.world.landmarks || []) { const [x, y] = mp(q.x, q.y); items.push({ L: 'landmark', k: x + y + 0.9, f: () => drawLandmark(ctx, v, { ...q, x, y }) }); }
     const fest = festivalOf(sim);
     if (fest.on) { const fy = sim.world.hr[Math.floor(sim.world.hr.length / 2)] - 0.5; for (const u of [0.15, 0.4, 0.65, 0.9]) { const [x, y] = mp(sim.world.W * u, fy); items.push({ L: 'bunting', k: x + y + 1.1, f: () => drawBunting(ctx, v, { x, y, id: fest.id }) }); } }
     const pdir = rd(1, 0), ph = hourOf(sim.t), fade = ph >= 12 + 50 / 60 ? Math.max(0.12, (13 - ph) * 6) : 1;

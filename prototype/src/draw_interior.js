@@ -77,7 +77,8 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
   const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && (roomOf(sim, n) === myRoom || (env.fight && env.fight.has(n.id))));
   for (const n of occ) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
-    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: !!(n.ipath && n.ipath.length) || !!n.iwalk }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+    const qi = ((sim.queues || {})[b.id] || []).indexOf(n.id);
+    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: !!(n.ipath && n.ipath.length) || !!n.iwalk }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (qi >= 0) { ctx.fillStyle = '#f6c91c'; ctx.strokeStyle = C.ink; ctx.lineWidth = view.ink * 0.8; ctx.beginPath(); ctx.arc(sx + 12 * view.zoom, head[1] - 8 * view.zoom, 7 * view.zoom, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; ctx.font = `700 ${9 * view.zoom}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(String(qi + 1), sx + 12 * view.zoom, head[1] - 5 * view.zoom); } if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
   }
   const mine = sim.player.home === b ? sim.player.unit : null;
   for (const pet of sim.pets) {

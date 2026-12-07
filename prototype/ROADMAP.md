@@ -166,6 +166,18 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 48: at the counter (built)
+
+`SERVICES` in `src/staff.js` gives eight kinds of place a real counter verb (`data-staff="serve"`), with prices, needs or skills, a till entry, a visit counted and a named clerk; refusals name the bank, another shop, opening hours or the Here panel. `queueOf` keeps a short deterministic customer queue, drawn as numbered chips in `draw_interior.js` and shown in the Here panel, and serving moves the queue forward. `tools/scenario40.mjs`, 17 checks. See D70 and `prototype/GDADA-LOG.md` §10.
+
+## Slice 47: interface feel and focus (built)
+
+Interior walkers now ease in at 0.17 tiles/tick, cruise at 0.34, ease out and hold one settle frame with vertical facing; `UI.refocus` puts keyboard focus back on the same command after `renderActions`/`renderPanel` rebuilds. `tools/scenario39.mjs` (9 checks) and two new `ui-audit.mjs` checks watch it. See D69 and `prototype/GDADA-LOG.md` §10.
+
+## Slice 46: a town that knows its water (built)
+
+`WATER_NAMES`, `WATER_LIGHT` and `WATER_CUES` in `src/world.js`: every layout names its water, gets a landmark past the last water band (a Prairie Beacon in a meadow, Lake Light by a lake, Canal Watch by a canal), and places two drawn ink cues (towpath, quay, landing, lock, ford, green, beacon) on dry walkable land. `src/history.js` picks its founding story and archive events from `world.water`, so a meadow never claims a river or a flood; the property panel reads the water name. `tools/scenario38.mjs`, 57 checks. See D68 and `prototype/GDADA-LOG.md` §10.
+
 ## Slice 45: UI and graphics pass (built)
 
 `tools/ui-audit.mjs` is a repeatable, browser-free readability audit (22 checks): no text under 12 px, every button/row at least 44 px, a visible focus ring, reduced motion, live regions, relative site links and the favicon on every page. It caught the real gaps: `.act` was 40 px and several labels were 11.5 px. Settings now offers **Normal text / Large text** (remembered in `localStorage`) and **Keyboard help**, with `?` bound anywhere outside a text field; the customiser size buttons carry `aria-pressed`, and the City tab names the world size and water layout. The graphics settings from slice 41 (0.7 resolution floor, 1/12 sprite zoom, high-quality smoothing, DPR cap 2) are now asserted by the audit. See D67 and `prototype/GDADA-LOG.md` §9.

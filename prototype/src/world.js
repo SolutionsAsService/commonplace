@@ -6,6 +6,10 @@ export const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BL
 // Slice 44: the water layout is chosen from the seed, so a county is not always one river with the same bridges.
 export const WATER_PATTERNS = ['river', 'river', 'river', 'meadow', 'delta', 'lake', 'canal', 'river', 'meadow', 'fork'];
 export const waterPattern = seed => WATER_PATTERNS[((seed >>> 0) ^ 0x5eed) % WATER_PATTERNS.length];
+export const WATER_NAMES = { river: 'the river', lake: 'the lake', canal: 'the canal', delta: 'the two channels', fork: 'the fork', meadow: 'the meadow' };
+export const WATER_LIGHT = { river: null, lake: 'Lake Light', canal: 'Canal Watch', delta: 'Delta Light', fork: 'Fork Beacon', meadow: 'Prairie Beacon' };
+export const WATER_CUES = { river: ['towpath', 'quay'], lake: ['landing', 'quay'], canal: ['towpath', 'lock'], delta: ['ford', 'quay'], fork: ['ford', 'parting'], meadow: ['green', 'beacon'] };
+
 const safePattern = (p, size) => size === 'hamlet' && (p === 'delta' || p === 'fork' || p === 'lake') ? 'river' : p;   // a small town has no room for two channels or a lake bulge
 export const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);
 export const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2, [T.SAND]: 1.8 };
@@ -217,14 +221,29 @@ export function build(seed, sizeKey, theme = 'river', setting = null, pattern = 
   const centre = gravePlots[Math.floor(gravePlots.length / 2)] || { x: (gx0 + gx1) / 2, y: (gy0 + gy1) / 2 };
   const cemetery = { x0: gx0, y0: gy0, x1: gx1, y1: gy1, x: centre.x, y: centre.y, plots: gravePlots };
   // lighthouse on the far bank
-  const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
-  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: TH.light || 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  let lhY = Math.max(3, Math.round(H * 0.18)); const bsY = bands(lhY), lastEnd = bsY.length ? bsY[bsY.length - 1][0] + bsY[bsY.length - 1][1] - 1 : W - 4;
+  let lhX = Math.min(W - 2, lastEnd + 1);
+  const waterName = WATER_NAMES[pat] || 'the river', landmarkName = WATER_LIGHT[pat] || TH.light || 'Maple Point Lighthouse';
+  for (let x = Math.min(W - 2, lastEnd + 1); x >= Math.max(0, lastEnd + 1 - 14); x--) { let found = false; for (let y = 3; y < H - 2; y++) if (get(x, y) === T.GRASS || get(x, y) === T.TREE) { lhX = x; lhY = y; found = true; break; } if (found) break; }
+
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: landmarkName, door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  // one or two placed cues that tell the player which water layout they are in, without a cutscene
+  const cueOk = t => t === T.GRASS || t === T.PARK || t === T.WALK || t === T.PLAZA, cues = WATER_CUES[pat] || [], landmarks = [];
+  for (let k = 0; k < cues.length; k++) {
+    const cy = Math.round(H * (0.33 + k * 0.34)), bs = bands(cy), cx = bs.length ? Math.max(0, bs[0][0] - 1) : Math.max(0, W - 5);
+    let px = cx, py = cy, found = false;
+    for (let dy = 0; dy < 8 && !found; dy++) for (let dx = 0; dx < 6 && !found; dx++) {
+      const qx = Math.max(0, cx - dx), qy = Math.max(0, Math.min(H - 1, cy + (dx % 2 ? -dy : dy)));
+      if (cueOk(get(qx, qy))) { px = qx; py = qy; found = true; }
+    }
+    if (found) landmarks.push({ kind: cues[k], x: px + 0.5, y: py + 0.5 });
+  }
   // crosswalks at every intersection, lane marks along the streets between them
   const cross = [], marks = [];
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, water: pat, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, water: pat, waterName, landmarkName, landmarks, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 export function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }

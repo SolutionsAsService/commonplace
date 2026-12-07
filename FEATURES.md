@@ -1,6 +1,6 @@
 # Everything in Commonplace
 
-The complete list of what is built, as of slice 45. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
+The complete list of what is built, as of slice 48. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
 
 > Commonplace is a living world simulator. Nothing is scripted: people have needs, memories and personalities, and everything below can touch everything else.
 
@@ -133,6 +133,8 @@ The complete list of what is built, as of slice 45. Later features name the slic
 - **Start the business you want.** Six trades to choose from (coffee counter, bakehouse, supply store, bookshop, diner, roadhouse) at 00 to 600, each with its own perk on the till; the chooser shows vacancies, and saying no points you at a loan, a cheaper trade, travel or selling one of your three shops. *(S43)*
 - **Six seeded water layouts and a bigger size.** A world can be a meandering river, a dry meadow with no bridges, a lake bulge, a delta, a fork or a narrow canal; Region (160 x 110, 560 people) is the sixth town size. Generation uses a door-cell cache, so a metropolis builds in about 49 ms and a region in about 102 ms. *(S44)*
 - **A readable interface.** No text under 12 px, no button under 44 px, a visible focus ring, reduced-motion support, large-text mode (remembered) and `?` keyboard help; a browser-free `tools/ui-audit.mjs` watches all of it, including the canvas resolution floor, smoothing and sprite zoom. *(S45)*
+- **Towns that know their water.** Each of the six layouts names its water, its landmark and its founding story, and places two drawn cues (a towpath, quay, lock, ford, green or beacon); a meadow never mentions a river or a flood. *(S46)*
+- **At the counter.** Eight kinds of place offer a real service verb with a named clerk, a short numbered customer queue, and eased interior walking with keyboard focus kept across panel rebuilds. *(S47, S48)*
 - **The county map** with a route preview, quotes that include the weather, and travel buttons. *(S25, S29)*
 
 ## Engineering

@@ -4,7 +4,7 @@ import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
 import { termBreak, saleOnDay } from './calendar.js';
 import { funeralToday, anniversaryOf, PARADE_DAYS, PARADE_FLOATS } from './milestones.js';
 import { festivalOf, festivalAction, festivalOdds, FEST_ENTRY, FEST_FEAST, FEST_DAYS } from './festivals.js';
-import { insideWith } from './staff.js';
+import { insideWith, queueOf, SERVICES } from './staff.js';
 import { SIZES } from './world.js';
 import { cemGraves, cemAt, cemWeeds, cemDate, CEM_FLOWERS, CEM_STONE, CEM_FLOWER_DAYS, CEM_EPITAPHS, CEM_VISITS_PER_DAY } from './cemetery.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
@@ -299,6 +299,18 @@ export class UI {
     x.clearRect(0, 0, 96, 96); x.fillStyle = '#3d6b64'; x.fillRect(0, 0, 96, 96); x.fillStyle = '#e09e4d'; x.beginPath(); x.arc(70, 24, 20, 0, 7); x.fill();
     const view = { zoom: 3.1, dpr: 1, ink: 2.4 }; drawPerson(x, view, { ...p, face: 1, id: 0, look: { ...p.look, h: 1 } }, 48, 118, { t: 0 });
   }
+  // Slice 47: rebuilding a panel must not drop keyboard focus; put it back on the same command if it survives.
+  refocus(el, html) {
+    const a = document.activeElement, inside = !!(a && el.contains(a)), ds = inside ? a.dataset : null;
+    const esc = v => String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const keys = ds ? ['cmd', 'what', 'verb', 'tid', 'person', 'staff', 'tab', 'biz', 'set'].filter(k => ds[k] !== undefined) : [];
+    const sel = keys.length ? keys.map(k => '[data-' + k + '="' + esc(ds[k]) + '"]').join('') : null;
+    const editable = inside && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    const val = editable && a.id ? { id: a.id, value: a.value, start: a.selectionStart, end: a.selectionEnd } : null;
+    el.innerHTML = html;
+    if (val) { const n = el.querySelector('#' + esc(val.id)); if (n) { n.value = val.value; try { n.setSelectionRange(val.start, val.end); } catch (e) {} n.focus(); return; } }
+    if (sel) { try { const n = el.querySelector(sel); if (n) n.focus(); } catch (e) { /* a vanished control simply has no focus */ } }
+  }
   renderActions(force) {
     const sim = this.sim, p = sim.player, el = this.$('actions'), sel = this.state.selected != null ? sim.byId[this.state.selected] : null;
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
@@ -339,7 +351,8 @@ export class UI {
     } else {
       h += '<h3>Actions</h3>';
       if (b) {
-        const folk = insideWith(sim);
+        const folk = insideWith(sim), Q = queueOf(sim), S = SERVICES[b.kind];
+        if (S) h += `<div class="sec">At the counter</div><div class="btns"><button class="btn dim" data-staff="serve">${esc(S.name.charAt(0).toUpperCase() + S.name.slice(1))}${S.cost ? ' $' + S.cost : ''}</button></div><p class="hint">${esc(S.blurb)}. ${S.need ? `+${S.amount} ${esc(S.need)} (capped at 100); you are at ${Math.round(p.needs[S.need])}` : `+${S.amount} ${esc(S.skill)} skill`}. ${Q.length ? `${Q.length} in the queue; the first is served next.` : 'No queue right now.'} The Here verbs are the slower, cheaper counterpart.</p>`;
         if (folk.length) h += '<div class="sec">Who is inside</div>' + folk.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(roleLabel(sim, n.role) || '')} · ${n.job && n.job.bid === b.id ? 'on shift' : n.staffWhy === 'covering' ? 'covering the counter' : 'in the room'}</small></span></button>`).join('') + `<div class="btns">${folk.map(n => `<button class="btn dim" data-staff="greet:${n.id}" aria-label="Say hello to ${esc(n.name)}">Say hello to ${esc(first(n.name))}</button>`).join('')}<button class="btn dim" data-staff="look">Look around</button></div>`;
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
@@ -356,7 +369,7 @@ export class UI {
         else h += '<p class="hint">Click someone in the room to act on them.</p>';
       } else h += '<p class="hint">Click a person to talk, a building to go inside, or the ground to walk.</p>';
     }
-    el.innerHTML = h;
+    this.refocus(el, h);
   }
 
   // ----- dialog -----
@@ -393,7 +406,7 @@ export class UI {
     else if (T === 'city') body = this.city();
     else if (T === 'journal') body = this.journal();
     else if (T === 'settings') body = this.settings();
-    el.innerHTML = `<div class="ph"><h2>${esc(title)}</h2><button class="x" data-x aria-label="Close panel">×</button></div><div class="body">${body}</div>`;
+    this.refocus(el, `<div class="ph"><h2>${esc(title)}</h2><button class="x" data-x aria-label="Close panel">×</button></div><div class="body">${body}</div>`);
     if (T === 'city') this.drawCountyMap();
   }
   meter(label, v, c = '#e09e4d', lo = 0, hi = 100) { const pct = Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); return `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${pct}%;--c1:${c}"></i></div><b>${Math.round(v)}</b></div>`; }
@@ -549,7 +562,7 @@ export class UI {
   property() {
     const sim = this.sim, p = sim.player, t = sim.t, d = new Date(Date.UTC(2026, 9, 13 + dayOf(t))), next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)), days = Math.round((next - d) / 864e5);
     const nb = sim.npcs.filter(n => n.home === p.home && n !== p);
-    return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
+    return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, a window onto ${esc(sim.world.waterName || 'the river')} and a poster of ${esc(sim.world.landmarkName || 'the lighthouse')}.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(roleLabel(sim, n.role) || '')}</small></span></button>`).join('')}
       ${this.familyPanel()}

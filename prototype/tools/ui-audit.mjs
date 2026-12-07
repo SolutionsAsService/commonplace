@@ -35,6 +35,11 @@ const css = read('style.css'), html = read('index.html'), main = read('src/main.
   const pages = ['index.html', '404.html', 'contribute/index.html'].map(f => read('../site/' + f));
   ok(pages.every(p => !/(?:href|src)="\//.test(p)), 'site pages use only relative links');
   ok(pages.every(p => /rel="icon"[^>]*favicon\.svg/.test(p)), 'every site page links the favicon');
+  ok(/refocus\(el, html\)/.test(ui) && /this\.refocus\(el, h\)/.test(ui), 'panel rebuilds put keyboard focus back on the same command');
+  ok(/keys = ds \?/.test(ui) && /setSelectionRange/.test(ui) && /const esc = v =>/.test(ui), 'focus restoration uses a stable multi-attribute key, escapes values and preserves inputs');
+
+  const staff = read('src/staff.js');
+  ok(/n\.iwalkTicks <= 2 \|\| left === 1/.test(staff) && /n\.isettle = 1/.test(staff) && /n\.facey = dy/.test(staff), 'interior walks ease in, settle for a frame and carry vertical facing');
   ok(/<html lang="en">/.test(html) && /<meta name="viewport"/.test(html), 'the game page declares language and viewport');
 }
 console.log(fails ? `\n${fails} failed` : '\nall passed'); process.exit(fails ? 1 : 0);

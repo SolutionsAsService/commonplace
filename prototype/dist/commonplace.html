@@ -584,6 +584,10 @@ const T = { GRASS: 0, ROAD: 1, WALK: 2, WATER: 3, PLAZA: 4, BRIDGE: 5, BLDG: 6, 
 // Slice 44: the water layout is chosen from the seed, so a county is not always one river with the same bridges.
 const WATER_PATTERNS = ['river', 'river', 'river', 'meadow', 'delta', 'lake', 'canal', 'river', 'meadow', 'fork'];
 const waterPattern = seed => WATER_PATTERNS[((seed >>> 0) ^ 0x5eed) % WATER_PATTERNS.length];
+const WATER_NAMES = { river: 'the river', lake: 'the lake', canal: 'the canal', delta: 'the two channels', fork: 'the fork', meadow: 'the meadow' };
+const WATER_LIGHT = { river: null, lake: 'Lake Light', canal: 'Canal Watch', delta: 'Delta Light', fork: 'Fork Beacon', meadow: 'Prairie Beacon' };
+const WATER_CUES = { river: ['towpath', 'quay'], lake: ['landing', 'quay'], canal: ['towpath', 'lock'], delta: ['ford', 'quay'], fork: ['ford', 'parting'], meadow: ['green', 'beacon'] };
+
 const safePattern = (p, size) => size === 'hamlet' && (p === 'delta' || p === 'fork' || p === 'lake') ? 'river' : p;   // a small town has no room for two channels or a lake bulge
 const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);
 const COST = { [T.GRASS]: 2.2, [T.ROAD]: 2.6, [T.WALK]: 1, [T.PLAZA]: 1, [T.BRIDGE]: 1, [T.PARK]: 1.2, [T.SAND]: 1.8 };
@@ -795,14 +799,29 @@ function build(seed, sizeKey, theme = 'river', setting = null, pattern = waterPa
   const centre = gravePlots[Math.floor(gravePlots.length / 2)] || { x: (gx0 + gx1) / 2, y: (gy0 + gy1) / 2 };
   const cemetery = { x0: gx0, y0: gy0, x1: gx1, y1: gy1, x: centre.x, y: centre.y, plots: gravePlots };
   // lighthouse on the far bank
-  const lhY = Math.max(3, Math.round(H * 0.18)), lhX = Math.min(W - 2, xr[lhY] + rw + 1);
-  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: TH.light || 'Maple Point Lighthouse', door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  let lhY = Math.max(3, Math.round(H * 0.18)); const bsY = bands(lhY), lastEnd = bsY.length ? bsY[bsY.length - 1][0] + bsY[bsY.length - 1][1] - 1 : W - 4;
+  let lhX = Math.min(W - 2, lastEnd + 1);
+  const waterName = WATER_NAMES[pat] || 'the river', landmarkName = WATER_LIGHT[pat] || TH.light || 'Maple Point Lighthouse';
+  for (let x = Math.min(W - 2, lastEnd + 1); x >= Math.max(0, lastEnd + 1 - 14); x--) { let found = false; for (let y = 3; y < H - 2; y++) if (get(x, y) === T.GRASS || get(x, y) === T.TREE) { lhX = x; lhY = y; found = true; break; } if (found) break; }
+
+  if (get(lhX, lhY) === T.GRASS || get(lhX, lhY) === T.TREE) { const dup = trees.findIndex(t => t.x === lhX && t.y === lhY); if (dup >= 0) trees.splice(dup, 1); const z = ZONES.riverside; bldgs.push({ id: id++, kind: 'light', x: lhX, y: lhY, w: 1, h: 1, floors: 6, zone: 'riverside', name: landmarkName, door: { x: lhX, y: lhY }, front: { x: lhX, y: lhY + 1 }, side: 'S', wall: '#fcf3df', wall2: '#fcf3df', accent: '#d9402a', accent2: '#d9402a', roof: 'light', seed: 1 }); set(lhX, lhY, T.BLDG); }
+  // one or two placed cues that tell the player which water layout they are in, without a cutscene
+  const cueOk = t => t === T.GRASS || t === T.PARK || t === T.WALK || t === T.PLAZA, cues = WATER_CUES[pat] || [], landmarks = [];
+  for (let k = 0; k < cues.length; k++) {
+    const cy = Math.round(H * (0.33 + k * 0.34)), bs = bands(cy), cx = bs.length ? Math.max(0, bs[0][0] - 1) : Math.max(0, W - 5);
+    let px = cx, py = cy, found = false;
+    for (let dy = 0; dy < 8 && !found; dy++) for (let dx = 0; dx < 6 && !found; dx++) {
+      const qx = Math.max(0, cx - dx), qy = Math.max(0, Math.min(H - 1, cy + (dx % 2 ? -dy : dy)));
+      if (cueOk(get(qx, qy))) { px = qx; py = qy; found = true; }
+    }
+    if (found) landmarks.push({ kind: cues[k], x: px + 0.5, y: py + 0.5 });
+  }
   // crosswalks at every intersection, lane marks along the streets between them
   const cross = [], marks = [];
   for (const y of hr) for (const x of vr) { cross.push({ x: x - 1, y, o: 'v' }, { x: x + 2, y, o: 'v' }, { x, y: y - 1, o: 'h' }, { x, y: y + 2, o: 'h' }); }
   for (const y of hr) { let s = null; for (let x = 0; x <= W; x++) { const inter = vr.some(v => x >= v - 1 && x <= v + 2) || x >= W; if (!inter && s === null) s = x; if (inter && s !== null) { marks.push([s, y + 1, x, y + 1]); s = null; } } }
   for (const x of vr) { let s = null; for (let y = 0; y <= H; y++) { const inter = hr.some(h => y >= h - 1 && y <= h + 2) || y >= H; if (!inter && s === null) s = y; if (inter && s !== null) { marks.push([x + 1, s, x + 1, y]); s = null; } } }
-  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, water: pat, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
+  return { W, H, theme, size: sizeKey, label: S.label, pop: S.pop, water: pat, waterName, landmarkName, landmarks, tiles, bldgs, trees, lamps, benches, spots, fountain, gravePlots, cemetery, roads, hr, vr, riverX: xr, crosswalks: cross, marks, blocks: blocks.map(b => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, zone: b.zone, park: !!b.park })), names };
 }
 
 function walkable(world, x, y) { return x >= 0 && y >= 0 && x < world.W && y < world.H && WALKABLE.has(world.tiles[y * world.W + x]); }
@@ -5530,6 +5549,20 @@ const ORIGIN = {
   desert: ['a well and a railway water stop', 'an irrigation canal dug by hand'],
   industrial: ['a foundry beside a railway yard', 'a brickworks and a company store'],
 };
+const ORIGIN_BY_WATER = {
+  meadow: ['a crossroads on dry ground', 'a market green and a well'],
+  lake: ['a landing on the lake', 'a fishing quay and a boat shed'],
+  canal: ['a canal lock and a towpath', 'a bridgekeeper\'s cottage and a basin'],
+  delta: ['two channels and a ford', 'a ferry between the banks'],
+  fork: ['the fork in the water and a mill race', 'a landing where the channels part'],
+};
+const BY_WATER = {
+  meadow: [['dry', 'The Dry Summer', y => `No water ran through town in ${y}. The green became a market and the well a meeting place.`, ['hall', 'market']]],
+  lake: [['regatta', 'The First Regatta', y => `Boats raced the length of the lake in ${y}. The quay has been crowded every summer since.`, ['market']]],
+  canal: [['lock', 'The Lock Opened', y => `The first lock gates swung in ${y}. Cargo barges tied the town to the next county.`, ['mill']]],
+  delta: [['ford', 'The Ford Was Bridged', y => `A bridge replaced the old ford in ${y}; the ferryman became the first toll keeper.`, ['market']]],
+  fork: [['fork', 'The Channels Divided', y => `A flood in ${y} cut a second channel and left the mill on an island.`, ['mill']]],
+};
 const COMMON = [
   ['fire', 'The Great Fire', y => `A fire in ${y} took a whole row of timber shopfronts. The town rebuilt in brick and made a rule about chimneys.`, ['hall', 'diner', 'books']],
   ['election', 'The Close Vote', y => `The ${y} mayoral vote was settled by eleven ballots. Both candidates kept their grudge for thirty years.`, ['hall']],
@@ -5553,9 +5586,11 @@ function genHistory(sim) {
   const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;
   const founded = w.foundedYear || 1840 + rng.int(0, 56), pick = a => a[rng.int(0, a.length - 1)];
   const founders = [pick(FIRST_F) + ' ' + pick(LAST), pick(FIRST_M) + ' ' + pick(LAST)];
-  const origin = pick(ORIGIN[th] || ORIGIN.river);
+  const wp = w.water || 'river', origin = pick((wp !== 'river' && ORIGIN_BY_WATER[wp]) || ORIGIN[th] || ORIGIN.river);
   const first = bk => w.bldgs.find(b => b.kind === bk);
-  const pool = (COMMON.concat(BY_THEME[th] || [])).slice(); rng.shuffle(pool);
+  const WATER_EVENT_IDS = ['flood', 'storm', 'harbour'], wetEvents = (BY_THEME[th] || []).filter(e =>
+    !(WATER_EVENT_IDS.includes(e[0]) && wp !== 'river') && !(e[0] === 'drought' && wp !== 'canal'));
+  const pool = COMMON.concat(wetEvents).concat(BY_WATER[wp] || []); rng.shuffle(pool);
   const picks = pool.slice(0, Math.min(pool.length, 7)).map(e => ({ ...e })), span = now - founded - 14;
   const events = picks.map((e, i) => {
     const year = founded + 8 + Math.round((i + rng.next() * 0.8) * span / picks.length), kinds = e[3], tgt = kinds.map(first).find(Boolean);
@@ -5604,25 +5639,45 @@ function historyAction(sim, what) {
 
 const stReply = (ok, text) => ({ ok, text });
 const STAFF_MIN = 1, VISITOR_MAX = 1;
+// Slice 48: something to actually do at the counter. Prices and effects are data, so a test can read them.
+const SERVICES = {
+  cafe: { name: 'a coffee', cost: 6, blurb: 'the regulars nod as you take a cup', need: 'fun', amount: 8 },
+  bakery: { name: 'a warm pastry', cost: 5, blurb: 'still warm from the oven', need: 'hunger', amount: 22 },
+  diner: { name: 'the plate of the day', cost: 11, blurb: 'the cook rings the bell', need: 'hunger', amount: 40 },
+  bar: { name: 'a drink', cost: 8, blurb: 'someone puts a coin in the jukebox', need: 'social', amount: 12 },
+  market: { name: 'some groceries', cost: 9, blurb: 'the clerk ties the bag with string', need: 'hunger', amount: 25 },
+  books: { name: 'a browse', cost: 0, blurb: 'the clerk knows every spine in the shop', skill: 'writing', amount: 1 },
+  hardware: { name: 'a look at the tools', cost: 0, blurb: 'you get a lecture on hinge sizes', skill: 'trades', amount: 1 },
+  police: { name: 'a word with the desk', cost: 0, blurb: 'the desk sergeant hears you out', need: 'social', amount: 6 },
+};
+
 const stHash = (...parts) => parseInt(fnv(parts.join('|')), 16);
 const stPlace = (sim, n, b, why) => {
   const L = layout(b.kind), s = L.free[stHash(sim.seed, b.id, n.id, dayOf(sim.t)) % L.free.length];
   n.in = b.id; n.ix = n.pix = s.x; n.iy = n.piy = s.y; n.x = n.px = b.front.x + 0.5; n.y = n.py = b.front.y + 0.5;
   n.path = []; n.ipath = []; n.st = 'doing'; n.act = 'staff'; n.until = sim.t + 90; n.staffWhy = why;
 };
-// Every ten minutes: an open, staffed place has at least one worker inside, and at most one visitor.
+// Every ten minutes: an open, staffed place has at least one worker inside, and at most one waiting visitor.
 function staffTick(sim) {
   if (sim.t % 10 !== 0) return;
   let placed = 0;
   for (const b of sim.world.bldgs) {
     if (!isOpen(sim, b, sim.t) || !sim.kinds[b.kind].hours) continue;
     const inside = sim.npcs.filter(n => n.in === b.id && !n.arrested);
-    if (inside.length >= STAFF_MIN + VISITOR_MAX || inside.some(n => n.job && n.job.bid === b.id)) continue;
-    const worker = sim.npcs.find(n => n.job && n.job.bid === b.id && n.in == null && !n.arrested && n.st !== 'moving');
-    if (worker) { stPlace(sim, worker, b, 'shift'); placed++; continue; }
-    if (inside.length >= STAFF_MIN || placed >= 3) continue;
-    const clerk = sim.npcs.find(n => n.in == null && !n.isPlayer && !n.arrested && n.age >= 18 && n.st === 'idle' && !n.encounter);
-    if (clerk) { stPlace(sim, clerk, b, 'covering'); placed++; }
+    if (!inside.some(n => n.job && n.job.bid === b.id)) {
+      const worker = sim.npcs.find(n => n.job && n.job.bid === b.id && n.in == null && !n.arrested && n.st !== 'moving');
+      if (worker) { stPlace(sim, worker, b, 'shift'); placed++; }
+      else if (!inside.length && placed < 3) {
+        const clerk = sim.npcs.find(n => n.in == null && !n.isPlayer && !n.arrested && n.age >= 18 && n.st === 'idle' && !n.encounter);
+        if (clerk) { stPlace(sim, clerk, b, 'covering'); placed++; }
+      }
+      continue;
+    }
+    // a staffed counter sometimes has a customer waiting, from a separate deterministic stream
+    if (inside.length < STAFF_MIN + VISITOR_MAX && placed < 3 && stHash(sim.seed, b.id, dayOf(sim.t), Math.floor(sim.t / 10)) % 3 === 0) {
+      const visitor = sim.npcs.find(n => n.in == null && !n.isPlayer && !n.arrested && n.age >= 6 && n.st === 'idle' && !n.job);
+      if (visitor) { stPlace(sim, visitor, b, 'waiting'); placed++; }
+    }
   }
 }
 // A short interior path between free cells, so NPCs visibly walk; deterministic, no RNG.
@@ -5644,20 +5699,33 @@ function interiorNpcStep(sim, n) {
   // jitterInside and entering a room teleport people; a stale path would walk them through furniture
   if ((n.ispx != null && Math.abs(n.ispx - n.ix) > 0.001) || (n.ispy != null && Math.abs(n.ispy - n.iy) > 0.001)) n.ipath = [];
   if (!n.ipath || !n.ipath.length) {
-    n.iwalk = false;
+    n.iwalk = false; n.isettle = Math.max(0, (n.isettle || 0) - 1);   // one landing frame with a standing pose
     if (sim.t % 23 !== (n.id % 23) || L.free.length < 2) { n.ispx = n.ix; n.ispy = n.iy; return; }
     const s = L.free[stHash(sim.seed, n.id, Math.floor(sim.t / 23)) % L.free.length];
     if (Math.hypot(s.x - n.ix, s.y - n.iy) > 1.5) n.ipath = intePath(b.kind, n.ix, n.iy, s.x, s.y);
   }
-  let budget = 0.34;
+  // anticipation: ease in and out of a walk instead of starting and stopping at full speed
+  // anticipation: ease in and out of a walk instead of starting and stopping at full speed
+  const left = n.ipath ? n.ipath.length : 0;
+  n.iwalkTicks = left ? (n.iwalkTicks || 0) + 1 : 0;
+  const easing = (n.iwalkTicks <= 2 || left === 1) ? 0.17 : 0.34;
+  let budget = easing;
   while (budget > 0 && n.ipath && n.ipath.length) {
     const t = n.ipath[0], dx = t.x - n.ix, dy = t.y - n.iy, d = Math.hypot(dx, dy);
     if (!inteWalk(b.kind, t.x, t.y)) { n.ipath = []; break; }
     if (d <= budget) { n.ix = t.x; n.iy = t.y; n.ipath.shift(); budget -= d; } else { n.ix += dx / d * budget; n.iy += dy / d * budget; budget = 0; }
-    n.face = dx >= 0 ? 1 : -1;
+    n.face = dx >= 0 ? 1 : -1; n.facey = dy; n.back = dy < -0.01;
   }
-  n.iwalk = !!(n.ipath && n.ipath.length); n.ispx = n.ix; n.ispy = n.iy;
+  n.iwalk = !!(n.ipath && n.ipath.length); if (!n.iwalk && n.iwalkTicks) n.isettle = 1; n.ispx = n.ix; n.ispy = n.iy;
 }
+// A short queue of customers at the counter, in arrival order, used by the drawing and service verb.
+const queueOf = sim => {
+  const p = sim.player; if (p.in == null) return [];
+  const Q = sim.queues || (sim.queues = {}), id = p.in, folk = insideWith(sim);
+  Q[id] = (Q[id] || []).filter(x => folk.some(n => n.id === x));
+  for (const n of folk) if (!Q[id].includes(n.id) && n.staffWhy === 'waiting' && Q[id].length < 3) Q[id].push(n.id);
+  return Q[id];
+};
 // Who is in the room with the player, for the Here panel.
 const insideWith = sim => {
   const p = sim.player; if (p.in == null) return [];
@@ -5671,6 +5739,26 @@ function staffAction(sim, what, id) {
     return stReply(true, folk.length ? `In ${sim.world.bldgs[p.in].name || sim.world.bldgs[p.in].title}: ${folk.map(n => n.name).join(', ')}. Choose a name in the Here panel, then Say hello.` : 'Nobody else is in the room. The Here panel will show anyone who comes in.');
   }
   const n = insideWith(sim).find(x => x.id === +id);
+  if (what === 'serve') {
+    if (p.in == null) return stReply(false, 'Step inside a shop or office first.');
+    const b = sim.world.bldgs[p.in], S = SERVICES[b.kind], z = sim.biz[b.id];
+    if (!S) return stReply(false, `There is no counter service at ${b.name || b.title}. Choose their name in the Here panel to talk instead.`);
+    if (sim.kinds[b.kind].hours && !isOpen(sim, b, sim.t)) return stReply(false, `${b.name || b.title} is closed. Come back in opening hours.`);
+    const staff = insideWith(sim).find(x => x.job && x.job.bid === b.id) || insideWith(sim)[0];
+    if (!staff) return stReply(false, 'Nobody is behind the counter. Look around in the Here panel, or come back later.');
+    if (S.cost && p.money < S.cost) return stReply(false, `${S.name} is $${S.cost}; you have $${Math.round(p.money)}. Borrow from the bank or try another shop.`);
+    const Q = queueOf(sim);
+    if (Q.length && stHash(sim.seed, b.id, d) % 2 === 0) return stReply(false, `There is a queue of ${Q.length}. Wait your turn, or Look around in the Here panel and come back.`);
+    const G = p.served || (p.served = {}), key = b.id + ':' + d;
+    if (G[key]) return stReply(true, `You have been served today at ${b.name || b.title}. Come back tomorrow.`);
+    G[key] = 1; if (S.cost) { p.money -= S.cost; z.today += S.cost; z.rev += S.cost; } z.visits = (z.visits || 0) + 1;
+    const next = Q.shift();
+    if (next != null) { const v = sim.byId[next]; if (v) { delete v.staffWhy; v.in = null; v.x = v.px = b.front.x + 0.5; v.y = v.py = b.front.y + 0.5; v.st = 'idle'; z.today += S.cost; z.visits += 1; } }
+    if (S.need) p.needs[S.need] = clamp(p.needs[S.need] + S.amount);
+    if (S.skill) p.skills[S.skill] = Math.min(100, (p.skills[S.skill] || 0) + S.amount);
+    rel(staff, p).aff = clamp(rel(staff, p).aff + 2, -100, 100);
+    return stReply(true, `${staff.name} serves you ${S.name}${S.cost ? ` for $${S.cost}` : ''}: ${S.blurb}.${next ? ' The queue shuffles forward.' : ''}`);
+  }
   if (what !== 'greet') return stReply(false, 'What? Greet someone inside.');
   if (p.in == null) return stReply(false, 'Step inside a shop or office first.');
   if (!n) return stReply(false, 'They have moved on. Use Look around in the Here panel to refresh the list.');
@@ -7263,6 +7351,19 @@ function drawBunting(ctx, view, b) {
   }
 }
 
+// Water cues (slice 46): a small ink prop that tells the player what kind of water this town has.
+function drawLandmark(ctx, view, q) {
+  const [x, y] = view.p(q.x, q.y), z = view.zoom, ink = view.ink;
+  const plank = (dx, dy, w, h, col) => poly(ctx, [[x + dx * z, y + dy * z], [x + (dx + w) * z, y + dy * z], [x + (dx + w) * z, y + (dy + h) * z], [x + dx * z, y + (dy + h) * z]], col, view, { lw: 0.7 });
+  if (q.kind === 'quay' || q.kind === 'landing') { plank(-16, -3, 32, 6, '#c98a52'); plank(-14, 3, 28, 3, '#a86e42'); ctx.fillStyle = C.ink; ctx.fillRect(x - 11 * z, y - 14 * z, 3 * z, 11 * z); ctx.fillRect(x + 8 * z, y - 14 * z, 3 * z, 11 * z); if (q.kind === 'landing') poly(ctx, [[x - 12 * z, y - 8 * z], [x + 10 * z, y - 8 * z], [x + 6 * z, y - 2 * z], [x - 8 * z, y - 2 * z]], '#e0525a', view, { lw: 0.7 }); }
+  else if (q.kind === 'towpath') { ctx.strokeStyle = '#e0b24a'; ctx.lineWidth = ink; ctx.setLineDash([4 * z, 3 * z]); ctx.beginPath(); ctx.moveTo(x - 18 * z, y); ctx.lineTo(x + 18 * z, y - 4 * z); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.moveTo(x + 6 * z, y - 3 * z); ctx.lineTo(x + 6 * z, y - 18 * z); ctx.stroke(); poly(ctx, [[x + 6 * z, y - 18 * z], [x + 17 * z, y - 15 * z], [x + 6 * z, y - 12 * z]], '#f6c91c', view, { lw: 0.6 }); }
+  else if (q.kind === 'ford') { for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#d8d0c0' : '#a8b0b8'; ctx.beginPath(); ctx.ellipse(x + (i - 1.5) * 9 * z, y - i % 2 * 3 * z, 5 * z, 3 * z, 0, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.6; ctx.stroke(); } }
+  else if (q.kind === 'lock') { plank(-14, -4, 28, 8, '#8a9aa8'); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.9; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x + i * 8 * z, y - 18 * z); ctx.lineTo(x + i * 8 * z, y - 4 * z); ctx.stroke(); } }
+  else if (q.kind === 'green') { poly(ctx, [[x - 16 * z, y], [x, y + 8 * z], [x + 16 * z, y], [x, y - 8 * z]], '#8fb45a', view, { lw: 0.7 }); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.moveTo(x, y - 4 * z); ctx.lineTo(x, y - 20 * z); ctx.stroke(); poly(ctx, [[x, y - 20 * z], [x + 11 * z, y - 17 * z], [x, y - 14 * z]], '#f6c91c', view, { lw: 0.6 }); }
+  else if (q.kind === 'parting') { poly(ctx, [[x - 16 * z, y - 4 * z], [x - 4 * z, y - 4 * z], [x, y + 4 * z], [x - 12 * z, y + 4 * z]], '#8fb45a', view, { lw: 0.7 }); poly(ctx, [[x + 4 * z, y - 4 * z], [x + 16 * z, y - 4 * z], [x + 12 * z, y + 4 * z], [x, y + 4 * z]], '#8fb45a', view, { lw: 0.7 }); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.moveTo(x, y - 3 * z); ctx.lineTo(x, y - 18 * z); ctx.stroke(); poly(ctx, [[x, y - 18 * z], [x + 12 * z, y - 15 * z], [x, y - 12 * z]], '#3a78c8', view, { lw: 0.6 }); }
+  else if (q.kind === 'beacon') { poly(ctx, [[x - 7 * z, y], [x - 4 * z, y - 24 * z], [x + 4 * z, y - 24 * z], [x + 7 * z, y]], '#fcf3df', view, { lw: 1 }); ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.arc(x, y - 27 * z, 4 * z, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.stroke(); }
+}
+
 // pines, palms and cacti for the themed towns (round trees stay in drawTree)
 function drawTreeStyled(ctx, view, tr) {
   const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, st = tr.style, h = hash(tr.x, tr.y, 5);
@@ -7366,7 +7467,8 @@ function drawInterior(ctx, view, sim, env, b, ui) {
   const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && (roomOf(sim, n) === myRoom || (env.fight && env.fight.has(n.id))));
   for (const n of occ) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
-    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: !!(n.ipath && n.ipath.length) || !!n.iwalk }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+    const qi = ((sim.queues || {})[b.id] || []).indexOf(n.id);
+    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: !!(n.ipath && n.ipath.length) || !!n.iwalk }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (qi >= 0) { ctx.fillStyle = '#f6c91c'; ctx.strokeStyle = C.ink; ctx.lineWidth = view.ink * 0.8; ctx.beginPath(); ctx.arc(sx + 12 * view.zoom, head[1] - 8 * view.zoom, 7 * view.zoom, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; ctx.font = `700 ${9 * view.zoom}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(String(qi + 1), sx + 12 * view.zoom, head[1] - 5 * view.zoom); } if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
   }
   const mine = sim.player.home === b ? sim.player.unit : null;
   for (const pet of sim.pets) {
@@ -7638,6 +7740,7 @@ class Renderer {
     for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
+    for (const q of sim.world.landmarks || []) { const [x, y] = mp(q.x, q.y); items.push({ L: 'landmark', k: x + y + 0.9, f: () => drawLandmark(ctx, v, { ...q, x, y }) }); }
     const fest = festivalOf(sim);
     if (fest.on) { const fy = sim.world.hr[Math.floor(sim.world.hr.length / 2)] - 0.5; for (const u of [0.15, 0.4, 0.65, 0.9]) { const [x, y] = mp(sim.world.W * u, fy); items.push({ L: 'bunting', k: x + y + 1.1, f: () => drawBunting(ctx, v, { x, y, id: fest.id }) }); } }
     const pdir = rd(1, 0), ph = hourOf(sim.t), fade = ph >= 12 + 50 / 60 ? Math.max(0.12, (13 - ph) * 6) : 1;
@@ -8353,6 +8456,18 @@ class UI {
     x.clearRect(0, 0, 96, 96); x.fillStyle = '#3d6b64'; x.fillRect(0, 0, 96, 96); x.fillStyle = '#e09e4d'; x.beginPath(); x.arc(70, 24, 20, 0, 7); x.fill();
     const view = { zoom: 3.1, dpr: 1, ink: 2.4 }; drawPerson(x, view, { ...p, face: 1, id: 0, look: { ...p.look, h: 1 } }, 48, 118, { t: 0 });
   }
+  // Slice 47: rebuilding a panel must not drop keyboard focus; put it back on the same command if it survives.
+  refocus(el, html) {
+    const a = document.activeElement, inside = !!(a && el.contains(a)), ds = inside ? a.dataset : null;
+    const esc = v => String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const keys = ds ? ['cmd', 'what', 'verb', 'tid', 'person', 'staff', 'tab', 'biz', 'set'].filter(k => ds[k] !== undefined) : [];
+    const sel = keys.length ? keys.map(k => '[data-' + k + '="' + esc(ds[k]) + '"]').join('') : null;
+    const editable = inside && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    const val = editable && a.id ? { id: a.id, value: a.value, start: a.selectionStart, end: a.selectionEnd } : null;
+    el.innerHTML = html;
+    if (val) { const n = el.querySelector('#' + esc(val.id)); if (n) { n.value = val.value; try { n.setSelectionRange(val.start, val.end); } catch (e) {} n.focus(); return; } }
+    if (sel) { try { const n = el.querySelector(sel); if (n) n.focus(); } catch (e) { /* a vanished control simply has no focus */ } }
+  }
   renderActions(force) {
     const sim = this.sim, p = sim.player, el = this.$('actions'), sel = this.state.selected != null ? sim.byId[this.state.selected] : null;
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
@@ -8393,7 +8508,8 @@ class UI {
     } else {
       h += '<h3>Actions</h3>';
       if (b) {
-        const folk = insideWith(sim);
+        const folk = insideWith(sim), Q = queueOf(sim), S = SERVICES[b.kind];
+        if (S) h += `<div class="sec">At the counter</div><div class="btns"><button class="btn dim" data-staff="serve">${esc(S.name.charAt(0).toUpperCase() + S.name.slice(1))}${S.cost ? ' $' + S.cost : ''}</button></div><p class="hint">${esc(S.blurb)}. ${S.need ? `+${S.amount} ${esc(S.need)} (capped at 100); you are at ${Math.round(p.needs[S.need])}` : `+${S.amount} ${esc(S.skill)} skill`}. ${Q.length ? `${Q.length} in the queue; the first is served next.` : 'No queue right now.'} The Here verbs are the slower, cheaper counterpart.</p>`;
         if (folk.length) h += '<div class="sec">Who is inside</div>' + folk.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(roleLabel(sim, n.role) || '')} · ${n.job && n.job.bid === b.id ? 'on shift' : n.staffWhy === 'covering' ? 'covering the counter' : 'in the room'}</small></span></button>`).join('') + `<div class="btns">${folk.map(n => `<button class="btn dim" data-staff="greet:${n.id}" aria-label="Say hello to ${esc(n.name)}">Say hello to ${esc(first(n.name))}</button>`).join('')}<button class="btn dim" data-staff="look">Look around</button></div>`;
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
@@ -8410,7 +8526,7 @@ class UI {
         else h += '<p class="hint">Click someone in the room to act on them.</p>';
       } else h += '<p class="hint">Click a person to talk, a building to go inside, or the ground to walk.</p>';
     }
-    el.innerHTML = h;
+    this.refocus(el, h);
   }
 
   // ----- dialog -----
@@ -8447,7 +8563,7 @@ class UI {
     else if (T === 'city') body = this.city();
     else if (T === 'journal') body = this.journal();
     else if (T === 'settings') body = this.settings();
-    el.innerHTML = `<div class="ph"><h2>${esc(title)}</h2><button class="x" data-x aria-label="Close panel">×</button></div><div class="body">${body}</div>`;
+    this.refocus(el, `<div class="ph"><h2>${esc(title)}</h2><button class="x" data-x aria-label="Close panel">×</button></div><div class="body">${body}</div>`);
     if (T === 'city') this.drawCountyMap();
   }
   meter(label, v, c = '#e09e4d', lo = 0, hi = 100) { const pct = Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); return `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${pct}%;--c1:${c}"></i></div><b>${Math.round(v)}</b></div>`; }
@@ -8603,7 +8719,7 @@ class UI {
   property() {
     const sim = this.sim, p = sim.player, t = sim.t, d = new Date(Date.UTC(2026, 9, 13 + dayOf(t))), next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)), days = Math.round((next - d) / 864e5);
     const nb = sim.npcs.filter(n => n.home === p.home && n !== p);
-    return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, window onto the river and the lighthouse poster.</small>
+    return `<h3 style="margin:2px 0">${esc(p.home.name)} ${esc(p.unit)}</h3><small>Third floor, a window onto ${esc(sim.world.waterName || 'the river')} and a poster of ${esc(sim.world.landmarkName || 'the lighthouse')}.</small>
       <div class="sec">Money</div><div class="kv"><span>Balance</span><b>$${Math.round(p.money).toLocaleString()}</b></div><div class="kv"><span>Rent</span><b>$850 / month</b></div><div class="kv"><span>Next rent</span><b>in ${days} days (Nov 1)</b></div>
       <div class="sec">Your building</div>${nb.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(n.unit || '')} · ${esc(roleLabel(sim, n.role) || '')}</small></span></button>`).join('')}
       ${this.familyPanel()}

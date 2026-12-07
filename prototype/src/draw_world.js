@@ -492,6 +492,19 @@ export function drawBunting(ctx, view, b) {
   }
 }
 
+// Water cues (slice 46): a small ink prop that tells the player what kind of water this town has.
+export function drawLandmark(ctx, view, q) {
+  const [x, y] = view.p(q.x, q.y), z = view.zoom, ink = view.ink;
+  const plank = (dx, dy, w, h, col) => poly(ctx, [[x + dx * z, y + dy * z], [x + (dx + w) * z, y + dy * z], [x + (dx + w) * z, y + (dy + h) * z], [x + dx * z, y + (dy + h) * z]], col, view, { lw: 0.7 });
+  if (q.kind === 'quay' || q.kind === 'landing') { plank(-16, -3, 32, 6, '#c98a52'); plank(-14, 3, 28, 3, '#a86e42'); ctx.fillStyle = C.ink; ctx.fillRect(x - 11 * z, y - 14 * z, 3 * z, 11 * z); ctx.fillRect(x + 8 * z, y - 14 * z, 3 * z, 11 * z); if (q.kind === 'landing') poly(ctx, [[x - 12 * z, y - 8 * z], [x + 10 * z, y - 8 * z], [x + 6 * z, y - 2 * z], [x - 8 * z, y - 2 * z]], '#e0525a', view, { lw: 0.7 }); }
+  else if (q.kind === 'towpath') { ctx.strokeStyle = '#e0b24a'; ctx.lineWidth = ink; ctx.setLineDash([4 * z, 3 * z]); ctx.beginPath(); ctx.moveTo(x - 18 * z, y); ctx.lineTo(x + 18 * z, y - 4 * z); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.moveTo(x + 6 * z, y - 3 * z); ctx.lineTo(x + 6 * z, y - 18 * z); ctx.stroke(); poly(ctx, [[x + 6 * z, y - 18 * z], [x + 17 * z, y - 15 * z], [x + 6 * z, y - 12 * z]], '#f6c91c', view, { lw: 0.6 }); }
+  else if (q.kind === 'ford') { for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#d8d0c0' : '#a8b0b8'; ctx.beginPath(); ctx.ellipse(x + (i - 1.5) * 9 * z, y - i % 2 * 3 * z, 5 * z, 3 * z, 0, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.6; ctx.stroke(); } }
+  else if (q.kind === 'lock') { plank(-14, -4, 28, 8, '#8a9aa8'); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.9; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x + i * 8 * z, y - 18 * z); ctx.lineTo(x + i * 8 * z, y - 4 * z); ctx.stroke(); } }
+  else if (q.kind === 'green') { poly(ctx, [[x - 16 * z, y], [x, y + 8 * z], [x + 16 * z, y], [x, y - 8 * z]], '#8fb45a', view, { lw: 0.7 }); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.moveTo(x, y - 4 * z); ctx.lineTo(x, y - 20 * z); ctx.stroke(); poly(ctx, [[x, y - 20 * z], [x + 11 * z, y - 17 * z], [x, y - 14 * z]], '#f6c91c', view, { lw: 0.6 }); }
+  else if (q.kind === 'parting') { poly(ctx, [[x - 16 * z, y - 4 * z], [x - 4 * z, y - 4 * z], [x, y + 4 * z], [x - 12 * z, y + 4 * z]], '#8fb45a', view, { lw: 0.7 }); poly(ctx, [[x + 4 * z, y - 4 * z], [x + 16 * z, y - 4 * z], [x + 12 * z, y + 4 * z], [x, y + 4 * z]], '#8fb45a', view, { lw: 0.7 }); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.8; ctx.beginPath(); ctx.moveTo(x, y - 3 * z); ctx.lineTo(x, y - 18 * z); ctx.stroke(); poly(ctx, [[x, y - 18 * z], [x + 12 * z, y - 15 * z], [x, y - 12 * z]], '#3a78c8', view, { lw: 0.6 }); }
+  else if (q.kind === 'beacon') { poly(ctx, [[x - 7 * z, y], [x - 4 * z, y - 24 * z], [x + 4 * z, y - 24 * z], [x + 7 * z, y]], '#fcf3df', view, { lw: 1 }); ctx.fillStyle = '#f6c91c'; ctx.beginPath(); ctx.arc(x, y - 27 * z, 4 * z, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = ink * 0.7; ctx.stroke(); }
+}
+
 // pines, palms and cacti for the themed towns (round trees stay in drawTree)
 function drawTreeStyled(ctx, view, tr) {
   const p = view.p(tr.x + 0.5, tr.y + 0.5), z = view.zoom * tr.r, ink = view.ink, st = tr.style, h = hash(tr.x, tr.y, 5);

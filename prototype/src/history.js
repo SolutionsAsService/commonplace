@@ -11,6 +11,20 @@ const ORIGIN = {
   desert: ['a well and a railway water stop', 'an irrigation canal dug by hand'],
   industrial: ['a foundry beside a railway yard', 'a brickworks and a company store'],
 };
+const ORIGIN_BY_WATER = {
+  meadow: ['a crossroads on dry ground', 'a market green and a well'],
+  lake: ['a landing on the lake', 'a fishing quay and a boat shed'],
+  canal: ['a canal lock and a towpath', 'a bridgekeeper\'s cottage and a basin'],
+  delta: ['two channels and a ford', 'a ferry between the banks'],
+  fork: ['the fork in the water and a mill race', 'a landing where the channels part'],
+};
+const BY_WATER = {
+  meadow: [['dry', 'The Dry Summer', y => `No water ran through town in ${y}. The green became a market and the well a meeting place.`, ['hall', 'market']]],
+  lake: [['regatta', 'The First Regatta', y => `Boats raced the length of the lake in ${y}. The quay has been crowded every summer since.`, ['market']]],
+  canal: [['lock', 'The Lock Opened', y => `The first lock gates swung in ${y}. Cargo barges tied the town to the next county.`, ['mill']]],
+  delta: [['ford', 'The Ford Was Bridged', y => `A bridge replaced the old ford in ${y}; the ferryman became the first toll keeper.`, ['market']]],
+  fork: [['fork', 'The Channels Divided', y => `A flood in ${y} cut a second channel and left the mill on an island.`, ['mill']]],
+};
 const COMMON = [
   ['fire', 'The Great Fire', y => `A fire in ${y} took a whole row of timber shopfronts. The town rebuilt in brick and made a rule about chimneys.`, ['hall', 'diner', 'books']],
   ['election', 'The Close Vote', y => `The ${y} mayoral vote was settled by eleven ballots. Both candidates kept their grudge for thirty years.`, ['hall']],
@@ -34,9 +48,11 @@ export function genHistory(sim) {
   const w = sim.world, th = sim.theme || 'river', rng = new RNG((sim.seed ^ 0x7a11c0de) >>> 0), now = 2026;
   const founded = w.foundedYear || 1840 + rng.int(0, 56), pick = a => a[rng.int(0, a.length - 1)];
   const founders = [pick(FIRST_F) + ' ' + pick(LAST), pick(FIRST_M) + ' ' + pick(LAST)];
-  const origin = pick(ORIGIN[th] || ORIGIN.river);
+  const wp = w.water || 'river', origin = pick((wp !== 'river' && ORIGIN_BY_WATER[wp]) || ORIGIN[th] || ORIGIN.river);
   const first = bk => w.bldgs.find(b => b.kind === bk);
-  const pool = (COMMON.concat(BY_THEME[th] || [])).slice(); rng.shuffle(pool);
+  const WATER_EVENT_IDS = ['flood', 'storm', 'harbour'], wetEvents = (BY_THEME[th] || []).filter(e =>
+    !(WATER_EVENT_IDS.includes(e[0]) && wp !== 'river') && !(e[0] === 'drought' && wp !== 'canal'));
+  const pool = COMMON.concat(wetEvents).concat(BY_WATER[wp] || []); rng.shuffle(pool);
   const picks = pool.slice(0, Math.min(pool.length, 7)).map(e => ({ ...e })), span = now - founded - 14;
   const events = picks.map((e, i) => {
     const year = founded + 8 + Math.round((i + rng.next() * 0.8) * span / picks.length), kinds = e[3], tgt = kinds.map(first).find(Boolean);
