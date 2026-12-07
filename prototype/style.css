@@ -194,3 +194,8 @@ body.fs-large #panel .body { font-size: 16px; }
 body.fs-large .hint, body.fs-large .row small, body.fs-large .kv, body.fs-large .meter, body.fs-large .ev, body.fs-large .btn, body.fs-large .act { font-size: 15px; }
 body.fs-large .sec, body.fs-large #where small { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { body.fs-large * { animation: none !important; transition: none !important; } }
+
+/* Slice 50: a one-line "now" strip beside the town label */
+#now { position: absolute; right: 14px; top: 66px; min-width: 190px; font-size: 12px; font-weight: 700; color: var(--plum); }
+body:not(.playing) #now { display: none; }
+@media (max-width: 820px) { #now { display: none; } }

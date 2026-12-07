@@ -33,6 +33,7 @@ export function staffTick(sim) {
   for (const b of sim.world.bldgs) {
     if (!isOpen(sim, b, sim.t) || !sim.kinds[b.kind].hours) continue;
     const inside = sim.npcs.filter(n => n.in === b.id && !n.arrested);
+    for (const n of inside) if (n.staffWhy === 'waiting' && n.until && sim.t >= n.until) { n.in = null; delete n.staffWhy; n.st = 'idle'; n.x = n.px = b.front.x + 0.5; n.y = n.py = b.front.y + 0.5; }
     if (!inside.some(n => n.job && n.job.bid === b.id)) {
       const worker = sim.npcs.find(n => n.job && n.job.bid === b.id && n.in == null && !n.arrested && n.st !== 'moving');
       if (worker) { stPlace(sim, worker, b, 'shift'); placed++; }
@@ -108,6 +109,15 @@ export function staffAction(sim, what, id) {
     return stReply(true, folk.length ? `In ${sim.world.bldgs[p.in].name || sim.world.bldgs[p.in].title}: ${folk.map(n => n.name).join(', ')}. Choose a name in the Here panel, then Say hello.` : 'Nobody else is in the room. The Here panel will show anyone who comes in.');
   }
   const n = insideWith(sim).find(x => x.id === +id);
+  if (what === 'yield') {
+    if (p.in == null) return stReply(false, 'Step inside a shop with a queue first.');
+    const b = sim.world.bldgs[p.in], Q = queueOf(sim), staff = insideWith(sim)[0];
+    if (!Q.length) return stReply(false, 'There is no queue here. Order at the counter instead.');
+    sim.t += 10; const next = Q.shift(), v = sim.byId[next];
+    if (v) { delete v.staffWhy; v.in = null; v.st = 'idle'; v.x = v.px = b.front.x + 0.5; v.y = v.py = b.front.y + 0.5; }
+    if (staff) rel(staff, p).aff = clamp(rel(staff, p).aff + 3, -100, 100);
+    return stReply(true, `You let the person ahead of you go first. Ten minutes pass, ${staff ? first(staff.name) + ' notices' : 'the room notices'}, and the queue is shorter.`);
+  }
   if (what === 'serve') {
     if (p.in == null) return stReply(false, 'Step inside a shop or office first.');
     const b = sim.world.bldgs[p.in], S = SERVICES[b.kind], z = sim.biz[b.id];

@@ -205,8 +205,9 @@ class Game {
       if (inFight()) return;
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
+      ui.state.hoverCue = h.type === 'cue' ? h : null;
       ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && (this.playing || (this.studio.open && this.studio.tool === 'select')) ? h.id : (this.studio.open && this.studio.sel != null ? this.studio.sel : null); ui.state.hoverExit = h.type === 'exit';
-      cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
+      cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' || h.type === 'cue' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
       if (inFight()) { drag = null; return; }
@@ -220,6 +221,7 @@ class Game {
       else if (h.type === 'bld' && ui.state.xrayMode) { ui.state.xray = ui.state.xray === h.id ? null : h.id; ui.update(true); }
       else if (h.type === 'bld') { r.follow = true; this.exec({ k: 'enter', bid: h.id }); ui.state.selected = null; }
       else if (h.type === 'ground') { r.follow = true; this.exec({ k: 'walk', x: h.x, y: h.y }); ui.state.selected = null; }
+      else if (h.type === 'cue') ui.toast(`${h.name}: ${h.text}`, 6000);
       else if (h.type === 'exit') this.exec({ k: 'exit' });
       else if (h.type === 'floor') this.exec({ k: 'walkIn', x: h.x, y: h.y });
     });

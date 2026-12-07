@@ -1,6 +1,7 @@
 import { C, mix, hash, darkness, skyAt } from './theme.js';
 import { View, poly, QUALITY_FLOOR } from './iso.js';
-import { T, rotWorld, rotPt } from './world.js';
+import { T, rotWorld, rotPt, CUE_INFO } from './world.js';
+import { visibleAt } from './viewcull.js';
 import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, drawFloat, drawBunting, drawLandmark } from './draw_world.js';
 import { drawPersonCached, drawBubble, drawChip } from './draw_people.js';
 import { drawPetCached } from './draw_pets.js';
@@ -65,11 +66,12 @@ export class Renderer {
     const seen = (b) => { const Ht = totalHeight(b); let a = 1e9, c = -1e9, d = 1e9, e = -1e9; for (const [px, py, pz] of [[b.x, b.y, 0], [b.x + b.w, b.y, 0], [b.x + b.w, b.y + b.h, 0], [b.x, b.y + b.h, 0], [b.x, b.y, Ht + 60], [b.x + b.w, b.y + b.h, Ht + 60]]) { const [qx, qy] = v.p(px, py, pz); a = Math.min(a, qx); c = Math.max(c, qx); d = Math.min(d, qy); e = Math.max(e, qy); } return c > -80 && a < this.cw + 80 && e > -80 && d < this.ch + 80; };
     const fw = this.fight && this.fight.active ? this.fight : null; if (fw) fw.prepare(mp);
     for (const b of rw.bldgs) if (seen(b)) items.push({ L: 'bld:' + b.kind, k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => { const fade = fw && fw.hides(b, v, totalHeight(b)); if (fade) ctx.globalAlpha = 0.3; if (ui.xray === b.id) drawDollhouse(ctx, v, rsim, env, b, ui); else drawBuilding(ctx, v, rsim, env, b); if (fade) ctx.globalAlpha = 1; } });
-    for (const t of rw.trees) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
-    for (const l of rw.lamps) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
-    for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    for (const t of rw.trees) if (onView(t)) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
+    for (const l of rw.lamps) if (onView(l)) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
+    for (const b of rw.benches) if (onView(b)) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    const lod = sim.size === 'region', onView = q => !lod || visibleAt(v.p(q.x, q.y), this.cw, this.ch);
     const cem = sim.cemetery, byPlot = cem ? cem.byPlot : {}, weeds = cemWeeds(sim);
-    for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
+    for (const q of rw.gravePlots) if (onView(q)) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const q of sim.world.landmarks || []) { const [x, y] = mp(q.x, q.y); items.push({ L: 'landmark', k: x + y + 0.9, f: () => drawLandmark(ctx, v, { ...q, x, y }) }); }
@@ -116,6 +118,7 @@ export class Renderer {
     this.prof = { ground: T1 - T0, shadows: T2 - T1, build: T3 - T2, draw: T4 - T3, light: T5 - T4, leaves: T6 - T5, items: items.length, glows: env.glows.length, total: T6 - T0 };
     // chips
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
+    if (ui.hoverCue) drawChip(ctx, v, ui.hoverCue.name, ui.hoverCue.sx, ui.hoverCue.sy - 30 * v.zoom, ui.hoverCue.text.slice(0, 38));
     if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
     if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
     if (this.fight && this.fight.active) this.fight.banner(ctx, this.cw, this.ch, v, mp);
@@ -195,6 +198,11 @@ export class Renderer {
       const Hh = totalHeight(b);
       const pp = (x, y, z) => v.p(x, y, z);
       if (hit([pp(b.x, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)]) || hit([pp(b.x + b.w, b.y, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x + b.w, b.y, Hh)]) || hit([pp(b.x, b.y, Hh), pp(b.x + b.w, b.y, Hh), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)])) return { type: 'bld', id: b.id };
+    }
+    const cw = sim.world;
+    for (const q of cw.landmarks || []) {
+      const [qx, qy] = rotPt(this.rot, q.x, q.y, cw.W, cw.H), [sx, sy] = v.p(qx, qy);
+      if (Math.hypot(px - sx, py - sy) < 26 * v.zoom) { const I = CUE_INFO[q.kind] || { name: q.kind, text: '' }; return { type: 'cue', kind: q.kind, name: I.name, text: I.text, sx, sy }; }
     }
     const [rx, ry] = v.inv(px, py), w0 = sim.world, [x, y] = rotPt((4 - this.rot) % 4, rx, ry, this.rw.W, this.rw.H);
     return { type: 'ground', x, y };

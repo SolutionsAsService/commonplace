@@ -206,6 +206,11 @@ body.fs-large .hint, body.fs-large .row small, body.fs-large .kv, body.fs-large 
 body.fs-large .sec, body.fs-large #where small { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { body.fs-large * { animation: none !important; transition: none !important; } }
 
+/* Slice 50: a one-line "now" strip beside the town label */
+#now { position: absolute; right: 14px; top: 66px; min-width: 190px; font-size: 12px; font-weight: 700; color: var(--plum); }
+body:not(.playing) #now { display: none; }
+@media (max-width: 820px) { #now { display: none; } }
+
 </style>
 </head>
 <body>
@@ -222,6 +227,7 @@ body.fs-large .sec, body.fs-large #where small { font-size: 14px; }
   </header>
 
   <section id="where" class="plate small" aria-live="polite"></section>
+  <section id="now" class="plate small" aria-live="polite"></section>
   <section id="clock" class="plate small">
     <div class="clock-row"><span id="sun" class="sun-ico"></span><b id="dt">Tue, Oct 14 4:27 PM</b></div>
     <div class="speeds" role="group" aria-label="Game speed">
@@ -587,6 +593,17 @@ const waterPattern = seed => WATER_PATTERNS[((seed >>> 0) ^ 0x5eed) % WATER_PATT
 const WATER_NAMES = { river: 'the river', lake: 'the lake', canal: 'the canal', delta: 'the two channels', fork: 'the fork', meadow: 'the meadow' };
 const WATER_LIGHT = { river: null, lake: 'Lake Light', canal: 'Canal Watch', delta: 'Delta Light', fork: 'Fork Beacon', meadow: 'Prairie Beacon' };
 const WATER_CUES = { river: ['towpath', 'quay'], lake: ['landing', 'quay'], canal: ['towpath', 'lock'], delta: ['ford', 'quay'], fork: ['ford', 'parting'], meadow: ['green', 'beacon'] };
+const CUE_INFO = {
+  towpath: { name: 'Towpath', text: 'A worn path where horses once pulled the barges.' },
+  quay: { name: 'The Quay', text: 'Boats tie up here; the planks are dark with water.' },
+  landing: { name: 'Lake Landing', text: 'A short pier for the boats that cross the lake.' },
+  lock: { name: 'Canal Lock', text: 'The gates lift a barge a metre at a time.' },
+  ford: { name: 'The Old Ford', text: 'Stepping stones where the road once crossed.' },
+  parting: { name: 'The Parting', text: 'Here the two channels split around the mill island.' },
+  green: { name: 'Market Green', text: 'No river here: a well, a green and a crossroads.' },
+  beacon: { name: 'Prairie Beacon', text: 'A lit marker for travellers on the dry road.' },
+};
+
 
 const safePattern = (p, size) => size === 'hamlet' && (p === 'delta' || p === 'fork' || p === 'lake') ? 'river' : p;   // a small town has no room for two channels or a lake bulge
 const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);
@@ -937,6 +954,10 @@ function pedestrianYields(sim, n, tx, ty) {
   if (tile !== T.ROAD && tile !== T.BRIDGE) return false;
   return carsNear(sim, tx, ty).length > 0;
 }
+
+// ---- viewcull.js ----
+// Slice 50: a browser-free visibility predicate used to cull props on the largest size.
+const visibleAt = (p, cw, ch, margin = 140) => p[0] > -margin && p[0] < cw + margin && p[1] > -margin && p[1] < ch + margin;
 
 // ---- worldedit.js ----
 
@@ -5664,6 +5685,7 @@ function staffTick(sim) {
   for (const b of sim.world.bldgs) {
     if (!isOpen(sim, b, sim.t) || !sim.kinds[b.kind].hours) continue;
     const inside = sim.npcs.filter(n => n.in === b.id && !n.arrested);
+    for (const n of inside) if (n.staffWhy === 'waiting' && n.until && sim.t >= n.until) { n.in = null; delete n.staffWhy; n.st = 'idle'; n.x = n.px = b.front.x + 0.5; n.y = n.py = b.front.y + 0.5; }
     if (!inside.some(n => n.job && n.job.bid === b.id)) {
       const worker = sim.npcs.find(n => n.job && n.job.bid === b.id && n.in == null && !n.arrested && n.st !== 'moving');
       if (worker) { stPlace(sim, worker, b, 'shift'); placed++; }
@@ -5739,6 +5761,15 @@ function staffAction(sim, what, id) {
     return stReply(true, folk.length ? `In ${sim.world.bldgs[p.in].name || sim.world.bldgs[p.in].title}: ${folk.map(n => n.name).join(', ')}. Choose a name in the Here panel, then Say hello.` : 'Nobody else is in the room. The Here panel will show anyone who comes in.');
   }
   const n = insideWith(sim).find(x => x.id === +id);
+  if (what === 'yield') {
+    if (p.in == null) return stReply(false, 'Step inside a shop with a queue first.');
+    const b = sim.world.bldgs[p.in], Q = queueOf(sim), staff = insideWith(sim)[0];
+    if (!Q.length) return stReply(false, 'There is no queue here. Order at the counter instead.');
+    sim.t += 10; const next = Q.shift(), v = sim.byId[next];
+    if (v) { delete v.staffWhy; v.in = null; v.st = 'idle'; v.x = v.px = b.front.x + 0.5; v.y = v.py = b.front.y + 0.5; }
+    if (staff) rel(staff, p).aff = clamp(rel(staff, p).aff + 3, -100, 100);
+    return stReply(true, `You let the person ahead of you go first. Ten minutes pass, ${staff ? first(staff.name) + ' notices' : 'the room notices'}, and the queue is shorter.`);
+  }
   if (what === 'serve') {
     if (p.in == null) return stReply(false, 'Step inside a shop or office first.');
     const b = sim.world.bldgs[p.in], S = SERVICES[b.kind], z = sim.biz[b.id];
@@ -7208,10 +7239,18 @@ function drawMillRoof(ctx, view, sim, env, b, Hh) {
   box(ctx, view, tx - 0.1, ty - 0.1, 0.8, 0.8, 18, Hh + 30, { top: '#d0b2a8', l: '#a1503a', r: '#6e3a30' }, { lw: 0.9 });
 }
 function drawLighthouse(ctx, view, sim, env, b) {
-  const x = b.x + 0.5, y = b.y + 0.5, ink = view.ink, dk = env.dark;
+  const x = b.x + 0.5, y = b.y + 0.5, ink = view.ink, dk = env.dark, water = sim.world.water;
+  if (water === 'meadow') { // a squat brick beacon, not a coastal tower on dry land
+    const [gx, gy] = view.p(x, y, 0), z = view.zoom;
+    poly(ctx, [[gx - 13 * z, gy], [gx - 10 * z, gy - 54 * z], [gx + 10 * z, gy - 54 * z], [gx + 13 * z, gy]], '#c1442a', view, { lw: 1 });
+    ctx.fillStyle = '#f6c91c'; ctx.fillRect(gx - 7 * z, gy - 72 * z, 14 * z, 18 * z); ctx.strokeStyle = C.ink; ctx.lineWidth = ink; ctx.strokeRect(gx - 7 * z, gy - 72 * z, 14 * z, 18 * z);
+    ctx.beginPath(); ctx.moveTo(gx, gy - 72 * z); ctx.lineTo(gx, gy - 96 * z); ctx.stroke(); poly(ctx, [[gx, gy - 96 * z], [gx + 16 * z, gy - 91 * z], [gx, gy - 86 * z]], '#3a78c8', view, { lw: 0.7 });
+    if (dk > 0.25) env.beacons.push({ p: [gx, gy - 63 * z], r: 55 * z }); return;
+  }
+  const stripes = water === 'canal' ? ['#b8c4d8', '#3a78c8'] : water === 'lake' ? ['#e8e0c8', '#3fa59a'] : water === 'delta' || water === 'fork' ? ['#f2e0c0', '#bb4d24'] : [C.paper, '#c1442a'];
   const segs = 5, H0 = 120;
   for (let i = 0; i < segs; i++) {
-    const z0 = i * H0 / segs, z1 = (i + 1) * H0 / segs, r0 = 0.62 - i * 0.07, r1 = 0.62 - (i + 1) * 0.07, col = i % 2 ? C.paper : '#c1442a';
+    const z0 = i * H0 / segs, z1 = (i + 1) * H0 / segs, r0 = 0.62 - i * 0.07, r1 = 0.62 - (i + 1) * 0.07, col = stripes[i % 2];
     const a = view.p(x, y, z0), b0 = view.p(x, y, z1), w0 = r0 * 32 * view.zoom * 1.3, w1 = r1 * 32 * view.zoom * 1.3;
     ctx.beginPath(); ctx.moveTo(a[0] - w0, a[1]); ctx.lineTo(a[0] + w0, a[1]); ctx.lineTo(b0[0] + w1, b0[1]); ctx.lineTo(b0[0] - w1, b0[1]); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
     ctx.save(); ctx.clip(); ctx.fillStyle = shade(col, -0.35); ctx.fillRect(a[0], a[1] - 200, 100, 400); ctx.fillStyle = halftone(ctx, 0.4); ctx.fillRect(a[0], a[1] - 200, 100, 400); ctx.restore();
@@ -7684,6 +7723,7 @@ function drawHoliday(ctx, w, h, id, t, dpr = 1, dark = 0) {
 
 
 
+
 class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
@@ -7733,11 +7773,12 @@ class Renderer {
     const seen = (b) => { const Ht = totalHeight(b); let a = 1e9, c = -1e9, d = 1e9, e = -1e9; for (const [px, py, pz] of [[b.x, b.y, 0], [b.x + b.w, b.y, 0], [b.x + b.w, b.y + b.h, 0], [b.x, b.y + b.h, 0], [b.x, b.y, Ht + 60], [b.x + b.w, b.y + b.h, Ht + 60]]) { const [qx, qy] = v.p(px, py, pz); a = Math.min(a, qx); c = Math.max(c, qx); d = Math.min(d, qy); e = Math.max(e, qy); } return c > -80 && a < this.cw + 80 && e > -80 && d < this.ch + 80; };
     const fw = this.fight && this.fight.active ? this.fight : null; if (fw) fw.prepare(mp);
     for (const b of rw.bldgs) if (seen(b)) items.push({ L: 'bld:' + b.kind, k: b.x + b.w / 2 + b.y + b.h / 2 + 0.001 * b.w, f: () => { const fade = fw && fw.hides(b, v, totalHeight(b)); if (fade) ctx.globalAlpha = 0.3; if (ui.xray === b.id) drawDollhouse(ctx, v, rsim, env, b, ui); else drawBuilding(ctx, v, rsim, env, b); if (fade) ctx.globalAlpha = 1; } });
-    for (const t of rw.trees) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
-    for (const l of rw.lamps) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
-    for (const b of rw.benches) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    for (const t of rw.trees) if (onView(t)) items.push({ L: 'tree', k: t.x + t.y + 1, f: () => drawTree(ctx, v, t, env) });
+    for (const l of rw.lamps) if (onView(l)) items.push({ L: 'lamp', k: l.x + l.y + 1, f: () => drawLamp(ctx, v, l, env) });
+    for (const b of rw.benches) if (onView(b)) items.push({ k: b.x + b.y + 0.9, f: () => drawBench(ctx, v, b) });
+    const lod = sim.size === 'region', onView = q => !lod || visibleAt(v.p(q.x, q.y), this.cw, this.ch);
     const cem = sim.cemetery, byPlot = cem ? cem.byPlot : {}, weeds = cemWeeds(sim);
-    for (const q of rw.gravePlots) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
+    for (const q of rw.gravePlots) if (onView(q)) items.push({ L: 'grave', k: q.x + q.y + 0.85, f: () => drawGrave(ctx, v, q, byPlot[q.i], weeds) });
     items.push({ k: rw.fountain.x + rw.fountain.y + 1, f: () => drawFountain(ctx, v, rw.fountain, now) });
     for (const car of trafficAt(rsim, alpha)) items.push({ L: 'car', k: car.x + car.y + 1, f: () => drawCar(ctx, v, car) });
     for (const q of sim.world.landmarks || []) { const [x, y] = mp(q.x, q.y); items.push({ L: 'landmark', k: x + y + 0.9, f: () => drawLandmark(ctx, v, { ...q, x, y }) }); }
@@ -7784,6 +7825,7 @@ class Renderer {
     this.prof = { ground: T1 - T0, shadows: T2 - T1, build: T3 - T2, draw: T4 - T3, light: T5 - T4, leaves: T6 - T5, items: items.length, glows: env.glows.length, total: T6 - T0 };
     // chips
     for (const pr of env.people) { if (ui.hover === pr.id || ui.selected === pr.id || (pr.id === sim.player.id && !ui.title)) { const n = sim.byId[pr.id]; if (n) drawChip(ctx, v, n.name, pr.top[0], pr.top[1] - 24 * v.zoom, n.isPlayer ? 'You' : n.role || ''); else if (pr.pet) { const pt = sim.pets[pr.id - 100000]; drawChip(ctx, v, pt.name, pr.top[0], pr.top[1] - 6 * v.zoom, pt.kind + (pt.owner != null ? ' of ' + (sim.byId[pt.owner].isPlayer ? 'you' : sim.byId[pt.owner].name.split(' ')[0]) : '')); } } }
+    if (ui.hoverCue) drawChip(ctx, v, ui.hoverCue.name, ui.hoverCue.sx, ui.hoverCue.sy - 30 * v.zoom, ui.hoverCue.text.slice(0, 38));
     if (ui.hoverBld != null) { const b = rw.bldgs[ui.hoverBld]; const [sx, sy] = v.p(b.x + b.w / 2, b.y + b.h / 2, totalHeight(b) + 20); drawChip(ctx, v, b.name || b.title, sx, sy - 6 * v.zoom, ui.xrayMode ? 'Click to look inside' : 'Click to enter'); }
     if (this.fade) { const a = 1 - (performance.now() - this.fade.t) / 260; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(this.fade.img, 0, 0); ctx.restore(); } else this.fade = null; }
     if (this.fight && this.fight.active) this.fight.banner(ctx, this.cw, this.ch, v, mp);
@@ -7863,6 +7905,11 @@ class Renderer {
       const Hh = totalHeight(b);
       const pp = (x, y, z) => v.p(x, y, z);
       if (hit([pp(b.x, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)]) || hit([pp(b.x + b.w, b.y, 0), pp(b.x + b.w, b.y + b.h, 0), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x + b.w, b.y, Hh)]) || hit([pp(b.x, b.y, Hh), pp(b.x + b.w, b.y, Hh), pp(b.x + b.w, b.y + b.h, Hh), pp(b.x, b.y + b.h, Hh)])) return { type: 'bld', id: b.id };
+    }
+    const cw = sim.world;
+    for (const q of cw.landmarks || []) {
+      const [qx, qy] = rotPt(this.rot, q.x, q.y, cw.W, cw.H), [sx, sy] = v.p(qx, qy);
+      if (Math.hypot(px - sx, py - sy) < 26 * v.zoom) { const I = CUE_INFO[q.kind] || { name: q.kind, text: '' }; return { type: 'cue', kind: q.kind, name: I.name, text: I.text, sx, sy }; }
     }
     const [rx, ry] = v.inv(px, py), w0 = sim.world, [x, y] = rotPt((4 - this.rot) % 4, rx, ry, this.rw.W, this.rw.H);
     return { type: 'ground', x, y };
@@ -8331,6 +8378,8 @@ class UI {
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
     const zone = b ? b.zone : this.nearZone(p);
     this.$('where').innerHTML = `<b>${esc(this.sim.townName || "Maplewood")}</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
+    const sky = skyOf(sim), ho = holidayOnDay(dayOf(t)), fo = festivalOf(sim);
+    this.$('now').textContent = `${sky.name} - ${ho ? ho.name : fo.on ? fo.name : 'an ordinary day'} - $${Math.round(p.money)}${p.scooting ? ' - scooter' : p.driving ? ' - driving' : ''}`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     this.renderXray();
     const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st, p.in != null ? insideWith(sim).map(n => n.id).join(',') : ''].join('|');
@@ -8509,7 +8558,7 @@ class UI {
       h += '<h3>Actions</h3>';
       if (b) {
         const folk = insideWith(sim), Q = queueOf(sim), S = SERVICES[b.kind];
-        if (S) h += `<div class="sec">At the counter</div><div class="btns"><button class="btn dim" data-staff="serve">${esc(S.name.charAt(0).toUpperCase() + S.name.slice(1))}${S.cost ? ' $' + S.cost : ''}</button></div><p class="hint">${esc(S.blurb)}. ${S.need ? `+${S.amount} ${esc(S.need)} (capped at 100); you are at ${Math.round(p.needs[S.need])}` : `+${S.amount} ${esc(S.skill)} skill`}. ${Q.length ? `${Q.length} in the queue; the first is served next.` : 'No queue right now.'} The Here verbs are the slower, cheaper counterpart.</p>`;
+        if (S) h += `<div class="sec">At the counter</div><div class="btns"><button class="btn dim" data-staff="serve">${esc(S.name.charAt(0).toUpperCase() + S.name.slice(1))}${S.cost ? ' $' + S.cost : ''}</button>${Q.length ? '<button class="btn dim" data-staff="yield">Yield your place (10 min)</button>' : ''}</div><p class="hint">${esc(S.blurb)}. ${S.need ? `+${S.amount} ${esc(S.need)} (capped at 100); you are at ${Math.round(p.needs[S.need])}` : `+${S.amount} ${esc(S.skill)} skill`}. ${Q.length ? `${Q.length} in the queue; the first is served next.` : 'No queue right now.'} The Here verbs are the slower, cheaper counterpart.</p>`;
         if (folk.length) h += '<div class="sec">Who is inside</div>' + folk.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(roleLabel(sim, n.role) || '')} · ${n.job && n.job.bid === b.id ? 'on shift' : n.staffWhy === 'covering' ? 'covering the counter' : 'in the room'}</small></span></button>`).join('') + `<div class="btns">${folk.map(n => `<button class="btn dim" data-staff="greet:${n.id}" aria-label="Say hello to ${esc(n.name)}">Say hello to ${esc(first(n.name))}</button>`).join('')}<button class="btn dim" data-staff="look">Look around</button></div>`;
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
@@ -9166,8 +9215,9 @@ class Game {
       if (inFight()) return;
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 6) { drag.moved = true; if (!this.sim.player.in) r.pan(dx * r.dpr, dy * r.dpr); drag.x = e.clientX; drag.y = e.clientY; } return; }
       const [x, y] = pos(e), h = r.pick(x, y);
+      ui.state.hoverCue = h.type === 'cue' ? h : null;
       ui.state.hover = h.type === 'npc' ? h.id : h.type === 'pet' ? 100000 + h.id : null; ui.state.hoverBld = h.type === 'bld' && (this.playing || (this.studio.open && this.studio.tool === 'select')) ? h.id : (this.studio.open && this.studio.sel != null ? this.studio.sel : null); ui.state.hoverExit = h.type === 'exit';
-      cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' ? 'pointer' : 'crosshair';
+      cv.style.cursor = h.type === 'npc' || h.type === 'bld' || h.type === 'exit' || h.type === 'cue' ? 'pointer' : 'crosshair';
     });
     cv.addEventListener('pointerup', e => {
       if (inFight()) { drag = null; return; }
@@ -9181,6 +9231,7 @@ class Game {
       else if (h.type === 'bld' && ui.state.xrayMode) { ui.state.xray = ui.state.xray === h.id ? null : h.id; ui.update(true); }
       else if (h.type === 'bld') { r.follow = true; this.exec({ k: 'enter', bid: h.id }); ui.state.selected = null; }
       else if (h.type === 'ground') { r.follow = true; this.exec({ k: 'walk', x: h.x, y: h.y }); ui.state.selected = null; }
+      else if (h.type === 'cue') ui.toast(`${h.name}: ${h.text}`, 6000);
       else if (h.type === 'exit') this.exec({ k: 'exit' });
       else if (h.type === 'floor') this.exec({ k: 'walkIn', x: h.x, y: h.y });
     });

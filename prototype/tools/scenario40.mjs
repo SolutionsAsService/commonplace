@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createSim, tick, snapshotHash } from '../src/sim.js';
 import { staffAction, staffTick, insideWith, queueOf, SERVICES } from '../src/staff.js';
-import { DAY, dayOf } from '../src/state.js';
+import { DAY, dayOf, rel } from '../src/state.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const midday = s => { s.t = 2 * DAY + 11 * 60; };
 const mk = (seed = 1842, size = 'small') => { const s = createSim(seed, { size }); midday(s); const p = s.player; p.money = 900; return { s, p }; };
@@ -48,6 +48,22 @@ const mk = (seed = 1842, size = 'small') => { const s = createSim(seed, { size }
     ok(r3.ok ? queueOf(s2).length === q0 - 1 : /queue/i.test(r3.text), 'a served customer leaves the queue, or the queue makes you wait your turn');
   } else ok(true, 'no staffed counter in this sample');
   ok(readFileSync(new URL('../src/staff.js', import.meta.url), 'utf8').includes('delete v.staffWhy'), 'a served customer is not re-added immediately');
+  const s3 = createSim(1842, { size: 'small' }); s3.t = 2 * 1440 + 660; staffTick(s3);
+  const b3 = s3.world.bldgs.find(x => SERVICES[x.kind] && s3.npcs.some(n => n.in === x.id));
+  if (b3) {
+    s3.player.in = b3.id;
+    ok(!staffAction(s3, 'yield').ok && /no queue/.test(staffAction(s3, 'yield').text), 'yielding with no queue refuses');
+    const person = s3.npcs.find(n => n.in === b3.id && n.id !== s3.player.id);
+    s3.queues = { [b3.id]: [person.id] }; person.staffWhy = 'waiting'; person.until = s3.t + 90;
+    const t0 = s3.t, q0 = queueOf(s3).length, a0 = rel(person, s3.player).aff;
+    const y = staffAction(s3, 'yield');
+    ok(y.ok && s3.t - t0 === 10 && queueOf(s3).length === q0 - 1, 'yielding costs ten minutes and shortens the queue');
+    ok(person.in == null && !person.staffWhy, 'the served customer leaves with their agenda cleared');
+    ok(rel(person, s3.player).aff >= a0, 'yielding does not sour the relationship');
+    const waiter = s3.npcs.find(n => n.in == null && !n.isPlayer && n.age >= 18 && n.st === 'idle');
+    if (waiter) { waiter.in = b3.id; waiter.staffWhy = 'waiting'; waiter.until = s3.t + 1; s3.t += 10; staffTick(s3); ok(waiter.in == null || waiter.staffWhy === 'covering', 'a waiting visitor leaves or takes over the counter when their agenda runs out'); }
+  } else ok(true, 'no staffed counter in this sample');
+  ok(readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8').includes('data-staff="yield"'), 'the Here panel offers the yield option');
   ok(readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8').includes('data-staff="serve"'), 'the Here panel offers the service button');
 }
 

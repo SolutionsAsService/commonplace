@@ -349,10 +349,18 @@ function drawMillRoof(ctx, view, sim, env, b, Hh) {
   box(ctx, view, tx - 0.1, ty - 0.1, 0.8, 0.8, 18, Hh + 30, { top: '#d0b2a8', l: '#a1503a', r: '#6e3a30' }, { lw: 0.9 });
 }
 function drawLighthouse(ctx, view, sim, env, b) {
-  const x = b.x + 0.5, y = b.y + 0.5, ink = view.ink, dk = env.dark;
+  const x = b.x + 0.5, y = b.y + 0.5, ink = view.ink, dk = env.dark, water = sim.world.water;
+  if (water === 'meadow') { // a squat brick beacon, not a coastal tower on dry land
+    const [gx, gy] = view.p(x, y, 0), z = view.zoom;
+    poly(ctx, [[gx - 13 * z, gy], [gx - 10 * z, gy - 54 * z], [gx + 10 * z, gy - 54 * z], [gx + 13 * z, gy]], '#c1442a', view, { lw: 1 });
+    ctx.fillStyle = '#f6c91c'; ctx.fillRect(gx - 7 * z, gy - 72 * z, 14 * z, 18 * z); ctx.strokeStyle = C.ink; ctx.lineWidth = ink; ctx.strokeRect(gx - 7 * z, gy - 72 * z, 14 * z, 18 * z);
+    ctx.beginPath(); ctx.moveTo(gx, gy - 72 * z); ctx.lineTo(gx, gy - 96 * z); ctx.stroke(); poly(ctx, [[gx, gy - 96 * z], [gx + 16 * z, gy - 91 * z], [gx, gy - 86 * z]], '#3a78c8', view, { lw: 0.7 });
+    if (dk > 0.25) env.beacons.push({ p: [gx, gy - 63 * z], r: 55 * z }); return;
+  }
+  const stripes = water === 'canal' ? ['#b8c4d8', '#3a78c8'] : water === 'lake' ? ['#e8e0c8', '#3fa59a'] : water === 'delta' || water === 'fork' ? ['#f2e0c0', '#bb4d24'] : [C.paper, '#c1442a'];
   const segs = 5, H0 = 120;
   for (let i = 0; i < segs; i++) {
-    const z0 = i * H0 / segs, z1 = (i + 1) * H0 / segs, r0 = 0.62 - i * 0.07, r1 = 0.62 - (i + 1) * 0.07, col = i % 2 ? C.paper : '#c1442a';
+    const z0 = i * H0 / segs, z1 = (i + 1) * H0 / segs, r0 = 0.62 - i * 0.07, r1 = 0.62 - (i + 1) * 0.07, col = stripes[i % 2];
     const a = view.p(x, y, z0), b0 = view.p(x, y, z1), w0 = r0 * 32 * view.zoom * 1.3, w1 = r1 * 32 * view.zoom * 1.3;
     ctx.beginPath(); ctx.moveTo(a[0] - w0, a[1]); ctx.lineTo(a[0] + w0, a[1]); ctx.lineTo(b0[0] + w1, b0[1]); ctx.lineTo(b0[0] - w1, b0[1]); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
     ctx.save(); ctx.clip(); ctx.fillStyle = shade(col, -0.35); ctx.fillRect(a[0], a[1] - 200, 100, 400); ctx.fillStyle = halftone(ctx, 0.4); ctx.fillRect(a[0], a[1] - 200, 100, 400); ctx.restore();

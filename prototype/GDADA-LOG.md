@@ -81,6 +81,9 @@ Frontier at stop (slice 4: **F8** rotating camera, isometric 4-facing people and
 | D68 | **Slice 46: water-conscious town.** `WATER_NAMES`/`WATER_LIGHT`/`WATER_CUES`, a landmark past the last band, placed ink cues and water-keyed history/property text. `tools/scenario38.mjs`, 57 checks. See §10. |
 | D69 | **Slice 47: interface feel and focus.** Eased interior walks with a settle frame and vertical facing; `UI.refocus` keeps keyboard focus across panel rebuilds. `tools/scenario39.mjs`, 9 checks, plus two `ui-audit` checks. See §10. |
 | D70 | **Slice 48: at the counter.** `SERVICES`, `staffAction(serve)`, a short drawn customer queue and a Here-panel service button. `tools/scenario40.mjs`, 14 checks. See §10. |
+| D71 | **Slice 49: readable landmarks.** `CUE_INFO` with eight named/described cues, pickable with hover chips and a click-to-read toast; water-specific landmark silhouettes. `tools/scenario41.mjs`, 28 checks. See §11. |
+| D72 | **Slice 50: Region culling and a Now strip.** `viewcull.js` visibility predicate gated on Region, plus a live sky/holiday/festival/cash line. `tools/scenario42.mjs`, 13 checks. See §11. |
+| D73 | **Slice 51: options at the counter.** Yield-your-place (10 minutes, affection, shorter queue) and waiting-visitor agendas. `tools/scenario40.mjs`, 23 checks. See §11. |
 ## 3. Panel Reports
 **R1 (one independent critic, comics/graphic-novel doctrine: Moebius, Mignola, Eisner).** Score 5/10 against the concept art. Mismatches: M1 no spotted blacks or line hierarchy; M2 dead plum roofs; M3 colour collapsed to brown; M4 night windows all equal, no hero storefront; M5 empty interiors. Rules broken: T1, T2 partly; T4/T5 sign size and lighthouse; T6 weak; T3, T7, T8, T9 hold. Kept: the cutaway, the plates. Full text: [panel/R1-art-critic.md](panel/R1-art-critic.md).
 Resolutions
@@ -518,3 +521,50 @@ Anchor Ledger: `Environmental storytelling (Jenkins)` kept and extended (water n
 Compliance: VISION.md read first ✔; game run before judged (headless; browser absent) ✔; R0 premortem ✔; mode, run type, player and criterion ✔; exact-label seed, dotted counterpoint, living Frontier ✔; no move quota as a stopping rule ✔; Decision Records before M11-M13 ✔; one Panel Report per round, one critic per reference ✔; measurements with claim-audit counts ✔; Anchor Ledger ✔. S1 met (remaining items DEFERRED with owners), S2 met with R11's PASSes after adaptations (overruled findings logged with trades), S3 **unmet** (adaptations followed the seated round), S4 ambition push met by making history and the landmark read the water layout, S5 dotted edge applied, S6 build and all tests green, S7 Must-haves 16-27 built and checked; browser-measured parts of 18 remain assumptions. Run **complete with S3 unmet** and the open items below.
 Carry-forward ledger: (1) a new layout needs a consumer in the world, the history and the UI or it is a palette swap; (2) focus restoration must key on the whole command, not one attribute; (3) a queue without a consequence is decoration; (4) seed-lucky chase/war/school tests widen their sample instead of weakening the system; (5) the `vm.Script` gate and `ui-audit` catch what Node tests cannot see.
 Open items (owners): browser contrast/frame-time/latency, a hand playtest, a distance-driven gait phase and a DOM-level focus test (anyone with Playwright); per-pattern landmark silhouettes, hover chips and pickable cues (art slice); a "yield your place" timed service option and retiring the duplicate eat buttons (design slice); Region LOD/streaming (performance slice); customer queues with their own agendas (next slice); gdada newer-copy install (owner permission).
+
+## 11. Gap-closing run continued (Extend, 7 Dec 2026): slices 49-51
+
+Mode: **Player-first**; run type: **Extend**; round cap 3 WHOLE rounds, none seated this cluster (see §11.3). Tools: Node 24 (targeted tests, bundler syntax gate, site link checker), git/gh, installed gdada skill. Playwright/Chromium unavailable. **External limit:** the C: drive filled to 0 bytes mid-run and truncated a scratch-clone file; the harness's destruction guard blocked cleanup, so work moved to a fresh clone on E: (2.2 GB free). No long full-suite rerun was started, per the harness's low-memory instruction. VISION.md was read first; this run resumes from §10.4's open frontier.
+
+### 11.1 Traversal Plan and Frontier
+Seed (exact labels): `Environmental storytelling (Jenkins)` -> `Affordances, signifiers, feedback (Norman)` -> `Interesting decisions (Sid Meier)` -> `Frame budget: 16.7 ms and no hitch in the worst scene`; dotted counterpoint `Premortem (Gary Klein)` dotted to `Game Feel (Swink)`.
+Premortem R0: (P1) a cue with no name is a coloured blob; (P2) the biggest town draws every prop every frame; (P3) a five-minute player cannot see sky, holiday and cash at once; (P4) a queue with one outcome is a vending machine with a wait; (P5) low disk/memory must not corrupt delivery. Each became a Frontier item; P5 was handled by moving to E:.
+
+| Candidate | Reached via | From anchor | Status |
+|---|---|---|---|
+| F49.1 Landmark silhouettes, cue names, pick/hover chips (P1) | `Environmental storytelling` -> `Affordances` | Jenkins | TAKEN (M14) |
+| F50.1 Region culling + Now strip (P2, P3) | `Frame budget` (dotted) | Norman | TAKEN (M15) |
+| F51.1 Yield option + waiting agenda (P4) | `Interesting decisions` -> `Believable agents` | Meier | TAKEN (M16) |
+| F52.1 Browser contrast/frame profile, hand playtest | dotted from `Premortem` | Frame budget | DEFERRED (no Playwright; owner permission for cleanup) |
+
+### 11.2 Decision Records
+## Move M14: landmarks you can read  (KEEP-THE-RULE)
+- Anchor(s): environmental storytelling -> affordances; depends on D68 (cues), D67 (chips), §10.4's overruled Andon.
+- Hypothesis: hovering or clicking the small props tells the player where they are, and the landmark looks like its own kind of water.
+- Options: (A) new building types per pattern; (B) `CUE_INFO` + `Renderer.pick` returning a cue, with `drawLighthouse` branches on `world.water`. **A scrapped**: a second building pipeline for a decorative marker. B wins on invariants (no new tiles, doors or housing) and testability.
+- Measurement: 1 lighthouse silhouette, 0 pickable cues -> 3 silhouette families, 8 named cues, 28 checks (`scenario41.mjs`), 6 patterns still validating at 4 rotations.
+- Result: KEEP.
+
+## Move M15: Region detail and a Now strip  (KEEP-THE-RULE)
+- Anchor(s): frame budget -> affordances; dotted premortem -> game feel. Depends on D66 (Region), D67 (UI audit).
+- Hypothesis: the largest town culls what cannot be seen, and a five-minute player reads the day at a glance.
+- Options: (A) unconditional culling for every size; (B) a pure `visibleAt` predicate gated on Region, plus a live `#now` strip hidden on title/phone. **A scrapped**: culling smaller towns changes their frozen draw behaviour. B wins on invariants and honest scope.
+- Measurement: no cull, no day glance -> 13 checks (`scenario42.mjs`), 140 px margin, Region validates, `ui-audit` still 25/25. Frame-time improvement is an *assumption* without a browser profile.
+- Result: KEEP.
+
+## Move M16: options at the counter  (KEEP-THE-RULE)
+- Anchor(s): interesting decisions -> believable agents. Depends on D70 (service), §10.4's overruled timed option.
+- Hypothesis: a queue becomes a choice (order now or yield ten minutes) and its people eventually do something.
+- Options: (A) a random wait timer; (B) `staffAction('yield')` advancing sim.t by 10 with affection and a shorter queue, plus `until`-based waiting agendas. A scrapped (no deterministic wait). B wins on replayability and testability.
+- Measurement: one outcome per counter -> 23 checks (`scenario40.mjs`), 10-minute time cost, queue shrink, agenda expiry, replay hash.
+- Result: KEEP.
+
+### 11.3 Panel Reports
+**Single-voice panel, explicitly not a seated panel.** The C: drive reached 0 bytes and the harness had already killed a background suite for low memory, so no critic subagents were spawned; one voice read the code, headless runs and measurements in turn. Verdicts: Jenkins PASS on cue names/silhouettes with an open item on cue pickability under rotation (the cue `pick` uses `rotPt` on the unrotated world, as the renderer does); Norman PASS on the Now strip as a live region with an open item on computed contrast; Meier PASS on the yield option as a real timed decision; Swink *assumption* on frame-time improvement (no browser profile). No new Andon was raised, so the run shipped the strongest variant rather than stalling for a panel. **S2 and S3 are therefore unmet for this cluster** and the run is marked **single-voice**.
+
+### 11.4 Measurements, Anchor Ledger, Compliance Check and Open frontier
+Commands: `node tools/build.mjs`, `node tools/build-site.mjs`, `node tools/test-all.mjs <names>` (targeted only), `node tools/scenario41.mjs`, `scenario42.mjs`, `scenario40.mjs`, `node tools/ui-audit.mjs`, `node tools/rotate.mjs`. Measured: 28 + 13 + 23 checks in the new/updated tools, 25 UI audit checks, 82 site links with 0 problems, 72 rotated worlds, bundle parses, Region validates. Computed: 8 cue kinds, 3 landmark palettes, 140 px cull margin, 10-minute yield, 3-customer queue cap. Assumption: feel, first interaction, frame time, WCAG contrast, fun, cache A/B, hand playtest.
+Anchor Ledger: `Environmental storytelling` kept (cue names, landmark art); `Affordances` adapted (hover chips, Now strip); `Interesting decisions` adapted (yield); `Frame budget` labelled assumption (culling measured statically, frame time not profiled); `Deterministic simulation` kept (pure `visibleAt`, deterministic yield, replay hashes). Dotted `Premortem` -> `Game Feel` applied through the R0 disk-space item. Graph amendment: **"a decorative prop is content only once it can be named"**, incoming to `Affordances`.
+Compliance: VISION.md read first ✔; game run before judged (headless; browser absent) ✔; R0 premortem ✔; mode, run type, player and criterion ✔; exact-label seed, dotted counterpoint, living Frontier ✔; Decision Records before M14-M16 ✔; Panel Report written but **single-voice** ✔/✘; measurements with claim-audit counts ✔; Anchor Ledger ✔. S1 met, S2 **unmet** (single-voice), S3 **unmet**, S4 ambition push met by making the eight cues interactive, S5 dotted edge applied, S6 targeted tests green, S7 Must-haves 16-27 built and checked; browser-measured parts remain assumptions. Run **complete with S2/S3 unmet** and the open items below.
+Carry-forward ledger: (1) a full C: drive truncates files mid-write, so keep scratch clones and logs off the system drive; (2) watch free space before large writes; (3) culling must be gated on the size that needs it; (4) a timed option must advance sim.t deterministically; (5) a static audit is the fallback when a browser is unavailable.
+Open items (owners): browser contrast/frame-time/latency, a hand playtest, a distance-driven gait phase and DOM-level focus test (anyone with Playwright); cue pickability under rotation in a browser; customer agendas with their own destinations; per-pattern landmark silhouettes beyond the three families; the gdada newer-copy install (owner permission); freeing the C: drive and cleaning the abandoned scratch clone at `C:\Users\noahb\gdada-install-2026-12-07` (owner permission, guard refused).

@@ -166,6 +166,18 @@ No separate arena: all fights play in the street, with a turnable camera and fad
 
 Room fights with furniture as cover, a door to run through and a zoomed, following camera; see D45. Next candidates: fights that spill through doors, driving in a fight, NPC traffic, barns and farm work for the country map, prison as a place, bus riders and tiered simulation for City, an independent critic round.
 
+## Slice 51: options at the counter (built)
+
+A **Yield your place (10 min)** option costs ten minutes, earns a little affection and shortens the queue; waiting visitors have an agenda and leave (or take over the counter) when their wait runs out. `tools/scenario40.mjs` grew to 23 checks. See D73 and `prototype/GDADA-LOG.md` §11.
+
+## Slice 50: Region detail and a Now strip (built)
+
+`src/viewcull.js` gives a pure 140 px-margin visibility predicate; the Region size culls trees, lamps, benches and grave plots off-screen while smaller towns keep their frozen draw behaviour. A one-line **Now** strip (sky, holiday or festival, cash and whether you are riding) sits under the town label as a live region, hidden on the title screen and at phone width. `tools/scenario42.mjs`, 13 checks. See D72 and `prototype/GDADA-LOG.md` §11.
+
+## Slice 49: landmarks you can read (built)
+
+`drawLighthouse` now draws a squat brick **Prairie Beacon** on dry land and a blue-banded **Canal Watch**, with lake/delta/fork stripe palettes. `CUE_INFO` names and describes all eight placed cues; cues are pickable, show a hover chip and a pointer cursor, and clicking one reads its sentence as a toast. `tools/scenario41.mjs`, 28 checks. See D71 and `prototype/GDADA-LOG.md` §11.
+
 ## Slice 48: at the counter (built)
 
 `SERVICES` in `src/staff.js` gives eight kinds of place a real counter verb (`data-staff="serve"`), with prices, needs or skills, a till entry, a visit counted and a named clerk; refusals name the bank, another shop, opening hours or the Here panel. `queueOf` keeps a short deterministic customer queue, drawn as numbered chips in `draw_interior.js` and shown in the Here panel, and serving moves the queue forward. `tools/scenario40.mjs`, 17 checks. See D70 and `prototype/GDADA-LOG.md` §10.

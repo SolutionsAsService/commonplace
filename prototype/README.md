@@ -1,6 +1,6 @@
 # Commonplace: the prototype
 
-> This folder holds the game. Its first slice was Maplewood, a town of 50 people; it has since grown through 48 slices. **The complete list of what is built is [`../FEATURES.md`](../FEATURES.md)**, the design record is [`GDADA-LOG.md`](GDADA-LOG.md) and what is next is [`ROADMAP.md`](ROADMAP.md). Licensed under the [PolyForm Shield License 1.0.0](../LICENSE). The notes below describe the original slice and are still accurate for it.
+> This folder holds the game. Its first slice was Maplewood, a town of 50 people; it has since grown through 51 slices. **The complete list of what is built is [`../FEATURES.md`](../FEATURES.md)**, the design record is [`GDADA-LOG.md`](GDADA-LOG.md) and what is next is [`ROADMAP.md`](ROADMAP.md). Licensed under the [PolyForm Shield License 1.0.0](../LICENSE). The notes below describe the original slice and are still accurate for it.
 
 A generated town (Hamlet 32, Small town 58 to 70, Large town 116 people), one afternoon that turns into a story. Open **`dist/commonplace.html`** in any modern browser (double-click, no server). Or `python3 -m http.server` here and open `index.html`.
 

@@ -9,6 +9,17 @@ export const waterPattern = seed => WATER_PATTERNS[((seed >>> 0) ^ 0x5eed) % WAT
 export const WATER_NAMES = { river: 'the river', lake: 'the lake', canal: 'the canal', delta: 'the two channels', fork: 'the fork', meadow: 'the meadow' };
 export const WATER_LIGHT = { river: null, lake: 'Lake Light', canal: 'Canal Watch', delta: 'Delta Light', fork: 'Fork Beacon', meadow: 'Prairie Beacon' };
 export const WATER_CUES = { river: ['towpath', 'quay'], lake: ['landing', 'quay'], canal: ['towpath', 'lock'], delta: ['ford', 'quay'], fork: ['ford', 'parting'], meadow: ['green', 'beacon'] };
+export const CUE_INFO = {
+  towpath: { name: 'Towpath', text: 'A worn path where horses once pulled the barges.' },
+  quay: { name: 'The Quay', text: 'Boats tie up here; the planks are dark with water.' },
+  landing: { name: 'Lake Landing', text: 'A short pier for the boats that cross the lake.' },
+  lock: { name: 'Canal Lock', text: 'The gates lift a barge a metre at a time.' },
+  ford: { name: 'The Old Ford', text: 'Stepping stones where the road once crossed.' },
+  parting: { name: 'The Parting', text: 'Here the two channels split around the mill island.' },
+  green: { name: 'Market Green', text: 'No river here: a well, a green and a crossroads.' },
+  beacon: { name: 'Prairie Beacon', text: 'A lit marker for travellers on the dry road.' },
+};
+
 
 const safePattern = (p, size) => size === 'hamlet' && (p === 'delta' || p === 'fork' || p === 'lake') ? 'river' : p;   // a small town has no room for two channels or a lake bulge
 export const WALKABLE = new Set([T.GRASS, T.ROAD, T.WALK, T.PLAZA, T.BRIDGE, T.PARK, T.SAND]);

@@ -1,7 +1,7 @@
 import { roleLabel, flavorOf, isRural } from './flavor.js';
 import { skyOf, fairOf } from './weather.js';
 import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
-import { termBreak, saleOnDay } from './calendar.js';
+import { termBreak, saleOnDay, holidayOnDay } from './calendar.js';
 import { funeralToday, anniversaryOf, PARADE_DAYS, PARADE_FLOATS } from './milestones.js';
 import { festivalOf, festivalAction, festivalOdds, FEST_ENTRY, FEST_FEAST, FEST_DAYS } from './festivals.js';
 import { insideWith, queueOf, SERVICES } from './staff.js';
@@ -174,6 +174,8 @@ export class UI {
     const b = p.in != null ? sim.world.bldgs[p.in] : null;
     const zone = b ? b.zone : this.nearZone(p);
     this.$('where').innerHTML = `<b>${esc(this.sim.townName || "Maplewood")}</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
+    const sky = skyOf(sim), ho = holidayOnDay(dayOf(t)), fo = festivalOf(sim);
+    this.$('now').textContent = `${sky.name} - ${ho ? ho.name : fo.on ? fo.name : 'an ordinary day'} - $${Math.round(p.money)}${p.scooting ? ' - scooter' : p.driving ? ' - driving' : ''}`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     this.renderXray();
     const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st, p.in != null ? insideWith(sim).map(n => n.id).join(',') : ''].join('|');
@@ -352,7 +354,7 @@ export class UI {
       h += '<h3>Actions</h3>';
       if (b) {
         const folk = insideWith(sim), Q = queueOf(sim), S = SERVICES[b.kind];
-        if (S) h += `<div class="sec">At the counter</div><div class="btns"><button class="btn dim" data-staff="serve">${esc(S.name.charAt(0).toUpperCase() + S.name.slice(1))}${S.cost ? ' $' + S.cost : ''}</button></div><p class="hint">${esc(S.blurb)}. ${S.need ? `+${S.amount} ${esc(S.need)} (capped at 100); you are at ${Math.round(p.needs[S.need])}` : `+${S.amount} ${esc(S.skill)} skill`}. ${Q.length ? `${Q.length} in the queue; the first is served next.` : 'No queue right now.'} The Here verbs are the slower, cheaper counterpart.</p>`;
+        if (S) h += `<div class="sec">At the counter</div><div class="btns"><button class="btn dim" data-staff="serve">${esc(S.name.charAt(0).toUpperCase() + S.name.slice(1))}${S.cost ? ' $' + S.cost : ''}</button>${Q.length ? '<button class="btn dim" data-staff="yield">Yield your place (10 min)</button>' : ''}</div><p class="hint">${esc(S.blurb)}. ${S.need ? `+${S.amount} ${esc(S.need)} (capped at 100); you are at ${Math.round(p.needs[S.need])}` : `+${S.amount} ${esc(S.skill)} skill`}. ${Q.length ? `${Q.length} in the queue; the first is served next.` : 'No queue right now.'} The Here verbs are the slower, cheaper counterpart.</p>`;
         if (folk.length) h += '<div class="sec">Who is inside</div>' + folk.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(roleLabel(sim, n.role) || '')} · ${n.job && n.job.bid === b.id ? 'on shift' : n.staffWhy === 'covering' ? 'covering the counter' : 'in the room'}</small></span></button>`).join('') + `<div class="btns">${folk.map(n => `<button class="btn dim" data-staff="greet:${n.id}" aria-label="Say hello to ${esc(n.name)}">Say hello to ${esc(first(n.name))}</button>`).join('')}<button class="btn dim" data-staff="look">Look around</button></div>`;
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }

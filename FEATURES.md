@@ -1,6 +1,6 @@
 # Everything in Commonplace
 
-The complete list of what is built, as of slice 48. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
+The complete list of what is built, as of slice 51. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
 
 > Commonplace is a living world simulator. Nothing is scripted: people have needs, memories and personalities, and everything below can touch everything else.
 
@@ -135,6 +135,8 @@ The complete list of what is built, as of slice 48. Later features name the slic
 - **A readable interface.** No text under 12 px, no button under 44 px, a visible focus ring, reduced-motion support, large-text mode (remembered) and `?` keyboard help; a browser-free `tools/ui-audit.mjs` watches all of it, including the canvas resolution floor, smoothing and sprite zoom. *(S45)*
 - **Towns that know their water.** Each of the six layouts names its water, its landmark and its founding story, and places two drawn cues (a towpath, quay, lock, ford, green or beacon); a meadow never mentions a river or a flood. *(S46)*
 - **At the counter.** Eight kinds of place offer a real service verb with a named clerk, a short numbered customer queue, and eased interior walking with keyboard focus kept across panel rebuilds. *(S47, S48)*
+- **Landmarks you can read.** Eight named, described cues to hover and click; a dry-land beacon, canal watch and water-specific lighthouse palettes. *(S49)*
+- **A Now strip** for sky, holiday or festival, cash and transport; Region-size prop culling keeps the biggest towns drawable. At the counter you can also yield your place for ten minutes, and waiting customers have their own agendas. *(S50, S51)*
 - **The county map** with a route preview, quotes that include the weather, and travel buttons. *(S25, S29)*
 
 ## Engineering
