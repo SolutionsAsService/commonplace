@@ -5,13 +5,21 @@ import { fileCase } from './court.js';
 import { startChase } from './crime.js';
 import { engineStart, engineStop, sfx } from './sound.js';
 
+export const SCOOTER_PRICE = 220, SCOOTER_MIN_AGE = 14;
 export const CAR_PRICE = 1400, CAR_COLORS = ['#d9402a', '#3a78c8', '#f6c91c', '#3fa59a', '#8a5a2a', '#e8e4dc', '#1c1418', '#7a4ad0'];
 const vReply = (ok, text) => ({ ok, text });
 
 export function carAction(sim, what) {
   const p = sim.player, rng = sim.rng;
-  if (p.age < 16) return vReply(false, 'You are too young to drive.');
-  if (p.arrested) return vReply(false, 'Not from a cell.');
+  if (p.arrested) return vReply(false, 'Not from a cell. Wait out your sentence.');
+  if (what === 'buyscooter' || what === 'sellscooter' || what === 'scoot') {
+    if (p.age < SCOOTER_MIN_AGE) return vReply(false, `You need to be ${SCOOTER_MIN_AGE} to ride a scooter. Until then, walk or ride the county bus.`);
+    if (what === 'buyscooter') { if (p.in != null) return vReply(false, 'Go outside first: a scooter is bought on the street and ridden outdoors.'); if (p.scooter) return vReply(false, 'You have a scooter already. Use Ride scooter to set off.'); if (p.money < SCOOTER_PRICE) return vReply(false, `A used scooter is $${SCOOTER_PRICE}. You have $${Math.round(p.money)}.`); p.money -= SCOOTER_PRICE; p.scooter = true; p.scooting = true; p.driving = false; engineStart(); return vReply(true, `A little two-stroke scooter for $${SCOOTER_PRICE}. Twice walking speed, outdoors.`); }
+    if (what === 'sellscooter') { if (!p.scooter) return vReply(false, 'You have no scooter.'); const v = Math.round(SCOOTER_PRICE * 0.6); p.money += v; p.scooter = false; p.scooting = false; engineStop(); return vReply(true, `Sold the scooter for $${v}.`); }
+    if (!p.scooter) return vReply(false, `You have no scooter. Buy one for $${SCOOTER_PRICE} in the Garage tab.`); if (p.in != null) return vReply(false, 'Go outside first. Scooters stay on the street.');
+    p.scooting = !p.scooting; if (p.scooting) { p.driving = false; engineStart(); return vReply(true, 'You kick it over and pull away from the kerb.'); } engineStop(); return vReply(true, 'You park the scooter.');
+  }
+  if (p.age < 16) return vReply(false, 'You are too young to drive. A scooter is cheaper and needs only 14 years.');
   if (what === 'buy') {
     if (p.car) return vReply(false, 'You already have a car.'); if (p.money < CAR_PRICE) return vReply(false, `A used car costs $${CAR_PRICE}.`);
     p.money -= CAR_PRICE; p.car = { color: CAR_COLORS[rng.int(0, CAR_COLORS.length - 1)], stolen: false, hot: 0 }; return vReply(true, 'You buy a used car with a good radio and a bad clutch.');
@@ -25,13 +33,15 @@ export function carAction(sim, what) {
   }
   if (what === 'drive') {
     if (!p.car) return vReply(false, 'You have no car.'); if (p.in != null) return vReply(false, 'Go outside first.');
-    p.driving = !p.driving; if (p.driving) { engineStart(); return vReply(true, 'You pull away from the kerb.'); } engineStop(); return vReply(true, 'You park.');
+    p.driving = !p.driving; if (p.driving) { p.scooting = false; engineStart(); return vReply(true, 'You pull away from the kerb.'); } engineStop(); return vReply(true, 'You park.');
   }
   return vReply(false, 'Unknown action.');
 }
 // a stolen car that is still hot can get you stopped
 export function vehicleTick(sim) {
-  const p = sim.player; if (!p.driving || !p.car) return;
+  const p = sim.player;
+  if (p.scooting && (p.in != null || p.arrested)) { p.scooting = false; engineStop(); }
+  if (!p.driving || !p.car) return;
   if (p.in != null || p.arrested) { p.driving = false; engineStop(); return; }
   if (p.car.stolen && p.car.hot > sim.t && sim.rng.chance(0.0035) && !sim.chase && !sim.encounter) {
     if (p.crime) startChase(sim, 'stop');

@@ -34,7 +34,7 @@ import { ROUTES, ESCORT_FEE, customsOdds, hijackOdds } from './smuggle.js';
 import { AMMO_PACK, AMMO_COST, LICENCE_FEE, licenceValid } from './guns.js';
 import { standing } from './hierarchy.js';
 import { inPrison, PRISON_CREWS } from './prison.js';
-import { CAR_PRICE } from './vehicle.js';
+import { CAR_PRICE, SCOOTER_PRICE, SCOOTER_MIN_AGE } from './vehicle.js';
 import { sfxForEvent, engineSpeed, engineStop, soundState } from './sound.js';
 import { courtBuilding, judgeOf, myHearing, whenText, CLAIMS, FILING_FEE, LAWYER_FEE } from './court.js';
 import { OWNABLE, HOURS, RENTS, ownedBy, housesOf, bizPrice, investCost, dailyProfit, staffOf, hoursOf, creditLimit, housePrice } from './business.js';
@@ -164,7 +164,7 @@ export class UI {
     if (atCem && this.cemWasAt === false) { const opened = this.$('panel').classList.contains('hidden'); if (opened) this.openTab('city'); this.toast(opened ? 'You reach the cemetery. Its stones are open in the City tab.' : 'You reach the cemetery. Its stones are in the City tab.', 5000); sfx('blip'); }
     this.cemWasAt = atCem;
     if (sim.encounter && !(this.g.worldFight && this.g.worldFight.active) && !this.g.ui.state.title) { if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g); this.g.worldFight.start(sim.encounter); }
-    if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else engineStop();
+    if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else if (p.scooting) engineSpeed(p.st === 'moving' ? 0.35 : 0.12); else engineStop();
     this.$('dt').textContent = `${fmtDate(t)} ${fmtTime(t)}`;
     const h = hourOf(t); this.$('sun').classList.toggle('moon', h < 6 || h >= 19.5);
     document.querySelectorAll('.speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === this.g.speed));
@@ -521,17 +521,26 @@ export class UI {
     return h;
   }
   garage() {
-    const sim = this.sim, p = sim.player, free = sim.laws.guns === 'free', gn = p.gun; let h = '<div class="sec">Arms</div>';
-    if (p.age < 18) return '';
+    const sim = this.sim, p = sim.player, free = sim.laws.guns === 'free', gn = p.gun; let h = '';
+    if (p.age < 18) { h += p.age >= SCOOTER_MIN_AGE ? this.scooterBlock() : `<div class="sec">Cheap transport</div><p class="hint">At ${SCOOTER_MIN_AGE}: a $${SCOOTER_PRICE} scooter, about twice walking speed, outdoors only. Until then, walk or take the county bus.</p>`; return h; }
+    h = '<div class="sec">Arms</div>';
     h += free ? '<p class="hint">Farm country: no licence, no questions. Anyone can buy a gun and carry it.</p>' : `<div class="kv"><span>Firearms licence</span><b>${licenceValid(sim, p) ? 'valid' : 'none'}</b></div><p class="hint">Apply at the police station or Town Hall ($${LICENCE_FEE}; a record or recent trouble means a refusal). Buy at the gun shop with a licence; anything else is the black market.</p>`;
     h += `<div class="kv"><span>You carry</span><b>${gn ? WEAPONS[gn.kind].name + ', ' + gn.ammo + ' rounds' + (gn.legal ? '' : ' (illegal)') : 'nothing'}</b></div>`;
     if (free) h += '<div class="btns">' + Object.entries(WEAPONS).filter(([, W]) => W.price).map(([w, W]) => `<button class="btn dim" data-gun="buylegal:${w}">${W.name} $${Math.round(W.price * 1.15)}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     else h += `<div class="btns"><button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     if (p.age >= 16) {
       const c = p.car; h += '<div class="sec">Garage</div>' + (c ? `<div class="kv"><span>Your car</span><b><span class="sw" style="display:inline-block;width:12px;height:12px;border:2px solid #2a1a21;background:${c.color};vertical-align:middle"></span> ${c.stolen ? 'stolen' : 'yours'}</b></div>` : '<p class="hint">No car. A used one is $' + CAR_PRICE + '; or take one that is not yours.</p>');
-      h += '<div class="btns">' + (c ? `<button class="btn" data-car="drive">${p.driving ? 'Park' : 'Drive'}</button><button class="btn dim" data-car="sell">Sell</button>` : `<button class="btn dim" data-car="buy">Buy $${CAR_PRICE}</button><button class="btn dim" data-car="steal">Steal one</button>`) + '</div><p class="hint">Driving is about three times walking speed, outdoors. Park to go inside. A stolen car is hot for three days.</p>';
+      h += '<div class="btns">' + (c ? `<button class="btn" data-car="drive">${p.driving ? 'Park' : 'Drive'}</button><button class="btn dim" data-car="sell">Sell</button>` : `<button class="btn dim" data-car="buy">Buy $${CAR_PRICE}</button><button class="btn dim" data-car="steal">Steal one</button>`) + '</div><p class="hint">Driving is about four times walking speed, outdoors. Park to go inside. A stolen car is hot for three days.</p>';
     }
+    h += this.scooterBlock();
     return h;
+  }
+  scooterBlock() {
+    const p = this.sim.player;
+    if (p.age < SCOOTER_MIN_AGE) return '';
+    const ride = p.scooter ? `<button class="btn" data-car="scoot" ${p.in != null ? 'disabled title="Go outside first; scooters stay on the street."' : ''}>${p.scooting ? 'Park scooter' : 'Ride scooter'}</button><button class="btn dim" data-car="sellscooter">Sell scooter $${Math.round(SCOOTER_PRICE * 0.6)}</button>` : `<button class="btn dim" data-car="buyscooter">Buy scooter $${SCOOTER_PRICE}</button>`;
+    return `<div class="sec">Cheap transport</div><div class="btns">${ride}</div><p class="hint">A scooter is $${SCOOTER_PRICE} from age ${SCOOTER_MIN_AGE}, about twice walking speed, outdoors only, and uses a little energy as you ride. People wait at the kerb for cars; you choose for yourself.</p>`;
+  }
   }
   property() {
     const sim = this.sim, p = sim.player, t = sim.t, d = new Date(Date.UTC(2026, 9, 13 + dayOf(t))), next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)), days = Math.round((next - d) / 864e5);

@@ -72,6 +72,7 @@ Frontier at stop (slice 4: **F8** rotating camera, isometric 4-facing people and
 | D60 | **Slice 38: the cemetery.** A drawn plot in the farthest park (`world.js` `gravePlots`/`cemetery`, `drawGrave`, rotation in `rotWorld`); `cemetery.js` gives a handful of founding stones from a separate RNG stream and a stone for every funeral on the day it is held, then wilts flowers after six days, lets kin leave flowers on the anniversary and the town lay wreaths on Memorial Day, and turns the oldest later stone when the plots run out. Four commands (`exec({k:'cem'})`): Visit, Leave flowers ($12), Tend the plot (energy, clears weeds), Cut the words ($45, family only, six epitaphs), shown in the City tab with a walk-to button and the eight newest stones. `cemDaily` is hooked into the midnight tick and `skipTime`. Test: `tools/scenario31.mjs`, 47 checks. See §6 for the Extend run's decisions, panel and measurements. |
 | D61 | **Slice 39: parade floats on Main Street.** `paradeAt` in `milestones.js` is ambient and pure: four floats on the main street between eleven and one on Memorial Day, the Fourth and Christmas Eve, with holiday-specific names, colours and silhouettes (`drawFloat`), mapped through camera rotation in `render.js`. Watching the parade names the floats. No RNG or sim state. `tools/scenario32.mjs`, 21 checks. See §7. |
 | D62 | **Slice 40: a festival for each county town.** `festivals.js`: once a year, a three-day regatta (water towns, July), harvest fair (farm/prairie towns, October) or rodeo week (hills and woods, August), dated by town id, year and calendar with no RNG; the first morning lifts mood and prints news, four verbs through `exec({k:'fest'})` in the City tab, daily hook in tick and `skipTime`. `tools/scenario33.mjs`, 39 checks. See §7. |
+| D63 | **Slice 41: street scale and cheap transport.** `traffic.js` becomes the single pure source of traffic, car/bus/scooter silhouettes and the kerb rule; walking slows to 0.38 tiles/min, a car becomes 2.74 person-heights long, townspeople yield to cars with a 30-tick cap, a $220 scooter joins the $1400 car, and the adaptive canvas floor rises to 0.7 with 1/12 sprite zoom. `tools/scenario34.mjs`, 35 checks. See §8. |
 
 ## 3. Panel Reports
 **R1 (one independent critic, comics/graphic-novel doctrine: Moebius, Mignola, Eisner).** Score 5/10 against the concept art. Mismatches: M1 no spotted blacks or line hierarchy; M2 dead plum roofs; M3 colour collapsed to brown; M4 night windows all equal, no hero storefront; M5 empty interiors. Rules broken: T1, T2 partly; T4/T5 sign size and lighthouse; T6 weak; T3, T7, T8, T9 hold. Kept: the cutaway, the plates. Full text: [panel/R1-art-critic.md](panel/R1-art-critic.md).
@@ -286,6 +287,72 @@ Anchor Ledger: `Environmental storytelling (Jenkins)` kept (floats and bunting t
 Compliance: VISION.md read first ✔; game run before judged (headless; browser absent) ✔; R0 premortem ✔; mode, run type, player and criterion ✔; exact-label seed, dotted counterpoint, living Frontier ✔; no move quota as a stopping rule ✔; Decision Records before both moves ✔; one Panel Report per round, one critic per reference ✔; final measurements with claim-audit counts ✔; Anchor Ledger ✔. Stop conditions: S1 met (no OPEN Frontier item), S2 met with the R6 panel's PASS on the required seated critics after adaptations (no unresolved Andon), S3 marked **unmet** for the shipped build (the last seated round raised the ADAPTs above; no further round was held), S4 ambition push met by the additive-only pure parade plus per-town dating and rotation/bunting, S5 dotted edge applied, S6 build and all tests green, S7 Must-haves 1 to 14 untouched and 15 (this content on `main` credited to SolutionsAsService, deploy-ready, no deploy run) met. The run is therefore **complete with one unmet stop condition (S3) and the open items below**, not described as fully compliant.
 Skipped: browser session, screenshots, WCAG contrast, frame-time profile, critic round on the art by someone other than the author, hand playtest.
 Open items (owners): a 10:50 "parade forming" notice and marching crowd (next slice); one-verb-per-day festival arc (next slice, overruled here on the short-session trade); headless shape-branch assertions for `drawFloat` (next slice, needs a canvas harness); browser checks above (anyone with Playwright); F40.3 seasonal stock, farm auction, second field and hay barn (next slices).
+
+## 8. Slice 41 (Extend run, 7 Dec 2026): the owner's list and the street-scale cluster
+
+Mode: **Player-first**. Run type: **Extend** (loop accepted; new content from existing systems plus tests), round cap 3 WHOLE rounds, one used. Tools: Node 24 (headless tests, bundler, site link checker), git/gh, the installed gdada skill, three independent critic subagents. **Not available:** Playwright/Chromium; no browser session, screenshot or frame-time profile.
+Player and session: a returning player who watches the street, with ten minutes. Governing criterion: a stranger is never lost or bored; the street reads at a believable scale. Hard limits: frozen core verbs, no modal alert during a skip, no `Math.random()`, no non-replayable command, no DOM in simulation modules (`sim.js` and friends), no duplicate top-level bundle name.
+**gdada install check:** the local `~/.claude/skills/gdada` skill (2026-10-31, SKILL.md 13,192 bytes) is installed and was loaded for this run; the owner's repo `SolutionsAsService/gdada` was cloned to a fresh directory `C:\Users\noahb\gdada-install-2026-12-07` (HEAD 658c3c3, 11 skills, SKILL.md 43,674 bytes) and its references were read. Copying the newer files into `~/.claude/skills` was refused by this harness's self-modification guard, so installing the newer copy is an open item for the owner. VISION.md was updated with the owner's verbatim direction before any code changed.
+
+### 8.1 Traversal Plan and Frontier
+Seed (exact labels): `Game Feel: input, response, context, polish (Swink)` -> `Believable agents: readable intent, personality in movement (Mateas and Stern, Facade; Millington, AI for Games)` -> `Interesting decisions (Sid Meier)` -> `Deterministic simulation: same seed, same result`; dotted counterpoint `Premortem (Gary Klein, Performing a Project Premortem)` dotted to `Readability: silhouette, contrast, one focal point (Solarski, Drawing Basics and Video Game Art)`.
+Premortem R0: (P1) slower walking makes every errand time out and old scenarios go red; (P2) yielding soft-locks a town; (P3) traffic knowledge in the renderer cannot reach `sim.js` without breaking "rendering never owns the simulation"; (P4) a cheap scooter makes the $1400 car pointless; (P5) the resolution floor costs the frame budget; (P6) the owner's twelve-item list cannot honestly be one slice. Each is a Frontier item.
+
+| Candidate | Reached via | From anchor | Status |
+|---|---|---|---|
+| F41.1 One pure traffic module for drawing, proportions and yielding (P3) | incoming from `Determinism` | Believable agents | TAKEN (M6) |
+| F41.2 Slower pace, car/person ratio, pixel floor, yield cap (P1, P2, P5) | `Game Feel` -> `Readability` (dotted) | Game Feel | TAKEN (M6) |
+| F41.3 $220 scooter as cheap transport (P4) | `Interesting decisions` -> `Affordances` | Interesting decisions | TAKEN (M6) |
+| F41.4 Owner items 16, 17, 21, 24, 25, 26 (interiors, staff, map gen, business chooser, UI) (P6) | outgoing from `Juice it or lose it` | Game Feel | DEFERRED (dated open items below, not blockers) |
+| F41.5 gdada newer-copy install | external limit | Premortem | DEFERRED (owner permission needed) |
+
+### 8.2 Decision Records (written before the changes)
+
+## Move M6: street scale and cheap transport  (KEEP-THE-RULE)
+- Anchor(s): game feel -> believable agents -> interesting decisions, dotted from readability/premortem; incoming from `Deterministic simulation: same seed, same result`.
+- Depends on: D20 (`trafficAt` ambient cars), D42 (the player car), D14 (generator roads), D23 (rotation), VISION.md Must-haves 18, 19, 20, 22, 23.
+- Hypothesis: the street reads like people and vehicles of the right size at a believable pace; people pause for cars; a player too poor for a car can still get around cheaply; the picture stops going pixelly under load.
+- Options: (A) keep ambient `trafficAt` in `draw_world.js` and add a second traffic model for the simulation; (B) move the pure function to a DOM-free `traffic.js` that both sides import. **A scrapped**: two sources of truth would disagree and break Must-have 6 (rendering never owns the simulation). B wins on determinism, one source of truth and testability. Branches: one Pugh comparison, loser scrapped.
+- Measurement before -> after: no `scenario34.mjs`; pace 0.52, car 1.35 tiles/9 px, resolution floor 0.45, no yielding, no scooter -> 35 checks: pace 0.38, car 2.74 person-heights, floor 0.7, 1/12 sprite quantisation, pure traffic with no RNG draw, bounded yielding, scooter price/age/speed/sell/replay.
+- Result: KEEP, with the R7 panel resolutions in §8.3.
+
+### 8.3 Panel Reports
+**R7, one WHOLE round (three independent subagent seats, one per reference; code, headless runs and measurements; no live browser).** Files: [panel/R7/swink.md](panel/R7/swink.md), [panel/R7/meier.md](panel/R7/meier.md), [panel/R7/norman.md](panel/R7/norman.md). Round cap 3, one used; the panel stopped when findings started repeating settled mechanics.
+
+| Critic (work) | Observed | Verdict | Resolution |
+|---|---|---|---|
+| Swink (*Game Feel*) | Pace ladder, car/bus ratio, bounded wait | PASS | kept |
+| Swink | A yielding person kept `st:'moving'` and moonwalked in place | ANDON | **ADAPT**: `n.yielding` is flagged in `moveStep` and `render.js` uses a standing frame. **OVERRULE** the requested acceleration ramp, approaching-only filter and kerb glance: they need a car-velocity model the pure traffic function does not have; logged open |
+| Swink | Scooter engine was silenced by `ui.js:167`, two-stroke never sounded; car and scooter could both be active | OBJECT | **ADAPT**: `engineSpeed` for scooting, exclusivity between `driving` and `scooting`, tested |
+| Swink | Scooter drawn as a shrunken car with a glass cabin, rider at ground height | OBJECT | **ADAPT**: a deck, two wheels and a handlebar in `drawCar`, rider lifted by the deck height in `render.js` |
+| Meier (*interesting decisions*) | $220 scooter was a permanent speed rung with no recurring stake | ANDON | **ADAPT**: riding costs 0.03 energy per moving minute (tested over 60 moving minutes), stated in the UI |
+| Meier | The hint said a scooter still had to wait, but the yield rule exempts the player | OBJECT | **ADAPT** the hint to the truth ("you choose for yourself"); the player-yield rule is logged as an open item on the soft-lock trade |
+| Meier | Price ladder reads, wait is bounded | PASS | kept; **ADAPT** the small request: sell button now shows $132 |
+| Norman (*affordances*) + left-out player | 44 px, keyboard-reachable, text+shape, 0.7 floor | PASS | kept |
+| Norman | `garage()` returned `''` under 18, so a 14-year-old could never see the scooter | ANDON | **ADAPT**: `scooterBlock()` is shown to 14-17 year-olds, younger players see a locked "At 14" hint; refusals now name the next step |
+| Norman | Buying indoors set `scooting` then silently cancelled it | OBJECT | **ADAPT**: `buyscooter` refuses indoors with a step, Ride disabled indoors with a title, tested |
+
+**Regressions found and fixed by measurement, not by eye:** slower walking and kerb yielding shift when NPCs arrive, which shifts the seeded RNG stream, which made five older seed-lucky scenarios go red (14, 15, 28, 30, 33). Following CONTRIBUTING's rule ("build the situation you need, or measure over many runs and test a range"), those tests were made robust rather than the new system being weakened: a population floor with the count printed, eight towns instead of four for war/peace, a school-attendance threshold that still asserts 0 in July, no-cover payout checked as no *positive* payout, and a festival contest result captured in one call instead of two. This is recorded as a durable fact, not hidden.
+
+### 8.4 Measurements, Anchor Ledger and Compliance Check
+Commands: `node tools/build.mjs`, `node tools/build-site.mjs`, `node tools/test-all.mjs`, `node tools/scenario34.mjs`, `node tools/rotate.mjs`. Replay: same seed, scooter command and 600 ticks give the same hash; `trafficAt` is pure and consumes no RNG. Measured 7 (35 new checks, 38 of 38 test scripts, 0.38 tiles/min, 2.74 car/person ratio, 0.7 resolution floor, 30-tick yield cap, 5 stabilised older scenarios green); computed 5 (0.437/0.798/1.52 tiles/min player/scooter/car, 2.2-tile radius, 1/12 zoom step, $132 sell price, 0.03 energy/min); assumption 5 (feel, first interaction, frame time, contrast, fun). Frame budget, input latency, contrast and time to first interaction remain *assumptions* (Playwright/Chromium absent).
+Anchor Ledger: `Game Feel: input, response, context, polish (Swink)` adapted (standing frame, engine sound, deck); `Believable agents: readable intent, personality in movement` adapted (kerb waiting); `Interesting decisions (Sid Meier)` adapted (energy stake, price ladder); `Affordances, signifiers, feedback (Norman)` adapted (14+ signifier, indoor gate, titles); `Deterministic simulation: same seed, same result` kept (pure traffic, no RNG in yielding, commands through `exec`, replay hash); `Premortem (Gary Klein)` dotted to `Readability` applied through R0 and the resolution floor.
+Compliance: VISION.md read first and updated with the owner's verbatim direction before any code ✔; game run before judged (headless; browser absent) ✔; R0 premortem ✔; mode, run type, player and criterion ✔; exact-label seed, dotted counterpoint, living Frontier ✔; no move quota as a stopping rule ✔; Decision Record before the move ✔; Panel Report per round, one critic per reference ✔; final measurements with claim-audit counts ✔; Anchor Ledger ✔. Stop conditions: S1 met (no OPEN Frontier item; deferred items have owners), S2 met with the R7 panel's PASS on the required seated critics after adaptations (no unresolved Andon), S3 marked **unmet** (the last seated round raised the ADAPTs above; no further round held), S4 ambition push met by the single pure traffic source shared by simulation and renderer, S5 dotted edge applied, S6 build and all tests green, S7 Must-haves 1 to 15 untouched; 18 (part), 19, 20, 22, 23 built and checked in §8.4; 16, 17, 21, 24, 25, 26 listed as open items below; 27 met by this push. The run is **complete with one unmet stop condition (S3)** and the open items below.
+Skipped: browser session, screenshots, WCAG contrast, frame-time profile, critic round on the art by someone other than the author, hand playtest.
+
+### 8.5 The owner's remaining list (dated open items, none blocking)
+| Must-have | Owner / why not in slice 41 |
+|---|---|
+| 16 interior walking animations | next slice: needs the interior renderer's own walk cycle and a headless interior walk check |
+| 17 far more interior variety | next slice: room sets and props per kind, counted by a test |
+| 18 graphics not pixely (rest) | anyone with Playwright: computed contrast, frame-time and pixel-density checks in a browser; the adaptive floor and sprite zoom are built |
+| 21 people inside businesses/PD to talk to | next slice: staff schedules and a talk command in interiors |
+| 24 bigger, more optimized map gen without one river and bridges | dedicated generator slice: many-seed stats, variance count, frame budget; risky alongside traffic changes |
+| 25 player chooses which business to start | next slice: a chooser with refusal paths |
+| 26 UI improved overall | design slice: readability, phone floor and keyboard audit with a browser |
+| gdada newer-copy install | owner: harness self-modification guard refused copying the 2026-12-05 files into `~/.claude/skills`; the installed skill is used and the clone is at `C:\Users\noahb\gdada-install-2026-12-07` |
+| player yielding, approaching-only cars, acceleration ramp, kerb glance | next slice (overruled on the soft-lock and pure-traffic trades) |
+
 
 
 

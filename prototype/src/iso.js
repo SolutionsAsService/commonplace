@@ -1,5 +1,8 @@
 import { C } from './theme.js';
 export const TW = 64, TH = 32;
+// Resolution floor and sprite-cache zoom quantisation (slice 41): the adaptive renderer no longer drops to pixelly internal pixels.
+export const QUALITY_FLOOR = 0.7, SPRITE_ZOOM_STEP = 12;
+export const spriteZoomStep = z => Math.round(z * SPRITE_ZOOM_STEP) / SPRITE_ZOOM_STEP;
 export class View {
   constructor() { this.camX = 0; this.camY = 0; this.zoom = 1; this.cx = 0; this.cy = 0; this.dpr = 1; }
   p(x, y, z = 0) { const sx = (x - y) * 32, sy = (x + y) * 16 - z; return [(sx - this.camX) * this.zoom + this.cx, (sy - this.camY) * this.zoom + this.cy]; }

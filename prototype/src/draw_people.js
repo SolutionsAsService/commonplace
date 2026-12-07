@@ -1,5 +1,5 @@
 import { C, mix, shade } from './theme.js';
-import { rr } from './iso.js';
+import { rr, spriteZoomStep } from './iso.js';
 import { defaultLook } from './looks.js';
 
 // Outfit presets: flags the renderer understands (colours come from the look itself).
@@ -23,7 +23,7 @@ const SPR = new Map(), LOOK_ID = new WeakMap(); let LOOK_N = 0;
 export const spriteCacheSize = () => SPR.size;
 export function drawPersonCached(ctx, view, n, sx, sy, o = {}) {
   if (o.selected || o.hover || o.flat || typeof document === 'undefined') return drawPerson(ctx, view, n, sx, sy, o);
-  const z = view.zoom * n.look.h * 1.2, zk = Math.round(z * 6) / 6, moving = !!o.moving, FR = 8;
+  const z = view.zoom * n.look.h * 1.2, zk = spriteZoomStep(z), moving = !!o.moving, FR = 8;
   let lid = LOOK_ID.get(n.look); if (lid === undefined) { lid = ++LOOK_N; LOOK_ID.set(n.look, lid); }
   const frame = moving ? Math.floor((((o.t || 0) * 0.016 + n.id * 1.7) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI / FR)) : -1;
   const key = lid + '|' + (n.face || 1) + '|' + (n.back ? 1 : 0) + '|' + frame + '|' + zk + '|' + view.dpr;

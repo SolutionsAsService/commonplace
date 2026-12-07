@@ -58,7 +58,7 @@ const startDay = q => { const a = festivalOf(q, 0); return a.on ? festivalOf(q, 
   ok(!festivalAction(s, 'join').ok, 'once a day');
   const m = p.money; ok(festivalAction(s, 'feast').ok && p.money === m - FEST_FEAST && p.needs.hunger > 0 && !festivalAction(s, 'feast').ok, `a feast costs $${FEST_FEAST}, once a day`);
   p.money = 0; const cr = festivalAction(s, 'contest'); ok(!cr.ok && /\$15/.test(cr.text) && /help set up/.test(cr.text), 'the contest names its price and the free alternative');
-  p.money = 500; const c0 = p.money; ok(['You win', 'You lose'].some(x => festivalAction(s, 'contest').text.startsWith(x)) && p.money !== c0, `the $${FEST_ENTRY} contest has a result`);
+  p.money = 500; const c0 = p.money, rr = festivalAction(s, 'contest'); ok(['You win', 'You lose'].some(x => rr.text.startsWith(x)) && p.money !== c0, `the $${FEST_ENTRY} contest has a result`);
   ok(!festivalAction(s, 'contest').ok, 'one contest entry a day');
   const folk = s.npcs.filter(n => !n.isPlayer).slice(0, 5), a0 = rel(folk[0], p).aff, e0 = p.needs.energy;
   ok(festivalAction(s, 'help').ok && rel(folk[0], p).aff > a0 && p.needs.energy < e0, 'helping costs energy and earns affection');

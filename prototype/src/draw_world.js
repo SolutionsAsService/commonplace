@@ -1,6 +1,7 @@
 import { C, mix, shade, hash, skyAt, darkness } from './theme.js';
 import { poly, wpoly, box, onFace, halftone, rr } from './iso.js';
 import { T } from './world.js';
+import { CAR_SHAPE } from './traffic.js';
 import { drawTower } from './draw_tower.js';
 import { themeOf } from './themes.js';
 
@@ -424,21 +425,16 @@ export function drawFountain(ctx, view, f, t) {
   ctx.fillStyle = C.walk[0]; ctx.beginPath(); ctx.rect(p[0] - 3 * z, p[1] - 22 * z, 6 * z, 20 * z); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = C.waterHi; ctx.lineWidth = ink; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(p[0], p[1] - 22 * z); ctx.quadraticCurveTo(p[0] + i * 14 * z, p[1] - 38 * z - Math.sin(t * 0.004 + i) * 2 * z, p[0] + i * 20 * z, p[1] - 4 * z); ctx.stroke(); }
 }
-// Ambient traffic: purely visual, derived from sim time (no state).
-export function trafficAt(sim, t) {
-  const out = [], m = sim.t + t, w = sim.world, cols = ['#3fa59a', '#e0525a', '#f6c91c', '#5a6a86', '#e8788a', '#fb9045', '#3a78c8'];
-  w.roads.forEach((rd, ri) => {
-    const L = (rd.o === 'h' ? w.W : w.H) + 2, n = Math.max(1, Math.round(L / 18));
-    for (let i = 0; i < n; i++) {
-      const fwd = i % 2 === 0, sp = 0.15 + ((ri * 3 + i) % 5) * 0.012, u = ((m * sp + i * L / n + ri * 5) % L) - 1, v = fwd ? u : L - 2 - u, col = cols[(ri * 2 + i) % cols.length], bus = ri === 0 && i === 0;
-      if (rd.o === 'h') out.push({ x: v, y: rd.y + (fwd ? 1.3 : 0.1), dir: 'x', col, bus }); else out.push({ x: rd.x + (fwd ? 1.3 : 0.1), y: v, dir: 'y', col });
-    }
-  });
-  return out;
-}
 export function drawCar(ctx, view, c) {
-  const L = c.bus ? 2.4 : 1.35, Wd = 0.62, h = c.bus ? 17 : 9, w = c.dir === 'x' ? L : Wd, d = c.dir === 'x' ? Wd : L;
+  const S = CAR_SHAPE[c.scooter ? 'scooter' : c.bus ? 'bus' : 'car'], L = S.len, Wd = S.wid, h = S.h, w = c.dir === 'x' ? L : Wd, d = c.dir === 'x' ? Wd : L;
   box(ctx, view, c.x, c.y, w, d, h, 2, { top: shade(c.col, 0.15), l: c.col, r: shade(c.col, -0.3) }, { lw: 0.8 });
+  if (c.scooter) {  // a deck, two wheels and a handlebar, not a shrunken car with a glass cabin
+    const z = view.zoom, p1 = view.p(c.x + w * 0.1, c.y + d / 2, 0), p2 = view.p(c.x + w * 0.9, c.y + d / 2, 0);
+    ctx.fillStyle = C.ink; for (const q of [p1, p2]) { ctx.beginPath(); ctx.arc(q[0], q[1], 3 * z, 0, 7); ctx.fill(); }
+    const [hx, hy] = view.p(c.x + w * 0.9, c.y + d / 2, h + 14);
+    ctx.strokeStyle = C.ink; ctx.lineWidth = view.ink * 0.8; ctx.beginPath(); ctx.moveTo(p2[0], p2[1] - 3 * z); ctx.lineTo(hx, hy); ctx.lineTo(hx + 5 * z, hy + 2 * z); ctx.stroke();
+    return;
+  }
   const cw = c.bus ? w : w * 0.55, cd = c.bus ? d : d * 0.55, cx = c.bus ? c.x : c.x + (w - cw) / 2, cy = c.bus ? c.y : c.y + (d - cd) / 2;
   if (!c.bus) box(ctx, view, cx, cy, cw, cd, 7, 2 + h, { top: shade(c.col, 0.1), l: '#a6c0cf', r: '#6f8794' }, { lw: 0.7 });
   else { ctx.fillStyle = C.paper; }

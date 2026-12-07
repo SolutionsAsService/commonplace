@@ -524,6 +524,9 @@ function treeStyle(th, x, y) {
 // ---- iso.js ----
 
 const TW = 64, TH = 32;
+// Resolution floor and sprite-cache zoom quantisation (slice 41): the adaptive renderer no longer drops to pixelly internal pixels.
+const QUALITY_FLOOR = 0.7, SPRITE_ZOOM_STEP = 12;
+const spriteZoomStep = z => Math.round(z * SPRITE_ZOOM_STEP) / SPRITE_ZOOM_STEP;
 class View {
   constructor() { this.camX = 0; this.camY = 0; this.zoom = 1; this.cx = 0; this.cy = 0; this.dpr = 1; }
   p(x, y, z = 0) { const sx = (x - y) * 32, sy = (x + y) * 16 - z; return [(sx - this.camX) * this.zoom + this.cx, (sy - this.camY) * this.zoom + this.cy]; }
@@ -855,6 +858,41 @@ function rotWorld(world, r) {
   const cemetery = { ...world.cemetery, ...cell(world.cemetery), x0: cq.x, y0: cq.y, x1: cq.x + cq.w - 1, y1: cq.y + cq.h - 1, plots: gravePlots };
   const out = { ...world, W: W2, H: H2, tiles, bldgs, roads, crosswalks, marks, gravePlots, cemetery, trees: world.trees.map(t => ({ ...t, ...cell(t) })), lamps: world.lamps.map(l => ({ ...l, ...cell(l) })), benches: world.benches.map(b => ({ ...b, ...cell(b) })), fountain: cell(world.fountain), spots: [], _rot: null, rot: r };
   return (world._rot[r] = out);
+}
+
+// ---- traffic.js ----
+// Street traffic (slice 41). Cars are pure functions of the world, the day and the clock: no state, no RNG, so the
+// renderer and the simulation see exactly the same traffic and a replay repeats it. The same module holds the car
+// silhouette that the renderer draws and the yielding rule that makes people wait at the kerb.
+
+const CAR_SHAPE = { car: { len: 1.8, wid: 0.9, h: 24 }, bus: { len: 3.4, wid: 1.1, h: 36 }, scooter: { len: 0.95, wid: 0.45, h: 12 }, personPx: 42 };
+const TRAFFIC_COLS = ['#3fa59a', '#e0525a', '#f6c91c', '#5a6a86', '#e8788a', '#fb9045', '#3a78c8'];
+const YIELD_RADIUS = 2.2, YIELD_MAX_TICKS = 30;
+
+function trafficAt(sim, t = 0) {
+  const out = [], m = sim.t + t, w = sim.world;
+  w.roads.forEach((rd, ri) => {
+    const L = (rd.o === 'h' ? w.W : w.H) + 2, n = Math.max(1, Math.round(L / 18));
+    for (let i = 0; i < n; i++) {
+      const fwd = i % 2 === 0, sp = 0.15 + ((ri * 3 + i) % 5) * 0.012, u = ((m * sp + i * L / n + ri * 5) % L) - 1, v = fwd ? u : L - 2 - u, col = TRAFFIC_COLS[(ri * 2 + i) % TRAFFIC_COLS.length], bus = ri === 0 && i === 0;
+      if (rd.o === 'h') out.push({ x: v, y: rd.y + (fwd ? 1.3 : 0.1), dir: 'x', col, bus }); else out.push({ x: rd.x + (fwd ? 1.3 : 0.1), y: v, dir: 'y', col });
+    }
+  });
+  return out;
+}
+// Cars close enough to a road tile that a person about to step onto it should wait.
+function carsNear(sim, tx, ty, radius = YIELD_RADIUS, t = 0) {
+  const cx = tx + 0.5, cy = ty + 0.5, s = CAR_SHAPE;
+  return trafficAt(sim, t).filter(c => {
+    const sh = c.bus ? s.bus : s.car, half = Math.max(sh.len, sh.wid) / 2;
+    return Math.hypot(c.x - cx, c.y - cy) < radius + half;
+  });
+}
+function pedestrianYields(sim, n, tx, ty) {
+  if (n.isPlayer || n.driving || n.scooting) return false;
+  const w = sim.world, tile = w.tiles[ty * w.W + tx];
+  if (tile !== T.ROAD && tile !== T.BRIDGE) return false;
+  return carsNear(sim, tx, ty).length > 0;
 }
 
 // ---- worldedit.js ----
@@ -3531,13 +3569,21 @@ function prisonAction(sim, what, id) {
 
 
 
+const SCOOTER_PRICE = 220, SCOOTER_MIN_AGE = 14;
 const CAR_PRICE = 1400, CAR_COLORS = ['#d9402a', '#3a78c8', '#f6c91c', '#3fa59a', '#8a5a2a', '#e8e4dc', '#1c1418', '#7a4ad0'];
 const vReply = (ok, text) => ({ ok, text });
 
 function carAction(sim, what) {
   const p = sim.player, rng = sim.rng;
-  if (p.age < 16) return vReply(false, 'You are too young to drive.');
-  if (p.arrested) return vReply(false, 'Not from a cell.');
+  if (p.arrested) return vReply(false, 'Not from a cell. Wait out your sentence.');
+  if (what === 'buyscooter' || what === 'sellscooter' || what === 'scoot') {
+    if (p.age < SCOOTER_MIN_AGE) return vReply(false, `You need to be ${SCOOTER_MIN_AGE} to ride a scooter. Until then, walk or ride the county bus.`);
+    if (what === 'buyscooter') { if (p.in != null) return vReply(false, 'Go outside first: a scooter is bought on the street and ridden outdoors.'); if (p.scooter) return vReply(false, 'You have a scooter already. Use Ride scooter to set off.'); if (p.money < SCOOTER_PRICE) return vReply(false, `A used scooter is $${SCOOTER_PRICE}. You have $${Math.round(p.money)}.`); p.money -= SCOOTER_PRICE; p.scooter = true; p.scooting = true; p.driving = false; engineStart(); return vReply(true, `A little two-stroke scooter for $${SCOOTER_PRICE}. Twice walking speed, outdoors.`); }
+    if (what === 'sellscooter') { if (!p.scooter) return vReply(false, 'You have no scooter.'); const v = Math.round(SCOOTER_PRICE * 0.6); p.money += v; p.scooter = false; p.scooting = false; engineStop(); return vReply(true, `Sold the scooter for $${v}.`); }
+    if (!p.scooter) return vReply(false, `You have no scooter. Buy one for $${SCOOTER_PRICE} in the Garage tab.`); if (p.in != null) return vReply(false, 'Go outside first. Scooters stay on the street.');
+    p.scooting = !p.scooting; if (p.scooting) { p.driving = false; engineStart(); return vReply(true, 'You kick it over and pull away from the kerb.'); } engineStop(); return vReply(true, 'You park the scooter.');
+  }
+  if (p.age < 16) return vReply(false, 'You are too young to drive. A scooter is cheaper and needs only 14 years.');
   if (what === 'buy') {
     if (p.car) return vReply(false, 'You already have a car.'); if (p.money < CAR_PRICE) return vReply(false, `A used car costs $${CAR_PRICE}.`);
     p.money -= CAR_PRICE; p.car = { color: CAR_COLORS[rng.int(0, CAR_COLORS.length - 1)], stolen: false, hot: 0 }; return vReply(true, 'You buy a used car with a good radio and a bad clutch.');
@@ -3551,13 +3597,15 @@ function carAction(sim, what) {
   }
   if (what === 'drive') {
     if (!p.car) return vReply(false, 'You have no car.'); if (p.in != null) return vReply(false, 'Go outside first.');
-    p.driving = !p.driving; if (p.driving) { engineStart(); return vReply(true, 'You pull away from the kerb.'); } engineStop(); return vReply(true, 'You park.');
+    p.driving = !p.driving; if (p.driving) { p.scooting = false; engineStart(); return vReply(true, 'You pull away from the kerb.'); } engineStop(); return vReply(true, 'You park.');
   }
   return vReply(false, 'Unknown action.');
 }
 // a stolen car that is still hot can get you stopped
 function vehicleTick(sim) {
-  const p = sim.player; if (!p.driving || !p.car) return;
+  const p = sim.player;
+  if (p.scooting && (p.in != null || p.arrested)) { p.scooting = false; engineStop(); }
+  if (!p.driving || !p.car) return;
   if (p.in != null || p.arrested) { p.driving = false; engineStop(); return; }
   if (p.car.stolen && p.car.hot > sim.t && sim.rng.chance(0.0035) && !sim.chase && !sim.encounter) {
     if (p.crime) startChase(sim, 'stop');
@@ -5516,8 +5564,9 @@ function historyAction(sim, what) {
 
 
 
+
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
-const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
+const WALK_SPEED = n => (n.age < 13 ? 0.32 : n.age > 65 ? 0.28 : 0.38);
 
 const WTHEMES_LAW = { country: 'free' };
 function createSim(seed = 1842, opts = {}) {
@@ -5618,7 +5667,11 @@ function aiTick(sim, n) {
 // ---------------- movement ----------------
 function moveStep(sim, n) {
   if (!n.path.length) { arrive(sim, n); return; }
-  let budget = SPEED(n) * (n.isPlayer ? (n.driving ? 3.4 : 1.25) : 1);
+  // a person waits at the kerb while a car passes, for at most YIELD_MAX_TICKS minutes so nobody is stuck
+  if (pedestrianYields(sim, n, n.path[0].x, n.path[0].y) && (n.yieldTicks = (n.yieldTicks || 0) + 1) <= YIELD_MAX_TICKS) { n.yielding = true; return; }
+  n.yieldTicks = 0; n.yielding = false;
+  if (n.scooting && n.st === 'moving') n.needs.energy = clamp(n.needs.energy - 0.03);  // riding costs a little energy, so it is not a free permanent rung
+  let budget = WALK_SPEED(n) * (n.isPlayer ? (n.driving ? 4 : n.scooting ? 2.1 : 1.15) : 1);
   while (budget > 0 && n.path.length) {
     const tx = n.path[0].x + 0.5, ty = n.path[0].y + 0.5, dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
     if (d <= budget) { n.x = tx; n.y = ty; n.path.shift(); budget -= d; } else { n.x += dx / d * budget; n.y += dy / d * budget; budget = 0; }
@@ -6123,7 +6176,7 @@ const SPR = new Map(), LOOK_ID = new WeakMap(); let LOOK_N = 0;
 const spriteCacheSize = () => SPR.size;
 function drawPersonCached(ctx, view, n, sx, sy, o = {}) {
   if (o.selected || o.hover || o.flat || typeof document === 'undefined') return drawPerson(ctx, view, n, sx, sy, o);
-  const z = view.zoom * n.look.h * 1.2, zk = Math.round(z * 6) / 6, moving = !!o.moving, FR = 8;
+  const z = view.zoom * n.look.h * 1.2, zk = spriteZoomStep(z), moving = !!o.moving, FR = 8;
   let lid = LOOK_ID.get(n.look); if (lid === undefined) { lid = ++LOOK_N; LOOK_ID.set(n.look, lid); }
   const frame = moving ? Math.floor((((o.t || 0) * 0.016 + n.id * 1.7) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI / FR)) : -1;
   const key = lid + '|' + (n.face || 1) + '|' + (n.back ? 1 : 0) + '|' + frame + '|' + zk + '|' + view.dpr;
@@ -6571,6 +6624,7 @@ function drawTower(ctx, view, sim, env, b, opts, drawSignFn) {
 
 
 
+
 const FL = 30; // px per storey
 const TREE_COL = ['#e09e4d', '#bb4d24', '#d9a441', '#d96b8a', '#6b8a4e', '#c9742e', '#5fb05a', '#7fc45a'];
 
@@ -6991,21 +7045,16 @@ function drawFountain(ctx, view, f, t) {
   ctx.fillStyle = C.walk[0]; ctx.beginPath(); ctx.rect(p[0] - 3 * z, p[1] - 22 * z, 6 * z, 20 * z); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = C.waterHi; ctx.lineWidth = ink; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(p[0], p[1] - 22 * z); ctx.quadraticCurveTo(p[0] + i * 14 * z, p[1] - 38 * z - Math.sin(t * 0.004 + i) * 2 * z, p[0] + i * 20 * z, p[1] - 4 * z); ctx.stroke(); }
 }
-// Ambient traffic: purely visual, derived from sim time (no state).
-function trafficAt(sim, t) {
-  const out = [], m = sim.t + t, w = sim.world, cols = ['#3fa59a', '#e0525a', '#f6c91c', '#5a6a86', '#e8788a', '#fb9045', '#3a78c8'];
-  w.roads.forEach((rd, ri) => {
-    const L = (rd.o === 'h' ? w.W : w.H) + 2, n = Math.max(1, Math.round(L / 18));
-    for (let i = 0; i < n; i++) {
-      const fwd = i % 2 === 0, sp = 0.15 + ((ri * 3 + i) % 5) * 0.012, u = ((m * sp + i * L / n + ri * 5) % L) - 1, v = fwd ? u : L - 2 - u, col = cols[(ri * 2 + i) % cols.length], bus = ri === 0 && i === 0;
-      if (rd.o === 'h') out.push({ x: v, y: rd.y + (fwd ? 1.3 : 0.1), dir: 'x', col, bus }); else out.push({ x: rd.x + (fwd ? 1.3 : 0.1), y: v, dir: 'y', col });
-    }
-  });
-  return out;
-}
 function drawCar(ctx, view, c) {
-  const L = c.bus ? 2.4 : 1.35, Wd = 0.62, h = c.bus ? 17 : 9, w = c.dir === 'x' ? L : Wd, d = c.dir === 'x' ? Wd : L;
+  const S = CAR_SHAPE[c.scooter ? 'scooter' : c.bus ? 'bus' : 'car'], L = S.len, Wd = S.wid, h = S.h, w = c.dir === 'x' ? L : Wd, d = c.dir === 'x' ? Wd : L;
   box(ctx, view, c.x, c.y, w, d, h, 2, { top: shade(c.col, 0.15), l: c.col, r: shade(c.col, -0.3) }, { lw: 0.8 });
+  if (c.scooter) {  // a deck, two wheels and a handlebar, not a shrunken car with a glass cabin
+    const z = view.zoom, p1 = view.p(c.x + w * 0.1, c.y + d / 2, 0), p2 = view.p(c.x + w * 0.9, c.y + d / 2, 0);
+    ctx.fillStyle = C.ink; for (const q of [p1, p2]) { ctx.beginPath(); ctx.arc(q[0], q[1], 3 * z, 0, 7); ctx.fill(); }
+    const [hx, hy] = view.p(c.x + w * 0.9, c.y + d / 2, h + 14);
+    ctx.strokeStyle = C.ink; ctx.lineWidth = view.ink * 0.8; ctx.beginPath(); ctx.moveTo(p2[0], p2[1] - 3 * z); ctx.lineTo(hx, hy); ctx.lineTo(hx + 5 * z, hy + 2 * z); ctx.stroke();
+    return;
+  }
   const cw = c.bus ? w : w * 0.55, cd = c.bus ? d : d * 0.55, cx = c.bus ? c.x : c.x + (w - cw) / 2, cy = c.bus ? c.y : c.y + (d - cd) / 2;
   if (!c.bus) box(ctx, view, cx, cy, cw, cd, 7, 2 + h, { top: shade(c.col, 0.1), l: '#a6c0cf', r: '#6f8794' }, { lw: 0.7 });
   else { ctx.fillStyle = C.paper; }
@@ -7379,6 +7428,7 @@ function drawHoliday(ctx, w, h, id, t, dpr = 1, dark = 0) {
 
 
 
+
 class Renderer {
   constructor(canvas, sim) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.sim = sim; this.view = new View(); this.iview = new View();
@@ -7388,12 +7438,12 @@ class Renderer {
   }
   resize() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
-    this.dpr = d * (this.q || 1); this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr); this.cw = this.cv.width; this.ch = this.cv.height;
+    this.dpr = d * (this.q || 1); this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr); this.cw = this.cv.width; this.ch = this.cv.height; this.ctx.imageSmoothingEnabled = true; this.ctx.imageSmoothingQuality = 'high';
   }
   // Adaptive resolution: hold about 25 fps by trading internal pixels (not layout) for speed; ?q=1 locks full quality.
   tune(dt, now) {
     this.ema = this.ema * 0.9 + Math.min(200, dt) * 0.1; if (!this.adapt || now - this.lastQ < 2500) return;
-    if (this.ema > 45 && this.q > 0.45) { this.q = Math.max(0.45, this.q * 0.82); this.resize(); this.lastQ = now; }
+    if (this.ema > 45 && this.q > QUALITY_FLOOR) { this.q = Math.max(QUALITY_FLOOR, this.q * 0.82); this.resize(); this.lastQ = now; }
     else if (this.ema < 22 && this.q < 1) { this.q = Math.min(1, this.q * 1.15); this.resize(); this.lastQ = now; }
   }
   setSim(sim) { this.sim = sim; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; }
@@ -7450,10 +7500,11 @@ class Renderer {
       if (Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 1e-4) { st.dx = n.x - n.px; st.dy = n.y - n.py; }
       const [qx, qy] = rd(st.dx, st.dy), dxs = qx - qy, dys = qx + qy, nn = { ...n, face: dxs >= 0 ? 1 : -1, back: dys < 0 };
       items.push({ L: 'npc', k: x + y + 0.35, f: () => {
-        const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
+        const [sx, sy] = v.p(x, y), moving = n.st === 'moving' && !n.yielding, lift = n.isPlayer && n.scooting ? 10 * v.zoom : 0;
         if (n.isPlayer && n.driving && n.car) { drawCar(ctx, v, { x: x - 0.68, y: y - 0.3, dir: Math.abs(qx) >= Math.abs(qy) ? 'x' : 'y', col: n.car.color }); env.people.push({ id: n.id, x: sx, y: sy - 12 * v.zoom, top: [sx, sy - 18 * v.zoom] }); return; }
-        const head = drawPersonCached(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
-        env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
+        if (n.isPlayer && n.scooting) drawCar(ctx, v, { x: x - 0.35, y: y - 0.2, dir: Math.abs(qx) >= Math.abs(qy) ? 'x' : 'y', col: '#f6c91c', scooter: true });
+        const head = drawPersonCached(ctx, v, nn, sx, sy - lift, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
+        env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom - lift, top: head });
         if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
     }
@@ -8014,7 +8065,7 @@ class UI {
     if (atCem && this.cemWasAt === false) { const opened = this.$('panel').classList.contains('hidden'); if (opened) this.openTab('city'); this.toast(opened ? 'You reach the cemetery. Its stones are open in the City tab.' : 'You reach the cemetery. Its stones are in the City tab.', 5000); sfx('blip'); }
     this.cemWasAt = atCem;
     if (sim.encounter && !(this.g.worldFight && this.g.worldFight.active) && !this.g.ui.state.title) { if (!this.g.worldFight) this.g.worldFight = new WorldFight(this.g); this.g.worldFight.start(sim.encounter); }
-    if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else engineStop();
+    if (p.driving && p.car) engineSpeed(p.st === 'moving' ? 1 : 0.15); else if (p.scooting) engineSpeed(p.st === 'moving' ? 0.35 : 0.12); else engineStop();
     this.$('dt').textContent = `${fmtDate(t)} ${fmtTime(t)}`;
     const h = hourOf(t); this.$('sun').classList.toggle('moon', h < 6 || h >= 19.5);
     document.querySelectorAll('.speeds button').forEach(b => b.classList.toggle('on', +b.dataset.speed === this.g.speed));
@@ -8371,17 +8422,26 @@ class UI {
     return h;
   }
   garage() {
-    const sim = this.sim, p = sim.player, free = sim.laws.guns === 'free', gn = p.gun; let h = '<div class="sec">Arms</div>';
-    if (p.age < 18) return '';
+    const sim = this.sim, p = sim.player, free = sim.laws.guns === 'free', gn = p.gun; let h = '';
+    if (p.age < 18) { h += p.age >= SCOOTER_MIN_AGE ? this.scooterBlock() : `<div class="sec">Cheap transport</div><p class="hint">At ${SCOOTER_MIN_AGE}: a $${SCOOTER_PRICE} scooter, about twice walking speed, outdoors only. Until then, walk or take the county bus.</p>`; return h; }
+    h = '<div class="sec">Arms</div>';
     h += free ? '<p class="hint">Farm country: no licence, no questions. Anyone can buy a gun and carry it.</p>' : `<div class="kv"><span>Firearms licence</span><b>${licenceValid(sim, p) ? 'valid' : 'none'}</b></div><p class="hint">Apply at the police station or Town Hall ($${LICENCE_FEE}; a record or recent trouble means a refusal). Buy at the gun shop with a licence; anything else is the black market.</p>`;
     h += `<div class="kv"><span>You carry</span><b>${gn ? WEAPONS[gn.kind].name + ', ' + gn.ammo + ' rounds' + (gn.legal ? '' : ' (illegal)') : 'nothing'}</b></div>`;
     if (free) h += '<div class="btns">' + Object.entries(WEAPONS).filter(([, W]) => W.price).map(([w, W]) => `<button class="btn dim" data-gun="buylegal:${w}">${W.name} $${Math.round(W.price * 1.15)}</button>`).join('') + `<button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     else h += `<div class="btns"><button class="btn dim" data-gun="ammo" ${!gn ? 'disabled' : ''}>Ammo $${AMMO_COST}</button><button class="btn dim" data-gun="drop" ${!gn ? 'disabled' : ''}>Put it away</button></div>`;
     if (p.age >= 16) {
       const c = p.car; h += '<div class="sec">Garage</div>' + (c ? `<div class="kv"><span>Your car</span><b><span class="sw" style="display:inline-block;width:12px;height:12px;border:2px solid #2a1a21;background:${c.color};vertical-align:middle"></span> ${c.stolen ? 'stolen' : 'yours'}</b></div>` : '<p class="hint">No car. A used one is $' + CAR_PRICE + '; or take one that is not yours.</p>');
-      h += '<div class="btns">' + (c ? `<button class="btn" data-car="drive">${p.driving ? 'Park' : 'Drive'}</button><button class="btn dim" data-car="sell">Sell</button>` : `<button class="btn dim" data-car="buy">Buy $${CAR_PRICE}</button><button class="btn dim" data-car="steal">Steal one</button>`) + '</div><p class="hint">Driving is about three times walking speed, outdoors. Park to go inside. A stolen car is hot for three days.</p>';
+      h += '<div class="btns">' + (c ? `<button class="btn" data-car="drive">${p.driving ? 'Park' : 'Drive'}</button><button class="btn dim" data-car="sell">Sell</button>` : `<button class="btn dim" data-car="buy">Buy $${CAR_PRICE}</button><button class="btn dim" data-car="steal">Steal one</button>`) + '</div><p class="hint">Driving is about four times walking speed, outdoors. Park to go inside. A stolen car is hot for three days.</p>';
     }
+    h += this.scooterBlock();
     return h;
+  }
+  scooterBlock() {
+    const p = this.sim.player;
+    if (p.age < SCOOTER_MIN_AGE) return '';
+    const ride = p.scooter ? `<button class="btn" data-car="scoot" ${p.in != null ? 'disabled title="Go outside first; scooters stay on the street."' : ''}>${p.scooting ? 'Park scooter' : 'Ride scooter'}</button><button class="btn dim" data-car="sellscooter">Sell scooter $${Math.round(SCOOTER_PRICE * 0.6)}</button>` : `<button class="btn dim" data-car="buyscooter">Buy scooter $${SCOOTER_PRICE}</button>`;
+    return `<div class="sec">Cheap transport</div><div class="btns">${ride}</div><p class="hint">A scooter is $${SCOOTER_PRICE} from age ${SCOOTER_MIN_AGE}, about twice walking speed, outdoors only, and uses a little energy as you ride. People wait at the kerb for cars; you choose for yourself.</p>`;
+  }
   }
   property() {
     const sim = this.sim, p = sim.player, t = sim.t, d = new Date(Date.UTC(2026, 9, 13 + dayOf(t))), next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)), days = Math.round((next - d) / 864e5);

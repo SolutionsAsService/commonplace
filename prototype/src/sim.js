@@ -6,6 +6,7 @@ import { holidayDaily } from './holidays.js';
 import { milestoneDaily } from './milestones.js';
 import { ensureCemetery, cemDaily } from './cemetery.js';
 import { festivalDaily } from './festivals.js';
+import { pedestrianYields, YIELD_MAX_TICKS } from './traffic.js';
 import { genWorld, findPath, walkable } from './world.js';
 import * as D from './data.js';
 import { genPeople } from './people.js';
@@ -31,7 +32,7 @@ import { loadMods, runMods } from './mods.js';
 import { applyEdits } from './worldedit.js';
 
 const START = 1 * DAY + 16 * 60 + 27;           // Tuesday 14 Oct, 4:27 PM (as in the concept art)
-const SPEED = n => (n.age < 13 ? 0.42 : n.age > 65 ? 0.38 : 0.52);
+export const WALK_SPEED = n => (n.age < 13 ? 0.32 : n.age > 65 ? 0.28 : 0.38);
 
 const WTHEMES_LAW = { country: 'free' };
 export function createSim(seed = 1842, opts = {}) {
@@ -132,7 +133,11 @@ function aiTick(sim, n) {
 // ---------------- movement ----------------
 function moveStep(sim, n) {
   if (!n.path.length) { arrive(sim, n); return; }
-  let budget = SPEED(n) * (n.isPlayer ? (n.driving ? 3.4 : 1.25) : 1);
+  // a person waits at the kerb while a car passes, for at most YIELD_MAX_TICKS minutes so nobody is stuck
+  if (pedestrianYields(sim, n, n.path[0].x, n.path[0].y) && (n.yieldTicks = (n.yieldTicks || 0) + 1) <= YIELD_MAX_TICKS) { n.yielding = true; return; }
+  n.yieldTicks = 0; n.yielding = false;
+  if (n.scooting && n.st === 'moving') n.needs.energy = clamp(n.needs.energy - 0.03);  // riding costs a little energy, so it is not a free permanent rung
+  let budget = WALK_SPEED(n) * (n.isPlayer ? (n.driving ? 4 : n.scooting ? 2.1 : 1.15) : 1);
   while (budget > 0 && n.path.length) {
     const tx = n.path[0].x + 0.5, ty = n.path[0].y + 0.5, dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
     if (d <= budget) { n.x = tx; n.y = ty; n.path.shift(); budget -= d; } else { n.x += dx / d * budget; n.y += dy / d * budget; budget = 0; }

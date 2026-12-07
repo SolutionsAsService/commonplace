@@ -62,8 +62,8 @@ const look = { skin: '#e8b88f', hair: '#2a1a21', jacket: '#888' };
   ok(won >= 3 && lost >= 3, `the challenge is a fight you can lose (${won} took the gang, ${lost} did not)`);
   const L = mk(); crewAction(L.s, 'joingang', 2); const gg = L.s.under.gangs[1]; gg.boss = L.p.id; gg.ids.push(L.p.id); const m0 = L.p.money; hierarchyDaily(L.s); ok(standing(L.s).leader && L.p.money > m0, 'a gang boss is paid by the gang');
   const D = mk(); D.C.rank = 3; D.C.stand.fam = 60; crewAction(D.s, 'joinfamily'); D.s.mafia.boss = D.p.id; ok(standing(D.s).name === 'Don', 'the don'); ok(orderAction(D.s, 'policy', 'war').ok && D.s.under.policy === 'war' && orderAction(D.s, 'policy', 'peace').ok && D.s.under.policy === 'peace', 'sets war or peace'); ok(!orderAction(mk().s, 'policy', 'war').ok, 'only a don can');
-  let wars = 0, peaces = 0; for (const [pol, add] of [['war', 1], ['peace', 0]]) for (let i = 0; i < 4; i++) { const t = createSim(1842 + i, { size: 'small' }); if (!t.under) continue; t.under.policy = pol; skipTime(t, 600); if (pol === 'war') wars += t.stats.shootouts || 0; else peaces += t.stats.shootouts || 0; }
-  ok(wars > peaces * 1.8, `war means more shooting than peace (${wars} against ${peaces} over 600 days in four towns)`);
+  let wars = 0, peaces = 0; for (const [pol, add] of [['war', 1], ['peace', 0]]) for (let i = 0; i < 8; i++) { const t = createSim(1842 + i, { size: 'small' }); if (!t.under) continue; t.under.policy = pol; skipTime(t, 600); if (pol === 'war') wars += t.stats.shootouts || 0; else peaces += t.stats.shootouts || 0; }
+  ok(wars > peaces * 1.8, `war means more shooting than peace (${wars} against ${peaces} over 600 days in eight towns)`);
 }
 { // sound: silent and safe without a browser
   soundInit(); setMuted(false); sfx('shot', 'pistol'); sfx('siren'); sfxForEvent('fire'); engineStart(); engineSpeed(0.5); engineStop(); setMuted(true); ok(soundState().muted === true && soundState().ready === false, 'the sound module is safe where there is no audio'); setMuted(false);

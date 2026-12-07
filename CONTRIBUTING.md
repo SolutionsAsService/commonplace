@@ -76,7 +76,7 @@ node tools/build.mjs                              # rebuild, then pick the count
 
 ## Build a slice
 
-A slice is one new feature: a system, a holiday, a place, a way to make trouble. The project has built forty of them in the same shape.
+A slice is one new feature: a system, a holiday, a place, a way to make trouble. The project has built forty-one of them in the same shape.
 
 1. **Pick one** from the ideas below or `prototype/ROADMAP.md`, and say so in an issue so two people do not build the same thing.
 2. **Write the module**: one file in `src/`, added to the build order in `tools/build.mjs`. A player action is a command: a case in `apply` in `main.js`, calling your function, which returns `{ ok, text }`.

@@ -1,7 +1,7 @@
 import { C, mix, hash, darkness, skyAt } from './theme.js';
-import { View, poly } from './iso.js';
+import { View, poly, QUALITY_FLOOR } from './iso.js';
 import { T, rotWorld, rotPt } from './world.js';
-import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, drawFloat, drawBunting, trafficAt } from './draw_world.js';
+import { drawSky, drawGround, drawShadows, drawBuilding, drawTree, drawLamp, drawBench, drawGrave, drawFountain, drawCar, drawFloat, drawBunting } from './draw_world.js';
 import { drawPersonCached, drawBubble, drawChip } from './draw_people.js';
 import { drawPetCached } from './draw_pets.js';
 import { drawInterior } from './draw_interior.js';
@@ -9,6 +9,7 @@ import { drawDollhouse, totalHeight } from './draw_dollhouse.js';
 import { IW, IH } from './interiors.js';
 import { hourOf } from './state.js';
 import { cemWeeds } from './cemetery.js';
+import { trafficAt } from './traffic.js';
 import { paradeAt } from './milestones.js';
 import { festivalOf } from './festivals.js';
 import { drawWeather, drawHoliday, monthOf } from './draw_weather.js';
@@ -24,12 +25,12 @@ export class Renderer {
   }
   resize() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
-    this.dpr = d * (this.q || 1); this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr); this.cw = this.cv.width; this.ch = this.cv.height;
+    this.dpr = d * (this.q || 1); this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr); this.cw = this.cv.width; this.ch = this.cv.height; this.ctx.imageSmoothingEnabled = true; this.ctx.imageSmoothingQuality = 'high';
   }
   // Adaptive resolution: hold about 25 fps by trading internal pixels (not layout) for speed; ?q=1 locks full quality.
   tune(dt, now) {
     this.ema = this.ema * 0.9 + Math.min(200, dt) * 0.1; if (!this.adapt || now - this.lastQ < 2500) return;
-    if (this.ema > 45 && this.q > 0.45) { this.q = Math.max(0.45, this.q * 0.82); this.resize(); this.lastQ = now; }
+    if (this.ema > 45 && this.q > QUALITY_FLOOR) { this.q = Math.max(QUALITY_FLOOR, this.q * 0.82); this.resize(); this.lastQ = now; }
     else if (this.ema < 22 && this.q < 1) { this.q = Math.min(1, this.q * 1.15); this.resize(); this.lastQ = now; }
   }
   setSim(sim) { this.sim = sim; this.rot = 0; this.rw = sim.world; this.fstate = {}; this.fade = null; }
@@ -86,10 +87,11 @@ export class Renderer {
       if (Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 1e-4) { st.dx = n.x - n.px; st.dy = n.y - n.py; }
       const [qx, qy] = rd(st.dx, st.dy), dxs = qx - qy, dys = qx + qy, nn = { ...n, face: dxs >= 0 ? 1 : -1, back: dys < 0 };
       items.push({ L: 'npc', k: x + y + 0.35, f: () => {
-        const [sx, sy] = v.p(x, y), moving = n.st === 'moving';
+        const [sx, sy] = v.p(x, y), moving = n.st === 'moving' && !n.yielding, lift = n.isPlayer && n.scooting ? 10 * v.zoom : 0;
         if (n.isPlayer && n.driving && n.car) { drawCar(ctx, v, { x: x - 0.68, y: y - 0.3, dir: Math.abs(qx) >= Math.abs(qy) ? 'x' : 'y', col: n.car.color }); env.people.push({ id: n.id, x: sx, y: sy - 12 * v.zoom, top: [sx, sy - 18 * v.zoom] }); return; }
-        const head = drawPersonCached(ctx, v, nn, sx, sy, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
-        env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom, top: head });
+        if (n.isPlayer && n.scooting) drawCar(ctx, v, { x: x - 0.35, y: y - 0.2, dir: Math.abs(qx) >= Math.abs(qy) ? 'x' : 'y', col: '#f6c91c', scooter: true });
+        const head = drawPersonCached(ctx, v, nn, sx, sy - lift, { t: now, moving, selected: ui.selected === n.id || (n.isPlayer && ui.selected == null && !ui.title), hover: ui.hover === n.id });
+        env.people.push({ id: n.id, x: sx, y: sy - 18 * v.zoom - lift, top: head });
         if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, v, n.bubble.k, head[0], head[1] - 2 * v.zoom, now);
       } });
     }
