@@ -7,6 +7,7 @@ import { milestoneDaily } from './milestones.js';
 import { ensureCemetery, cemDaily } from './cemetery.js';
 import { festivalDaily } from './festivals.js';
 import { pedestrianYields, YIELD_MAX_TICKS } from './traffic.js';
+import { staffTick, interiorNpcStep } from './staff.js';
 import { genWorld, findPath, walkable } from './world.js';
 import * as D from './data.js';
 import { genPeople } from './people.js';
@@ -78,11 +79,12 @@ export function tick(sim) {
   const h = hourOf(sim.t), m = sim.t % 60;
   for (const n of sim.npcs) {
     n.px = n.x; n.py = n.y; n.pix = n.ix; n.piy = n.iy;
+    if (n.in != null && !n.isPlayer) interiorNpcStep(sim, n);
     if (n.isPlayer) playerTick(sim, n); else aiTick(sim, n);
   }
   petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
-  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
+  if (sim.t % 10 === 0) { policeTick(sim); staffTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
   if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); cemDaily(sim); festivalDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
@@ -173,7 +175,7 @@ function enter(sim, n, b) {
 }
 function jitterInside(sim, n) {
   const b = sim.world.bldgs[n.in], L = layout(b.kind), s = sim.rng.pick(L.free);
-  if (Math.hypot(s.x - n.ix, s.y - n.iy) < 4.5) { n.ix = s.x; n.iy = s.y; }
+  if (Math.hypot(s.x - n.ix, s.y - n.iy) < 4.5) { n.ix = n.pix = s.x; n.iy = n.piy = s.y; n.ipath = []; n.iwalk = false; n.ispx = n.ix; n.ispy = n.iy; }
 }
 export function isOpen(sim, b, t) {
   const k = sim.kinds[b.kind]; if (!k.hours) return true;

@@ -1254,20 +1254,29 @@ const SETS = {
     F('table', 4, 3, 2, 1, .45), F('kitchen', 8, 1, 1, 4, 1.15), F('stool', 7, 5, 1, 1, .6), F('plant', 8, 6, 1, 1, 1.1), F('lamp', 3, 0, 1, 1, 1.5), F('record', 0, 6, 1, 1, .8)],
   diner: [F('counter', 1, 1, 6, 1, 1), F('stool', 1, 2, 1, 1, .6), F('stool', 3, 2, 1, 1, .6), F('stool', 5, 2, 1, 1, .6), F('booth', 0, 4, 2, 2, .8, '#ab554c'), F('booth', 3, 4, 2, 2, .8, '#ab554c'), F('booth', 6, 4, 2, 2, .8, '#ab554c'), F('grill', 8, 0, 1, 3, 1.3), F('neon', 3, 0, 3, 1, 1.9)],
   books: [F('shelf', 0, 0, 1, 6, 2.2), F('shelf', 2, 0, 1, 3, 2), F('shelf', 4, 0, 1, 3, 2), F('shelf', 2, 4, 3, 1, 1.4), F('counter', 6, 0, 2, 1, 1), F('chair', 7, 3, 1, 1, .7, '#bb4d24'), F('rug', 5, 2, 3, 3, 0, '#4e3041'), F('plant', 8, 6, 1, 1, 1.1)],
-  ledger: [F('desk', 1, 1, 2, 1, .8), F('desk', 4, 1, 2, 1, .8), F('desk', 1, 4, 2, 1, .8), F('press', 7, 0, 2, 3, 1.5), F('board', 3, 0, 2, 1, 2), F('cabinet', 8, 5, 1, 2, 1.3), F('plant', 0, 6, 1, 1, 1.1)],
-  hall: [F('desk', 3, 1, 3, 1, .9), F('flag', 1, 0, 1, 1, 2.4), F('flag', 7, 0, 1, 1, 2.4), F('rug', 2, 2, 5, 3, 0, '#8a3b4e'), F('bench', 1, 5, 3, 1, .6), F('bench', 5, 5, 3, 1, .6), F('cabinet', 8, 2, 1, 2, 1.3)],
-  market: [F('shelf', 1, 1, 1, 4, 1.4), F('shelf', 3, 1, 1, 4, 1.4), F('shelf', 5, 1, 1, 4, 1.4), F('counter', 7, 1, 1, 3, 1), F('fridge', 0, 0, 5, 1, 1.8, '#5b6378'), F('crate', 7, 5, 2, 1, .6)],
+  ledger: [F('desk', 1, 1, 2, 1, .8), F('desk', 4, 1, 2, 1, .8), F('desk', 1, 4, 2, 1, .8), F('press', 7, 0, 2, 3, 1.5), F('board', 3, 0, 2, 1, 2), F('cabinet', 8, 5, 1, 2, 1.3), F('plant', 0, 6, 1, 1, 1.1), F('rug', 3, 3, 3, 2, 0, '#5b6378')],
+  hall: [F('desk', 3, 1, 3, 1, .9), F('flag', 1, 0, 1, 1, 2.4), F('flag', 7, 0, 1, 1, 2.4), F('rug', 2, 2, 5, 3, 0, '#8a3b4e'), F('bench', 1, 5, 3, 1, .6), F('bench', 5, 5, 3, 1, .6), F('cabinet', 8, 2, 1, 2, 1.3), F('plant', 0, 6, 1, 1, 1.1)],
+  market: [F('shelf', 1, 1, 1, 4, 1.4), F('shelf', 3, 1, 1, 4, 1.4), F('shelf', 5, 1, 1, 4, 1.4), F('counter', 7, 1, 1, 3, 1), F('fridge', 0, 0, 5, 1, 1.8, '#5b6378'), F('crate', 7, 5, 2, 1, .6), F('board', 7, 0, 2, 1, 2), F('plant', 0, 6, 1, 1, 1.1)],
   bar: [F('counter', 1, 1, 6, 1, 1.05), F('stool', 1, 2, 1, 1, .7), F('stool', 3, 2, 1, 1, .7), F('stool', 5, 2, 1, 1, .7), F('table', 1, 4, 1, 1, .6), F('table', 4, 4, 1, 1, .6), F('table', 7, 4, 1, 1, .6), F('jukebox', 8, 0, 1, 2, 1.6), F('neon', 2, 0, 3, 1, 2)],
   police: [F('cell', 0, 0, 2, 3, 1.6), F('cell', 2, 0, 2, 3, 1.6), F('cell', 4, 0, 2, 3, 1.6), F('desk', 7, 1, 2, 1, .8), F('board', 6, 0, 2, 1, 2), F('table', 1, 4, 3, 1, .45), F('bench', 1, 5, 3, 1, .6), F('bench', 6, 4, 2, 1, .6), F('cabinet', 8, 3, 1, 2, 1.3), F('plant', 0, 6, 1, 1, 1.1)],
-  clinic: [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('bench', 4, 5, 3, 1, .6), F('plant', 8, 6, 1, 1, 1.1)],
+  clinic: [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('bench', 4, 5, 3, 1, .6), F('plant', 8, 6, 1, 1, 1.1), F('board', 6, 0, 2, 1, 2), F('shelf', 7, 3, 1, 2, 1.6)],
   school: [F('board', 2, 0, 5, 1, 2), F('desk', 1, 2, 1, 1, .6), F('desk', 3, 2, 1, 1, .6), F('desk', 5, 2, 1, 1, .6), F('desk', 1, 4, 1, 1, .6), F('desk', 3, 4, 1, 1, .6), F('desk', 5, 4, 1, 1, .6), F('desk', 7, 3, 2, 1, .8)],
-  mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4)],
+  mill: [F('machine', 0, 1, 3, 2, 1.8, '#5b6378'), F('machine', 4, 1, 3, 2, 1.8, '#6a6a78'), F('crate', 0, 5, 2, 1, .8), F('crate', 3, 5, 1, 1, .8), F('belt', 4, 4, 5, 1, .35), F('cabinet', 8, 0, 1, 1, 1.4), F('crate', 7, 5, 2, 1, .8), F('board', 7, 0, 2, 1, 2)],
 };
 SETS.court = [F('desk', 3, 0, 3, 1, 1.2), F('flag', 1, 0, 1, 1, 2.4), F('flag', 7, 0, 1, 1, 2.4), F('desk', 1, 2, 2, 1, .8), F('desk', 6, 2, 2, 1, .8), F('rug', 3, 2, 3, 2, 0, '#6e2b3a'), F('bench', 1, 5, 3, 1, .6), F('bench', 5, 5, 3, 1, .6), F('cabinet', 8, 2, 1, 2, 1.3)];
-SETS.fire = [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('rug', 3, 3, 4, 2, 0, '#8a2b2b'), F('bench', 4, 5, 3, 1, .6)];
-SETS.gym = [F('bench', 1, 1, 3, 1, .6), F('bench', 1, 3, 3, 1, .6), F('rug', 5, 1, 3, 3, 0, '#3a4f6b'), F('cabinet', 8, 0, 1, 3, 1.5), F('desk', 4, 5, 2, 1, .8), F('plant', 8, 6, 1, 1, 1.1)];
-SETS.gunshop = [F('desk', 3, 1, 3, 1, .9), F('cabinet', 0, 0, 1, 4, 1.6), F('cabinet', 8, 0, 1, 4, 1.6), F('cabinet', 3, 3, 3, 1, .9), F('bench', 4, 6, 3, 1, .6), F('plant', 8, 6, 1, 1, 1.1)];
-SETS.apts = SETS.home; SETS.house = SETS.home; SETS.shelter = SETS.clinic; SETS.tower = SETS.ledger; SETS.hotel = SETS.hall; SETS.bank = SETS.hall; SETS.cafe = SETS.diner; SETS.bakery = SETS.market; SETS.hardware = SETS.market;
+SETS.fire = [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('rug', 3, 3, 4, 2, 0, '#8a2b2b'), F('bench', 4, 5, 3, 1, .6), F('board', 6, 0, 2, 1, 2), F('plant', 0, 6, 1, 1, 1.1)];
+SETS.gym = [F('bench', 1, 1, 3, 1, .6), F('bench', 1, 3, 3, 1, .6), F('rug', 5, 1, 3, 3, 0, '#3a4f6b'), F('cabinet', 8, 0, 1, 3, 1.5), F('desk', 4, 5, 2, 1, .8), F('plant', 8, 6, 1, 1, 1.1), F('machine', 5, 4, 2, 1, 1.2, '#5b6378'), F('board', 6, 0, 2, 1, 2)];
+SETS.gunshop = [F('desk', 3, 1, 3, 1, .9), F('cabinet', 0, 0, 1, 4, 1.6), F('cabinet', 8, 0, 1, 4, 1.6), F('cabinet', 3, 3, 3, 1, .9), F('bench', 4, 6, 3, 1, .6), F('plant', 8, 6, 1, 1, 1.1), F('board', 6, 0, 2, 1, 2), F('rug', 2, 2, 4, 1, 0, '#5b6378')];
+// Slice 42: places that used to borrow another room set now have their own, with 9 to 11 props each.
+SETS.house = SETS.home;
+SETS.bank = [F('counter', 2, 1, 5, 1, 1.1, '#c9a14a'), F('desk', 1, 3, 2, 1, .8), F('desk', 5, 3, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.6), F('rug', 2, 4, 5, 2, 0, '#3d6b64'), F('bench', 0, 5, 2, 1, .6), F('flag', 0, 0, 1, 1, 2.4), F('plant', 8, 6, 1, 1, 1.1), F('lamp', 4, 0, 1, 1, 1.6), F('board', 6, 0, 2, 1, 2)];
+SETS.hotel = [F('counter', 1, 1, 4, 1, 1), F('sofa', 6, 3, 2, 1, .8, '#bb4d24'), F('rug', 1, 3, 4, 3, 0, '#8a3b4e'), F('shelf', 7, 0, 1, 3, 2), F('plant', 0, 0, 1, 1, 1.1), F('plant', 8, 6, 1, 1, 1.1), F('lamp', 3, 0, 1, 1, 1.6), F('cabinet', 8, 3, 1, 2, 1.3), F('bench', 1, 5, 2, 1, .6), F('stool', 1, 2, 1, 1, .6), F('stool', 3, 2, 1, 1, .6)];
+SETS.cafe = [F('counter', 1, 1, 4, 1, 1), F('machine', 6, 0, 2, 2, 1.5, '#5b6378'), F('table', 1, 3, 1, 1, .6), F('table', 4, 3, 1, 1, .6), F('table', 7, 3, 1, 1, .6), F('chair', 2, 3, 1, 1, .7, '#bb4d24'), F('chair', 5, 3, 1, 1, .7, '#bb4d24'), F('board', 3, 0, 2, 1, 2), F('plant', 0, 6, 1, 1, 1.1), F('stool', 1, 2, 1, 1, .6)];
+SETS.bakery = [F('counter', 1, 1, 5, 1, 1), F('oven', 7, 0, 2, 2, 1.7, '#8a5a3c'), F('shelf', 0, 0, 1, 4, 1.6), F('crate', 0, 5, 2, 1, .7), F('table', 3, 4, 2, 1, .6), F('board', 3, 0, 2, 1, 2), F('plant', 8, 6, 1, 1, 1.1), F('stool', 2, 2, 1, 1, .6), F('stool', 4, 2, 1, 1, .6)];
+SETS.hardware = [F('shelf', 0, 0, 1, 6, 1.8), F('shelf', 2, 1, 1, 4, 1.6), F('shelf', 4, 1, 1, 4, 1.6), F('counter', 6, 1, 2, 1, 1), F('crate', 7, 4, 2, 1, .8), F('crate', 2, 6, 2, 1, .8), F('cabinet', 8, 0, 1, 2, 1.4), F('board', 6, 0, 1, 1, 2), F('bench', 5, 5, 2, 1, .6), F('plant', 0, 6, 1, 1, 1.1)];
+SETS.shelter = [F('cot', 0, 1, 2, 1, .6), F('cot', 0, 3, 2, 1, .6), F('cot', 0, 5, 2, 1, .6), F('desk', 4, 1, 2, 1, .8), F('cabinet', 8, 0, 1, 3, 1.5), F('rug', 3, 3, 4, 2, 0, '#3fa59a'), F('bench', 4, 5, 3, 1, .6), F('plant', 8, 6, 1, 1, 1.1), F('board', 6, 0, 2, 1, 2)];
+SETS.tower = [F('desk', 1, 1, 2, 1, .8), F('desk', 4, 1, 2, 1, .8), F('desk', 1, 4, 2, 1, .8), F('desk', 4, 4, 2, 1, .8), F('board', 3, 0, 3, 1, 2.2), F('cabinet', 8, 0, 1, 3, 1.5), F('plant', 0, 6, 1, 1, 1.1), F('rug', 3, 2, 3, 2, 0, '#5b6378'), F('chair', 7, 3, 1, 1, .7, '#bb4d24')];
+SETS.apts = SETS.home; SETS.light = SETS.home;
 
 const cache = {};
 function layout(kind) {
@@ -5532,7 +5541,95 @@ function historyAction(sim, what) {
   return { ok: true, text: `${next.title} (${next.year}): ${next.text}` };
 }
 
+// ---- staff.js ----
+// Inside life (slice 42): open businesses and civic buildings have someone to talk to, and everyone indoors walks
+// between the furniture instead of teleporting. Staffing uses its own deterministic stream, never sim.rng, so a
+// replay sees the same clerk behind the same counter. jitterInside's existing draws are left alone.
+
+
+
+
+const stReply = (ok, text) => ({ ok, text });
+const STAFF_MIN = 1, VISITOR_MAX = 1;
+const stHash = (...parts) => parseInt(fnv(parts.join('|')), 16);
+const stPlace = (sim, n, b, why) => {
+  const L = layout(b.kind), s = L.free[stHash(sim.seed, b.id, n.id, dayOf(sim.t)) % L.free.length];
+  n.in = b.id; n.ix = n.pix = s.x; n.iy = n.piy = s.y; n.x = n.px = b.front.x + 0.5; n.y = n.py = b.front.y + 0.5;
+  n.path = []; n.ipath = []; n.st = 'doing'; n.act = 'staff'; n.until = sim.t + 90; n.staffWhy = why;
+};
+// Every ten minutes: an open, staffed place has at least one worker inside, and at most one visitor.
+function staffTick(sim) {
+  if (sim.t % 10 !== 0) return;
+  let placed = 0;
+  for (const b of sim.world.bldgs) {
+    if (!isOpen(sim, b, sim.t) || !sim.kinds[b.kind].hours) continue;
+    const inside = sim.npcs.filter(n => n.in === b.id && !n.arrested);
+    if (inside.length >= STAFF_MIN + VISITOR_MAX || inside.some(n => n.job && n.job.bid === b.id)) continue;
+    const worker = sim.npcs.find(n => n.job && n.job.bid === b.id && n.in == null && !n.arrested && n.st !== 'moving');
+    if (worker) { stPlace(sim, worker, b, 'shift'); placed++; continue; }
+    if (inside.length >= STAFF_MIN || placed >= 3) continue;
+    const clerk = sim.npcs.find(n => n.in == null && !n.isPlayer && !n.arrested && n.age >= 18 && n.st === 'idle' && !n.encounter);
+    if (clerk) { stPlace(sim, clerk, b, 'covering'); placed++; }
+  }
+}
+// A short interior path between free cells, so NPCs visibly walk; deterministic, no RNG.
+function intePath(kind, sx, sy, gx, gy) {
+  const S = [Math.floor(sx), Math.floor(sy)], G = [Math.floor(gx), Math.floor(gy)], key = (x, y) => x + ',' + y;
+  const q = [S], from = { [key(...S)]: null };
+  while (q.length) {
+    const [x, y] = q.shift(); if (x === G[0] && y === G[1]) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!inteWalk(kind, nx + .5, ny + .5) || key(nx, ny) in from) continue; from[key(nx, ny)] = [x, y]; q.push([nx, ny]); }
+  }
+  if (!(key(...G) in from)) return [];
+  const out = []; let c = G;
+  while (c && key(...c) !== key(...S)) { out.push({ x: c[0] + .5, y: c[1] + .5 }); c = from[key(...c)]; }
+  return out.reverse();
+}
+function interiorNpcStep(sim, n) {
+  if (n.in == null || n.arrested || n.act === 'sleep') { n.iwalk = false; return; }
+  const b = sim.world.bldgs[n.in], L = layout(b.kind);
+  // jitterInside and entering a room teleport people; a stale path would walk them through furniture
+  if ((n.ispx != null && Math.abs(n.ispx - n.ix) > 0.001) || (n.ispy != null && Math.abs(n.ispy - n.iy) > 0.001)) n.ipath = [];
+  if (!n.ipath || !n.ipath.length) {
+    n.iwalk = false;
+    if (sim.t % 23 !== (n.id % 23) || L.free.length < 2) { n.ispx = n.ix; n.ispy = n.iy; return; }
+    const s = L.free[stHash(sim.seed, n.id, Math.floor(sim.t / 23)) % L.free.length];
+    if (Math.hypot(s.x - n.ix, s.y - n.iy) > 1.5) n.ipath = intePath(b.kind, n.ix, n.iy, s.x, s.y);
+  }
+  let budget = 0.34;
+  while (budget > 0 && n.ipath && n.ipath.length) {
+    const t = n.ipath[0], dx = t.x - n.ix, dy = t.y - n.iy, d = Math.hypot(dx, dy);
+    if (!inteWalk(b.kind, t.x, t.y)) { n.ipath = []; break; }
+    if (d <= budget) { n.ix = t.x; n.iy = t.y; n.ipath.shift(); budget -= d; } else { n.ix += dx / d * budget; n.iy += dy / d * budget; budget = 0; }
+    n.face = dx >= 0 ? 1 : -1;
+  }
+  n.iwalk = !!(n.ipath && n.ipath.length); n.ispx = n.ix; n.ispy = n.iy;
+}
+// Who is in the room with the player, for the Here panel.
+const insideWith = sim => {
+  const p = sim.player; if (p.in == null) return [];
+  return sim.npcs.filter(n => n !== p && n.in === p.in && !n.arrested).slice(0, 8);
+};
+function staffAction(sim, what, id) {
+  const p = sim.player, d = dayOf(sim.t);
+  if (what === 'look') {
+    if (p.in == null) return stReply(false, 'You are out on the street. Step inside a shop or office first.');
+    const folk = insideWith(sim);
+    return stReply(true, folk.length ? `In ${sim.world.bldgs[p.in].name || sim.world.bldgs[p.in].title}: ${folk.map(n => n.name).join(', ')}. Choose a name in the Here panel, then Say hello.` : 'Nobody else is in the room. The Here panel will show anyone who comes in.');
+  }
+  const n = insideWith(sim).find(x => x.id === +id);
+  if (what !== 'greet') return stReply(false, 'What? Greet someone inside.');
+  if (p.in == null) return stReply(false, 'Step inside a shop or office first.');
+  if (!n) return stReply(false, 'They have moved on. Use Look around in the Here panel to refresh the list.');
+  const b = sim.world.bldgs[p.in], why = n.job && n.job.bid === b.id ? 'on shift' : n.staffWhy === 'covering' ? 'covering the counter' : 'waiting';
+  const G = p.greet || (p.greet = {});
+  if (G[n.id] === d) return stReply(true, `${first(n.name)} nods; you have said hello today. Choose their name in the Here panel to talk, ask, or trade gossip.`);
+  G[n.id] = d; if (why !== 'waiting') rel(n, p).aff = clamp(rel(n, p).aff + 3, -100, 100);
+  return stReply(true, `${n.name} looks up from ${why === 'waiting' ? 'the room' : 'behind the counter'}: ${b.name || b.title} is ${why === 'waiting' ? 'quiet today' : 'open'}. ${why === 'waiting' ? 'You pass the time of day.' : 'They are glad to see a familiar face.'} Choose their name in the Here panel to talk, ask, or trade gossip.`);
+}
+
 // ---- sim.js ----
+
 
 
 
@@ -5612,11 +5709,12 @@ function tick(sim) {
   const h = hourOf(sim.t), m = sim.t % 60;
   for (const n of sim.npcs) {
     n.px = n.x; n.py = n.y; n.pix = n.ix; n.piy = n.iy;
+    if (n.in != null && !n.isPlayer) interiorNpcStep(sim, n);
     if (n.isPlayer) playerTick(sim, n); else aiTick(sim, n);
   }
   petTick(sim);
   if (sim.t % 5 === 0) interactions(sim);
-  if (sim.t % 10 === 0) { policeTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
+  if (sim.t % 10 === 0) { policeTick(sim); staffTick(sim); moods(sim); crimeTick(sim); courtTick(sim); fireTick(sim); mafiaTick(sim); underTick(sim); vehicleTick(sim); }
   if (m === 0) { hourly(sim, h); runMods(sim, 'hourly'); }
   if (h === 6 && m === 0) dailyNews(sim);
   if (sim.t % DAY === 0) { holidayDaily(sim); milestoneDaily(sim); cemDaily(sim); festivalDaily(sim); roadDaily(sim); bizRoll(sim); landlordDaily(sim, dayOf(sim.t)); courtDaily(sim, dayOf(sim.t)); bodyDaily(sim); fireDaily(sim); mafiaDaily(sim, dayOf(sim.t)); underDaily(sim, dayOf(sim.t)); prisonDaily(sim); dailyJobs(sim); dailyRomance(sim); householdsDaily(sim); familyDaily(sim); runMods(sim, 'daily'); dynastyDaily(sim); }
@@ -5707,7 +5805,7 @@ function enter(sim, n, b) {
 }
 function jitterInside(sim, n) {
   const b = sim.world.bldgs[n.in], L = layout(b.kind), s = sim.rng.pick(L.free);
-  if (Math.hypot(s.x - n.ix, s.y - n.iy) < 4.5) { n.ix = s.x; n.iy = s.y; }
+  if (Math.hypot(s.x - n.ix, s.y - n.iy) < 4.5) { n.ix = n.pix = s.x; n.iy = n.piy = s.y; n.ipath = []; n.iwalk = false; n.ispx = n.ix; n.ispy = n.iy; }
 }
 function isOpen(sim, b, t) {
   const k = sim.kinds[b.kind]; if (!k.hours) return true;
@@ -7146,6 +7244,8 @@ function drawTreeStyled(ctx, view, tr) {
 const WH = 112; // wall height px
 const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', fire: '#e8a090', gym: '#a8c0d8', gunshop: '#c8a88a', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
 const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], court: ['#a88a6a', '#96785a'], fire: ['#8a8590', '#7a7580'], gym: ['#7a8aa0', '#6a7a90'], gunshop: ['#7a5a3a', '#6a4a2a'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
+const WALL2 = { bank: '#e8d0a0', hotel: '#d8b8a8', cafe: '#e8c090', bakery: '#f0d0a0', hardware: '#b8b0a0', shelter: '#c8e0c0', tower: '#b8c8d8' };
+const FLOOR2 = { bank: ['#c9b892','#b8a880'], hotel: ['#c98a8a','#b87a7a'], cafe: ['#d8b890','#c8a880'], bakery: ['#e8c890','#d8b880'], hardware: ['#a8a098','#989088'], shelter: ['#a8c8b0','#98b8a0'], tower: ['#a8b8c8','#98a8b8'] };
 const ITEM = {
   bed: ['#a88ab8', '#7a5a8a'], nightstand: ['#a9684a', '#8a4b3a'], shelf: ['#7a4a32', '#5a3426'], sofa: ['#d06238', '#a04526'], table: ['#b8794e', '#8a5a3a'], kitchen: ['#d8d0c0', '#a8a090'], stool: ['#bb4d24', '#8a3a1c'], plant: ['#7b5a3a', '#5a3a2a'],
   lamp: ['#e0b24a', '#a08030'], record: ['#c9c0bc', '#7a727a'], counter: ['#c78a52', '#8a5a34'], booth: ['#ab554c', '#7a3a38'], grill: ['#9a9aa8', '#6a6a78'], neon: ['#2a1626', '#2a1626'],
@@ -7155,7 +7255,7 @@ const ITEM = {
 
 function drawInterior(ctx, view, sim, env, b, ui) {
   const ink = view.ink, kind = b.kind, L = layout(kind), p = (x, y, z) => view.p(x, y, z);
-  const wall = WALL[kind] || '#8a5a7a', [f0, f1] = FLOOR[kind] || FLOOR.home;
+  const wall = WALL[kind] || WALL2[kind] || '#8a5a7a', [f0, f1] = FLOOR[kind] || FLOOR2[kind] || FLOOR.home;
   // backdrop: plum with halftone vignette
   ctx.fillStyle = '#7ab85a'; ctx.fillRect(0, 0, env.cw, env.ch);
   for (let i = 0; i < 18; i++) { const tx = hash(i, 4) * env.cw, ty = hash(i, 9) * env.ch, r = (40 + hash(i, 2) * 50) * view.zoom * 0.5; ctx.fillStyle = i % 3 ? '#5fa84e' : '#e8a24c'; ctx.beginPath(); ctx.arc(tx, ty, r, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = view.ink; ctx.stroke(); }
@@ -7213,7 +7313,7 @@ function drawInterior(ctx, view, sim, env, b, ui) {
   const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && (roomOf(sim, n) === myRoom || (env.fight && env.fight.has(n.id))));
   for (const n of occ) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
-    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: n.isPlayer && n.ipath && n.ipath.length }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: !!(n.ipath && n.ipath.length) || !!n.iwalk }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
   }
   const mine = sim.player.home === b ? sim.player.unit : null;
   for (const pet of sim.pets) {
@@ -7946,6 +8046,7 @@ class WorldFight {
 
 
 
+
 const ICON = {
   heart: '<svg viewBox="0 0 20 20"><path fill="#d6303a" stroke="#120808" stroke-width="1.6" d="M10 17C2 11 3 4.5 7 4.5c1.5 0 2.5 1 3 2 .5-1 1.5-2 3-2 4 0 5 6.5-3 12.5z"/></svg>',
   food: '<svg viewBox="0 0 20 20"><path fill="#e0b24a" stroke="#120808" stroke-width="1.4" d="M5 2v6a2 2 0 004 0V2M7 8v10M14 2c-2 1-3 4-3 7h3v9"/></svg>',
@@ -7985,8 +8086,9 @@ class UI {
   bind() {
     document.addEventListener('change', e => { if (e.target && e.target.id === 'cemphrase') this.cemPhrase = +e.target.value; });
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem],[data-fest]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem],[data-fest],[data-staff]'); if (!t) return;
       const d = t.dataset;
+      if (d.staff) { const [what, id] = d.staff.split(':'), r = this.g.exec({ k: 'staff', what, id }); this.toast(r && r.text, 6000); return; }
       if (d.fest) { const r = this.g.exec({ k: 'fest', what: d.fest }); this.toast(r && r.text, 7000); if (r && r.ok) sfx(d.fest === 'contest' ? 'coin' : 'blip'); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cem) {
         const [what, id] = d.cem.split(':');
@@ -8074,7 +8176,7 @@ class UI {
     this.$('where').innerHTML = `<b>${esc(this.sim.townName || "Maplewood")}</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     this.renderXray();
-    const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
+    const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st, p.in != null ? insideWith(sim).map(n => n.id).join(',') : ''].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
@@ -8237,6 +8339,8 @@ class UI {
     } else {
       h += '<h3>Actions</h3>';
       if (b) {
+        const folk = insideWith(sim);
+        if (folk.length) h += '<div class="sec">Who is inside</div>' + folk.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(roleLabel(sim, n.role) || '')} · ${n.job && n.job.bid === b.id ? 'on shift' : n.staffWhy === 'covering' ? 'covering the counter' : 'in the room'}</small></span></button>`).join('') + `<div class="btns">${folk.map(n => `<button class="btn dim" data-staff="greet:${n.id}" aria-label="Say hello to ${esc(n.name)}">Say hello to ${esc(first(n.name))}</button>`).join('')}<button class="btn dim" data-staff="look">Look around</button></div>`;
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
         if (k === 'gym') h += btn('here', '', '\u{1F3CB}', 'Work out', 'data-what="workout"', false, `$${GYM_FEE}`);
@@ -8710,6 +8814,7 @@ const p_in = sim => sim.player.in != null;
 
 
 
+
 const MS = [0, 230, 110, 40];
 const SAVE_KEY = 'commonplace.vslice.v1';
 
@@ -8802,6 +8907,7 @@ class Game {
       case 'mile': return milestoneAction(sim, cmd.what, cmd.id);
       case 'cem': return cemAction(sim, cmd.what, cmd.id, cmd.n);
       case 'fest': return festivalAction(sim, cmd.what);
+      case 'staff': return staffAction(sim, cmd.what, cmd.id);
     }
   }
   travel(to, mode) {

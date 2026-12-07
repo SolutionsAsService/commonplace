@@ -4,6 +4,7 @@ import { todayHoliday, upcoming, birthdaysToday } from './holidays.js';
 import { termBreak, saleOnDay } from './calendar.js';
 import { funeralToday, anniversaryOf, PARADE_DAYS, PARADE_FLOATS } from './milestones.js';
 import { festivalOf, festivalAction, festivalOdds, FEST_ENTRY, FEST_FEAST, FEST_DAYS } from './festivals.js';
+import { insideWith } from './staff.js';
 import { cemGraves, cemAt, cemWeeds, cemDate, CEM_FLOWERS, CEM_STONE, CEM_FLOWER_DAYS, CEM_EPITAPHS, CEM_VISITS_PER_DAY } from './cemetery.js';
 import { herdOf, auctionOn, harvestTime, CROPS, inSeason } from './road.js';
 import { ITEMS, CONT, ensureInv, contOf, bulkOf, roomIn, looseProduct } from './inventory.js';
@@ -84,8 +85,9 @@ export class UI {
   bind() {
     document.addEventListener('change', e => { if (e.target && e.target.id === 'cemphrase') this.cemPhrase = +e.target.value; });
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem],[data-fest]'); if (!t) return;
+      const t = e.target.closest('[data-tab],[data-cmd],[data-speed],[data-title],[data-x],[data-person],[data-pub],[data-more],[data-close],[data-act],[data-cr],[data-crgo],[data-job],[data-cam],[data-pet],[data-hist],[data-fam],[data-life],[data-biz],[data-court],[data-mob],[data-crime],[data-rescue],[data-net],[data-ship],[data-gun],[data-crew],[data-car],[data-prison],[data-trav],[data-cty],[data-inv],[data-road],[data-cal],[data-mile],[data-cem],[data-fest],[data-staff]'); if (!t) return;
       const d = t.dataset;
+      if (d.staff) { const [what, id] = d.staff.split(':'), r = this.g.exec({ k: 'staff', what, id }); this.toast(r && r.text, 6000); return; }
       if (d.fest) { const r = this.g.exec({ k: 'fest', what: d.fest }); this.toast(r && r.text, 7000); if (r && r.ok) sfx(d.fest === 'contest' ? 'coin' : 'blip'); this.renderPanel(); this.renderNeeds(true); return; }
       if (d.cem) {
         const [what, id] = d.cem.split(':');
@@ -173,7 +175,7 @@ export class UI {
     this.$('where').innerHTML = `<b>${esc(this.sim.townName || "Maplewood")}</b><small>${esc(b ? (b === p.home ? `${b.name} ${p.unit}` : (b.name || b.title)) : (this.nearBuilding(p) || 'Out on the street'))}</small>`;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === this.tab));
     this.renderXray();
-    const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st].join('|');
+    const sig = [this.state.selected, this.state.selPet, p.in, p.pending && p.pending.tid, this.more, Math.floor(t / 30), p.arrested ? 1 : 0, p.st, p.in != null ? insideWith(sim).map(n => n.id).join(',') : ''].join('|');
     if (sig !== this.sig || force) { this.sig = sig; this.renderActions(); }
     if (t !== this.lastNeeds) { this.lastNeeds = t; if (t % 4 === 0 || force) this.renderNeeds(); }
     // events -> toasts, results -> dialog, alerts -> modal
@@ -336,6 +338,8 @@ export class UI {
     } else {
       h += '<h3>Actions</h3>';
       if (b) {
+        const folk = insideWith(sim);
+        if (folk.length) h += '<div class="sec">Who is inside</div>' + folk.map(n => `<button class="row" data-person="${n.id}"><span class="sw" style="background:${n.look.jacket}"></span><span><b>${esc(n.name)}</b><small>${esc(roleLabel(sim, n.role) || '')} · ${n.job && n.job.bid === b.id ? 'on shift' : n.staffWhy === 'covering' ? 'covering the counter' : 'in the room'}</small></span></button>`).join('') + `<div class="btns">${folk.map(n => `<button class="btn dim" data-staff="greet:${n.id}" aria-label="Say hello to ${esc(n.name)}">Say hello to ${esc(first(n.name))}</button>`).join('')}<button class="btn dim" data-staff="look">Look around</button></div>`;
         const home = b === p.home, k = b.kind;
         if (home) { h += btn('here', '', '🛏', 'Sleep', 'data-what="sleep"') + btn('here', '', '🍳', 'Cook and eat', 'data-what="eat"') + btn('here', '', '🚿', 'Freshen up', 'data-what="shower"') + btn('here', '', '🎵', 'Relax', 'data-what="relax"') + btn('here', '', '⌨', 'Write copy', 'data-what="gig"', false, `$${38 + p.level * 4}`); }
         if (k === 'gym') h += btn('here', '', '\u{1F3CB}', 'Work out', 'data-what="workout"', false, `$${GYM_FEE}`);

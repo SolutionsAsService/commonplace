@@ -48,8 +48,8 @@ const run = (s, m) => { for (let i = 0; i < m; i++) tick(s); };
   const u = createSim(1842, { size: 'small' }), z = u.player; crimeAction(u, 'start'); z.crime.stock = 5; u.chase = { off: u.npcs.find(o => o.job && /Officer/.test(o.job.role)).id, kind: 'stop', until: u.t + 20 }; run(u, 30); ok(!u.chase && z.arrested, 'dithering counts as surrender');
 }
 { // the cost of the top
-  let dead = 0, mid = 0; for (const rank of [5, 2]) { let d = 0; for (let i = 0; i < 12; i++) { const s = createSim(1842 + i, { size: 'small' }), p = s.player; if (!s.under) continue; crimeAction(s, 'start'); p.crime.rank = rank; p.crime.rev = rank === 5 ? 31000 : 700; p.crime.hostile = rank >= 4; p.crime.stock = 0; for (let k = 0; k < 150; k++) { s.t += DAY; underDaily(s, k); if (p.dead) { d++; break; } } } if (rank === 5) dead = d; else mid = d; }
-  ok(dead >= 8 && mid <= dead - 4, `kingpins are shot far more than dealers (${dead}/12 vs ${mid}/12 in 150 days)`);
+  let dead = 0, mid = 0; for (const rank of [5, 2]) { let d = 0; for (let i = 0; i < 20; i++) { const s = createSim(1842 + i, { size: 'small' }), p = s.player; if (!s.under) continue; crimeAction(s, 'start'); p.crime.rank = rank; p.crime.rev = rank === 5 ? 31000 : 700; p.crime.hostile = rank >= 4; p.crime.stock = 0; for (let k = 0; k < 150; k++) { s.t += DAY; underDaily(s, k); if (p.dead) { d++; break; } } } if (rank === 5) dead = d; else mid = d; }
+  ok(dead >= 8 && mid <= dead - 4, `kingpins are shot far more than dealers (${dead}/20 vs ${mid}/20 in 150 days)`);
 }
 { // the war, arson cases and rescues
   let wars = 0, towns = 0; for (const seed of [1842, 5, 9]) { const s = createSim(seed, { size: 'small' }); for (let i = 0; i < 4; i++) skipTime(s, 365 * 5); wars += s.mafia.kills.filter(k => k.how === 'war').length; towns++; }

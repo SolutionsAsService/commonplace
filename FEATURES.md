@@ -1,6 +1,6 @@
 # Everything in Commonplace
 
-The complete list of what is built, as of slice 41. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
+The complete list of what is built, as of slice 42. Later features name the slice (S) that added them; the design log (`prototype/GDADA-LOG.md`) has the reasoning and the measurements, and `prototype/ROADMAP.md` has what is next. Numbers are the game's own and are checked by the test scripts.
 
 > Commonplace is a living world simulator. Nothing is scripted: people have needs, memories and personalities, and everything below can touch everything else.
 
@@ -129,6 +129,7 @@ The complete list of what is built, as of slice 41. Later features name the slic
 - **Sound**, all synthesised in the browser: gunshots by weapon, hits, reloads, sirens, a fire bell, coins, an engine that follows your speed; mute and volume remembered. *(S20)*
 - **Camera:** pan, zoom, follow, turn; a neighbourhood and a whole-city view.
 - **A believable street.** People walk 0.38 tiles a minute, children and elders slower; cars and buses are drawn at 2.74 and 5.18 person-heights with a shared pure traffic function, so townspeople wait at the kerb for a passing car (bounded, never stuck). A **$220 scooter** from age 14 is cheap transport next to the $1400 car, drawn under you. The adaptive resolution floor is 0.7 with high-quality smoothing and finer sprite zoom, so the picture no longer turns pixelly under load; the scooter has its own deck silhouette, engine pitch and a small energy cost per riding minute. *(S41)*
+- **Life indoors.** 22 distinct room sets with at least 8 props each (the bank, hotel, cafe, bakery, hardware, shelter and tower have their own furniture); open shops and civic buildings are staffed from a deterministic stream, with a **Who is inside** list, Say hello, and the full talk/ask/gossip verbs. People inside walk along furniture-aware paths with a walk cycle instead of only teleporting. *(S42)*
 - **The county map** with a route preview, quotes that include the weather, and travel buttons. *(S25, S29)*
 
 ## Engineering

@@ -8,6 +8,8 @@ import { drawPetCached } from './draw_pets.js';
 const WH = 112; // wall height px
 const WALL = { home: '#f0c9b0', apts: '#f0c9b0', house: '#f0c9b0', diner: '#f4a878', books: '#c9a078', ledger: '#b8c4d8', hall: '#e8a0a8', court: '#d8c0b0', fire: '#e8a090', gym: '#a8c0d8', gunshop: '#c8a88a', market: '#f2e0c0', bar: '#b88aa8', police: '#a8bcd8', clinic: '#c8e4e0', school: '#f4d078', mill: '#b8b8c8' };
 const FLOOR = { home: ['#f0a85c', '#e89c50'], apts: ['#f0a85c', '#e89c50'], house: ['#f0a85c', '#e89c50'], diner: ['#f1d9b7', '#bb4d24'], books: ['#c98a8a', '#bc7c7c'], ledger: ['#9a7a5a', '#8c6d50'], hall: ['#d9c3a8', '#b79d86'], court: ['#a88a6a', '#96785a'], fire: ['#8a8590', '#7a7580'], gym: ['#7a8aa0', '#6a7a90'], gunshop: ['#7a5a3a', '#6a4a2a'], market: ['#e6d0b0', '#cdb492'], bar: ['#b87a56', '#a86c4a'], police: ['#8d8a92', '#7c7983'], clinic: ['#e0e8e0', '#c8d6d0'], school: ['#c79a62', '#b88a54'], mill: ['#8a8590', '#7a7580'] };
+const WALL2 = { bank: '#e8d0a0', hotel: '#d8b8a8', cafe: '#e8c090', bakery: '#f0d0a0', hardware: '#b8b0a0', shelter: '#c8e0c0', tower: '#b8c8d8' };
+const FLOOR2 = { bank: ['#c9b892','#b8a880'], hotel: ['#c98a8a','#b87a7a'], cafe: ['#d8b890','#c8a880'], bakery: ['#e8c890','#d8b880'], hardware: ['#a8a098','#989088'], shelter: ['#a8c8b0','#98b8a0'], tower: ['#a8b8c8','#98a8b8'] };
 const ITEM = {
   bed: ['#a88ab8', '#7a5a8a'], nightstand: ['#a9684a', '#8a4b3a'], shelf: ['#7a4a32', '#5a3426'], sofa: ['#d06238', '#a04526'], table: ['#b8794e', '#8a5a3a'], kitchen: ['#d8d0c0', '#a8a090'], stool: ['#bb4d24', '#8a3a1c'], plant: ['#7b5a3a', '#5a3a2a'],
   lamp: ['#e0b24a', '#a08030'], record: ['#c9c0bc', '#7a727a'], counter: ['#c78a52', '#8a5a34'], booth: ['#ab554c', '#7a3a38'], grill: ['#9a9aa8', '#6a6a78'], neon: ['#2a1626', '#2a1626'],
@@ -17,7 +19,7 @@ const ITEM = {
 
 export function drawInterior(ctx, view, sim, env, b, ui) {
   const ink = view.ink, kind = b.kind, L = layout(kind), p = (x, y, z) => view.p(x, y, z);
-  const wall = WALL[kind] || '#8a5a7a', [f0, f1] = FLOOR[kind] || FLOOR.home;
+  const wall = WALL[kind] || WALL2[kind] || '#8a5a7a', [f0, f1] = FLOOR[kind] || FLOOR2[kind] || FLOOR.home;
   // backdrop: plum with halftone vignette
   ctx.fillStyle = '#7ab85a'; ctx.fillRect(0, 0, env.cw, env.ch);
   for (let i = 0; i < 18; i++) { const tx = hash(i, 4) * env.cw, ty = hash(i, 9) * env.ch, r = (40 + hash(i, 2) * 50) * view.zoom * 0.5; ctx.fillStyle = i % 3 ? '#5fa84e' : '#e8a24c'; ctx.beginPath(); ctx.arc(tx, ty, r, 0, 7); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = view.ink; ctx.stroke(); }
@@ -75,7 +77,7 @@ export function drawInterior(ctx, view, sim, env, b, ui) {
   const myRoom = roomOf(sim, sim.player), occ = sim.npcs.filter(n => n.in === b.id && (roomOf(sim, n) === myRoom || (env.fight && env.fight.has(n.id))));
   for (const n of occ) {
     const alpha = env.alpha, ix = n.isPlayer ? n.ix : n.pix + (n.ix - n.pix) * alpha, iy = n.isPlayer ? n.iy : n.piy + (n.iy - n.piy) * alpha;
-    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: n.isPlayer && n.ipath && n.ipath.length }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
+    draw.push({ k: ix + iy + 0.2, f: () => { const [sx, sy] = p(ix, iy, 0); const head = drawPerson(ctx, view, n, sx, sy, { t: env.t, selected: ui.selected === n.id || n.isPlayer && false, hover: ui.hover === n.id, moving: !!(n.ipath && n.ipath.length) || !!n.iwalk }); env.people.push({ id: n.id, x: sx, y: sy - 18 * view.zoom, top: head }); if (n.bubble && n.bubble.until > sim.t) drawBubble(ctx, view, n.bubble.k, head[0], head[1] - 2 * view.zoom, env.t); } });
   }
   const mine = sim.player.home === b ? sim.player.unit : null;
   for (const pet of sim.pets) {
